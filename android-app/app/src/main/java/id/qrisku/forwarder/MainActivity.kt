@@ -19,6 +19,7 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
 
     private lateinit var urlInput: EditText
+    private lateinit var licenseInput: EditText
     private lateinit var pkgInput: EditText
     private lateinit var logView: TextView
     private lateinit var versionView: TextView
@@ -35,12 +36,14 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         urlInput = findViewById(R.id.urlInput)
+        licenseInput = findViewById(R.id.licenseInput)
         pkgInput = findViewById(R.id.pkgInput)
         logView = findViewById(R.id.logView)
         versionView = findViewById(R.id.versionView)
         accountView = findViewById(R.id.accountView)
 
         urlInput.setText(Prefs.getBaseUrl(this))
+        licenseInput.setText(Prefs.getLicense(this))
         pkgInput.setText(Prefs.getPackages(this).joinToString(","))
 
         findViewById<Button>(R.id.logoutButton).setOnClickListener {
@@ -50,9 +53,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.saveButton).setOnClickListener {
-            Prefs.setBaseUrl(this, urlInput.text.toString().ifBlank { Prefs.DEFAULT_BASE_URL })
+            val url = urlInput.text.toString().trim()
+            val license = licenseInput.text.toString().trim()
+            if (license.isBlank()) {
+                toast("License Key / API Key tidak boleh kosong.")
+                return@setOnClickListener
+            }
+            Prefs.setBaseUrl(this, url)
+            Prefs.setLicense(this, license)
             Prefs.setPackages(this, pkgInput.text.toString())
-            toast("Pengaturan berhasil disimpan.")
+            toast("Pengaturan & API Key berhasil disimpan.")
         }
 
         findViewById<Button>(R.id.permButton).setOnClickListener {
@@ -87,7 +97,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun baseUrl(): String =
-        urlInput.text.toString().trim().trimEnd('/').ifBlank { Prefs.DEFAULT_BASE_URL }
+        urlInput.text.toString().trim().trimEnd('/')
 
     private fun appVersion(): String =
         try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
@@ -109,7 +119,8 @@ class MainActivity : AppCompatActivity() {
     private fun checkVersion() {
         val local = appVersion()
         versionView.text = "Versi APK v$local"
-        val base = Prefs.getBaseUrl(this).trimEnd('/').ifBlank { Prefs.DEFAULT_BASE_URL }
+        val base = Prefs.getBaseUrl(this).trimEnd('/')
+        if (base.isBlank()) return
         thread {
             val text = try {
                 val conn = (URL("$base/api/public/app-version").openConnection() as HttpURLConnection).apply {
@@ -132,11 +143,14 @@ class MainActivity : AppCompatActivity() {
     private fun sendTest() {
         val license = Prefs.getLicense(this)
         if (license.isBlank()) {
-            toast("Sesi berakhir, silakan login ulang.")
-            goToLogin()
+            toast("License Key / API Key kosong. Masukkan API Key terlebih dahulu.")
             return
         }
         val base = baseUrl()
+        if (base.isBlank()) {
+            toast("Server Backend URL belum diisi.")
+            return
+        }
         Prefs.setBaseUrl(this, base)
 
         val text = "TES Factqris Forwarder pembayaran masuk Rp1"

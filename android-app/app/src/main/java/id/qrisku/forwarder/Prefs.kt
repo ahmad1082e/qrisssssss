@@ -11,7 +11,7 @@ object Prefs {
     private const val KEY_EMAIL = "account_email"
     private const val KEY_STORE = "store_name"
 
-    const val DEFAULT_BASE_URL = "https://qris-gateway-joy.lovable.app"
+    const val DEFAULT_BASE_URL = ""
     const val DEFAULT_PACKAGES = "id.dana,com.gojek.app,ovo.id,com.dana.id,com.bca,id.co.bri.brimo,com.jago.digitalBanking,com.shopee.id,com.telkom.tracencare"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
