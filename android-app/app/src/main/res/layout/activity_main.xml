@@ -161,7 +161,18 @@
                 android:layout_height="42dp"
                 android:layout_marginTop="8dp"
                 android:backgroundTint="#0284C7"
-                android:text="Izinkan Akses Notifikasi HP"
+                android:text="1. Izinkan Akses Notifikasi HP"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/batteryButton"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="8dp"
+                android:backgroundTint="#7C3AED"
+                android:text="2. Matikan Hemat Baterai (Supaya 24/7)"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold" />

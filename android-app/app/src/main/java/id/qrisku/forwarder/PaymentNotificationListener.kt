@@ -1,7 +1,13 @@
 package id.qrisku.forwarder
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.os.Build
+import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -11,7 +17,43 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
+/** Listener notifikasi 24/7 otomatis yang tetap aktif berjalan di latar belakang (background) meskipun aplikasi ditutup. */
 class PaymentNotificationListener : NotificationListenerService() {
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        showOngoingNotification()
+        log("SYSTEM: Forwarder Service 24/7 Standby & Connected")
+    }
+
+    private fun showOngoingNotification() {
+        try {
+            val channelId = "factqris_ongoing_channel"
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    channelId,
+                    "Factqris Standby Service",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Layanan pemantau notifikasi QRIS otomatis 24 jam"
+                }
+                nm.createNotificationChannel(channel)
+            }
+
+            val notif = NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher_round)
+                .setContentTitle("Factqris Forwarder 24/7 Aktif")
+                .setContentText("Standby meneruskan pembayaran QRIS ke server...")
+                .setOngoing(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+
+            nm.notify(1001, notif)
+        } catch (e: Exception) {
+            log("NOTIF ERROR: ${e.message}")
+        }
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
@@ -28,7 +70,7 @@ class PaymentNotificationListener : NotificationListenerService() {
 
         val license = Prefs.getLicense(this)
         if (license.isBlank()) {
-            log("SKIP: license key belum diisi")
+            log("SKIP: License Key / API Key belum diisi")
             return
         }
 
@@ -50,7 +92,12 @@ class PaymentNotificationListener : NotificationListenerService() {
             "&text=" + enc(payload)
 
         thread {
+            var wakeLock: PowerManager.WakeLock? = null
             try {
+                val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Factqris:ListenerWakeLock")
+                wakeLock?.acquire(15000) // Jaga CPU tetap ON selama kirim HTTP request
+
                 val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 15000
@@ -69,6 +116,10 @@ class PaymentNotificationListener : NotificationListenerService() {
                 log("$code $pkg | ${payload.take(80)} | ${body.take(160)}")
             } catch (e: Exception) {
                 log("ERROR $pkg | ${e.message}")
+            } finally {
+                try {
+                    if (wakeLock?.isHeld == true) wakeLock.release()
+                } catch (_: Exception) {}
             }
         }
     }

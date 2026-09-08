@@ -69,6 +69,21 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
+        findViewById<Button>(R.id.batteryButton).setOnClickListener {
+            try {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = android.net.Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } catch (_: Exception) {
+                    toast("Buka Pengaturan HP > Aplikasi > Factqris > Nonaktifkan Hemat Baterai")
+                }
+            }
+        }
+
         findViewById<Button>(R.id.testButton).setOnClickListener { sendTest() }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { renderLog() }
         findViewById<Button>(R.id.clearLogButton).setOnClickListener {
