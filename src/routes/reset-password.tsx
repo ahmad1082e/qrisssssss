@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { KeyRound } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/reset-password")({
+  ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Buat Password Baru — Factqris Gateway" },
+      {
+        name: "description",
+        content: "Buat password baru untuk akun merchant Factqris Gateway setelah membuka link reset dari email.",
+      },
+      { property: "og:title", content: "Buat Password Baru — Factqris Gateway" },
+      { property: "og:description", content: "Atur ulang password akun merchant Factqris Gateway." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: ResetPasswordPage,
+});
+
+function ResetPasswordPage() {
+  const navigate = useNavigate();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) setReady(true);
+    });
+    void supabase.auth.getSession().then(({ data }) => {
+      if (data.session) setReady(true);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (password !== confirm) {
+      toast.error("Konfirmasi password belum sama.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      toast.success("Password berhasil diganti.");
+      void navigate({ to: "/dashboard" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal mengganti password.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-background px-4 py-12">
+      <Card className="w-full max-w-md border-border/70 shadow-soft">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 font-display">
+            <KeyRound className="size-4" /> Password baru
+          </CardTitle>
+          <CardDescription>
+            {ready
+              ? "Masukkan password baru untuk akun kamu."
+              : "Buka halaman ini dari link reset di email kamu."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="new-password">Password baru</Label>
+              <Input
+                id="new-password"
+                type="password"
+                required
+                minLength={6}
+                autoComplete="new-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Minimal 6 karakter"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirm-password">Ulangi password</Label>
+              <Input
+                id="confirm-password"
+                type="password"
+                required
+                minLength={6}
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(event) => setConfirm(event.target.value)}
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={loading || !ready}>
+              {loading ? "Menyimpan…" : "Simpan password baru"}
+            </Button>
+          </form>
+          <Button variant="ghost" className="w-full" asChild>
+            <Link to="/auth">Kembali ke login</Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}

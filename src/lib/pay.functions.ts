@@ -1,0 +1,44 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+export type PublicInvoice = {
+  invoiceRef: string;
+  storeName: string;
+  description: string | null;
+  customerName: string | null;
+  amountBase: number;
+  amountFinal: number;
+  uniqueCode: number;
+  qrPayload: string;
+  status: string;
+  expiresAt: string;
+  paidAt: string | null;
+};
+
+/** Public: read-only invoice view for the payment page (no auth, no PII beyond the buyer label). */
+export const getPublicInvoice = createServerFn({ method: "GET" })
+  .validator((input: { ref: string }) =>
+    z.object({ ref: z.string().min(6).max(40) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<PublicInvoice | null> => {
+    const { getInvoiceByRef, getMerchantById } = await import("@/lib/invoices.server");
+
+    const invoice = await getInvoiceByRef(data.ref.trim().toUpperCase());
+    if (!invoice) return null;
+
+    const merchant = await getMerchantById(invoice.merchant_id);
+
+    return {
+      invoiceRef: invoice.invoice_ref,
+      storeName: merchant?.store_name ?? "Toko",
+      description: invoice.description,
+      customerName: invoice.customer_name,
+      amountBase: invoice.amount_base,
+      amountFinal: invoice.amount_final,
+      uniqueCode: invoice.unique_code,
+      qrPayload: invoice.qr_payload,
+      status: invoice.status,
+      expiresAt: invoice.expires_at,
+      paidAt: invoice.paid_at,
+    };
+  });

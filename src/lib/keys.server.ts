@@ -1,0 +1,28 @@
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
+
+export function generateLicenseKey(): { key: string; prefix: string; hash: string } {
+  const key = `csk_${randomBytes(20).toString("hex")}`;
+  return { key, prefix: key.slice(0, 12), hash: hashLicenseKey(key) };
+}
+
+export function hashLicenseKey(key: string): string {
+  return createHash("sha256").update(key.trim()).digest("hex");
+}
+
+export function signPayload(secret: string, body: string): string {
+  return createHmac("sha256", secret).update(body).digest("hex");
+}
+
+export function safeCompare(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+export function readBearerKey(request: Request): string | null {
+  const header = request.headers.get("authorization");
+  if (header?.toLowerCase().startsWith("bearer ")) return header.slice(7).trim();
+  const alt = request.headers.get("x-license-key");
+  return alt ? alt.trim() : null;
+}

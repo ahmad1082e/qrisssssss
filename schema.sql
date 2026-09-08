@@ -1,0 +1,291 @@
+-- ============================================================
+-- FACTQRIS SCHEMA MIGRATION SCRIPT
+-- Jalankan script SQL ini di Supabase SQL Editor:
+-- https://supabase.com/dashboard/project/pnfrxqmvubpjcvleiibm/sql/new
+-- ============================================================
+
+-- 1. ROLES & ENUM
+CREATE TYPE public.app_role AS ENUM ('admin', 'user');
+
+CREATE TABLE IF NOT EXISTS public.user_roles (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  role public.app_role NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, role)
+);
+GRANT SELECT ON public.user_roles TO authenticated;
+GRANT ALL ON public.user_roles TO service_role;
+ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles
+    WHERE user_id = _user_id AND role = _role
+  )
+$$;
+
+DROP POLICY IF EXISTS "users read own roles" ON public.user_roles;
+CREATE POLICY "users read own roles" ON public.user_roles
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid() OR public.has_role(auth.uid(), 'admin'));
+
+-- 2. PROFILES
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  display_name text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, UPDATE ON public.profiles TO authenticated;
+GRANT ALL ON public.profiles TO service_role;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "profiles read own" ON public.profiles;
+CREATE POLICY "profiles read own" ON public.profiles
+  FOR SELECT TO authenticated
+  USING (id = auth.uid() OR public.has_role(auth.uid(), 'admin'));
+
+DROP POLICY IF EXISTS "profiles insert own" ON public.profiles;
+CREATE POLICY "profiles insert own" ON public.profiles
+  FOR INSERT TO authenticated WITH CHECK (id = auth.uid());
+
+DROP POLICY IF EXISTS "profiles update own" ON public.profiles;
+CREATE POLICY "profiles update own" ON public.profiles
+  FOR UPDATE TO authenticated USING (id = auth.uid()) WITH CHECK (id = auth.uid());
+
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, display_name)
+  VALUES (NEW.id, COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email))
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+AFTER INSERT ON auth.users
+FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- 3. UPDATED_AT HELPER
+CREATE OR REPLACE FUNCTION public.update_updated_at_column()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.update_updated_at_column() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.has_role(uuid, public.app_role) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_role(uuid, public.app_role) TO authenticated, service_role;
+
+-- 4. MERCHANTS
+CREATE TABLE IF NOT EXISTS public.merchants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+  store_name text NOT NULL DEFAULT 'Toko Saya',
+  qris_static text,
+  qris_merchant_name text,
+  unique_code_enabled boolean NOT NULL DEFAULT true,
+  qr_ttl_minutes integer NOT NULL DEFAULT 15,
+  telegram_chat_id text,
+  telegram_link_token text NOT NULL DEFAULT encode(extensions.gen_random_bytes(8), 'hex'),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+GRANT SELECT, INSERT, UPDATE ON public.merchants TO authenticated;
+GRANT ALL ON public.merchants TO service_role;
+ALTER TABLE public.merchants ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "merchants read own" ON public.merchants;
+CREATE POLICY "merchants read own" ON public.merchants
+  FOR SELECT TO authenticated
+  USING (user_id = auth.uid() OR public.has_role(auth.uid(), 'admin'));
+
+DROP POLICY IF EXISTS "merchants insert own" ON public.merchants;
+CREATE POLICY "merchants insert own" ON public.merchants
+  FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "merchants update own" ON public.merchants;
+CREATE POLICY "merchants update own" ON public.merchants
+  FOR UPDATE TO authenticated
+  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+DROP TRIGGER IF EXISTS merchants_updated_at ON public.merchants;
+CREATE TRIGGER merchants_updated_at BEFORE UPDATE ON public.merchants
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+-- 5. API KEYS
+CREATE TABLE IF NOT EXISTS public.api_keys (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  merchant_id uuid NOT NULL REFERENCES public.merchants(id) ON DELETE CASCADE,
+  label text NOT NULL DEFAULT 'Default',
+  key_prefix text NOT NULL,
+  key_hash text NOT NULL UNIQUE,
+  webhook_url text,
+  webhook_secret text NOT NULL DEFAULT encode(extensions.gen_random_bytes(24), 'hex'),
+  is_active boolean NOT NULL DEFAULT true,
+  last_used_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.api_keys TO authenticated;
+GRANT ALL ON public.api_keys TO service_role;
+ALTER TABLE public.api_keys ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "api keys own" ON public.api_keys;
+CREATE POLICY "api keys own" ON public.api_keys
+  FOR SELECT TO authenticated
+  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+DROP POLICY IF EXISTS "api keys insert own" ON public.api_keys;
+CREATE POLICY "api keys insert own" ON public.api_keys
+  FOR INSERT TO authenticated
+  WITH CHECK (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+DROP POLICY IF EXISTS "api keys update own" ON public.api_keys;
+CREATE POLICY "api keys update own" ON public.api_keys
+  FOR UPDATE TO authenticated
+  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()))
+  WITH CHECK (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+DROP POLICY IF EXISTS "api keys delete own" ON public.api_keys;
+CREATE POLICY "api keys delete own" ON public.api_keys
+  FOR DELETE TO authenticated
+  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+DROP TRIGGER IF EXISTS api_keys_updated_at ON public.api_keys;
+CREATE TRIGGER api_keys_updated_at BEFORE UPDATE ON public.api_keys
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+-- 6. INVOICES
+CREATE TABLE IF NOT EXISTS public.invoices (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  merchant_id uuid NOT NULL REFERENCES public.merchants(id) ON DELETE CASCADE,
+  invoice_ref text NOT NULL UNIQUE,
+  external_id text,
+  description text,
+  customer_name text,
+  amount_base integer NOT NULL,
+  unique_code integer NOT NULL DEFAULT 0,
+  amount_final integer NOT NULL,
+  qr_payload text NOT NULL,
+  status text NOT NULL DEFAULT 'PENDING',
+  paid_at timestamptz,
+  paid_via text,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT invoices_status_check CHECK (status IN ('PENDING','PAID','EXPIRED','FAILED')),
+  CONSTRAINT invoices_amount_check CHECK (amount_base > 0 AND amount_final > 0)
+);
+
+CREATE INDEX IF NOT EXISTS invoices_merchant_status_idx ON public.invoices (merchant_id, status, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS invoices_pending_amount_idx ON public.invoices (merchant_id, amount_final)
+  WHERE status = 'PENDING';
+
+GRANT SELECT, UPDATE ON public.invoices TO authenticated;
+GRANT ALL ON public.invoices TO service_role;
+ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "invoices read own" ON public.invoices;
+CREATE POLICY "invoices read own" ON public.invoices
+  FOR SELECT TO authenticated
+  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+DROP POLICY IF EXISTS "invoices update own" ON public.invoices;
+CREATE POLICY "invoices update own" ON public.invoices
+  FOR UPDATE TO authenticated
+  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()))
+  WITH CHECK (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+DROP TRIGGER IF EXISTS invoices_updated_at ON public.invoices;
+CREATE TRIGGER invoices_updated_at BEFORE UPDATE ON public.invoices
+  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+-- 7. NOTIFICATION EVENTS
+CREATE TABLE IF NOT EXISTS public.notification_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  merchant_id uuid NOT NULL REFERENCES public.merchants(id) ON DELETE CASCADE,
+  source text,
+  raw_text text NOT NULL,
+  parsed_amount integer,
+  matched_invoice_id uuid REFERENCES public.invoices(id) ON DELETE SET NULL,
+  match_result text NOT NULL DEFAULT 'UNMATCHED',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS notification_events_merchant_idx ON public.notification_events (merchant_id, created_at DESC);
+
+GRANT SELECT ON public.notification_events TO authenticated;
+GRANT ALL ON public.notification_events TO service_role;
+ALTER TABLE public.notification_events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "notification events read own" ON public.notification_events;
+CREATE POLICY "notification events read own" ON public.notification_events
+  FOR SELECT TO authenticated
+  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+-- 8. WEBHOOK DELIVERIES
+CREATE TABLE IF NOT EXISTS public.webhook_deliveries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  merchant_id uuid NOT NULL REFERENCES public.merchants(id) ON DELETE CASCADE,
+  invoice_id uuid REFERENCES public.invoices(id) ON DELETE CASCADE,
+  target_url text NOT NULL,
+  attempt integer NOT NULL DEFAULT 1,
+  response_status integer,
+  response_body text,
+  succeeded boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS webhook_deliveries_merchant_idx ON public.webhook_deliveries (merchant_id, created_at DESC);
+
+GRANT SELECT ON public.webhook_deliveries TO authenticated;
+GRANT ALL ON public.webhook_deliveries TO service_role;
+ALTER TABLE public.webhook_deliveries ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "webhook deliveries read own" ON public.webhook_deliveries;
+CREATE POLICY "webhook deliveries read own" ON public.webhook_deliveries
+  FOR SELECT TO authenticated
+  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+-- 9. EXPIRY FUNCTION
+CREATE OR REPLACE FUNCTION public.expire_stale_invoices()
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  affected integer;
+BEGIN
+  UPDATE public.invoices
+     SET status = 'EXPIRED'
+   WHERE status = 'PENDING'
+     AND expires_at < now();
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  RETURN affected;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.expire_stale_invoices() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.expire_stale_invoices() TO service_role;

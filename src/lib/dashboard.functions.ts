@@ -1,0 +1,327 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export type WorkspaceSummary = {
+  merchant: {
+    id: string;
+    storeName: string;
+    hasQris: boolean;
+    qrisMerchantName: string | null;
+    uniqueCodeEnabled: boolean;
+    qrTtlMinutes: number;
+  };
+  apiKey: { id: string; label: string; prefix: string; webhookUrl: string | null } | null;
+  webhookSecret: string | null;
+  stats: {
+    paidToday: number;
+    amountToday: number;
+    pendingCount: number;
+    successRate: number;
+    totalPaidAmount: number;
+  };
+};
+
+export const getWorkspace = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<WorkspaceSummary> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const merchant = await ensureMerchant(
+      context.userId,
+      (context.claims as { email?: string } | null)?.email?.split("@")[0],
+    );
+
+    const { data: key } = await supabaseAdmin
+      .from("api_keys")
+      .select("id, label, key_prefix, webhook_url, webhook_secret")
+      .eq("merchant_id", merchant.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    const { data: invoices } = await supabaseAdmin
+      .from("invoices")
+      .select("status, amount_final, paid_at")
+      .eq("merchant_id", merchant.id);
+
+    const rows = invoices ?? [];
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const paid = rows.filter((row) => row.status === "PAID");
+    const paidToday = paid.filter(
+      (row) => row.paid_at && new Date(row.paid_at).getTime() >= startOfDay.getTime(),
+    );
+
+    return {
+      merchant: {
+        id: merchant.id,
+        storeName: merchant.store_name,
+        hasQris: Boolean(merchant.qris_static),
+        qrisMerchantName: merchant.qris_merchant_name,
+        uniqueCodeEnabled: merchant.unique_code_enabled,
+        qrTtlMinutes: merchant.qr_ttl_minutes,
+      },
+      apiKey: key
+        ? { id: key.id, label: key.label, prefix: key.key_prefix, webhookUrl: key.webhook_url }
+        : null,
+      webhookSecret: key?.webhook_secret ?? null,
+      stats: {
+        paidToday: paidToday.length,
+        amountToday: paidToday.reduce((sum, row) => sum + row.amount_final, 0),
+        pendingCount: rows.filter((row) => row.status === "PENDING").length,
+        successRate: rows.length === 0 ? 0 : Math.round((paid.length / rows.length) * 100),
+        totalPaidAmount: paid.reduce((sum, row) => sum + row.amount_final, 0),
+      },
+    };
+  });
+
+export const saveQrisPayload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { payload: string }) =>
+    z.object({ payload: z.string().min(30).max(1200) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { validateStaticQris, normalizeQrisInput } = await import("@/lib/qris");
+
+    const merchant = await ensureMerchant(context.userId);
+    const payload = normalizeQrisInput(data.payload);
+    const info = validateStaticQris(payload);
+
+    const { error } = await supabaseAdmin
+      .from("merchants")
+      .update({ qris_static: payload, qris_merchant_name: info.merchantName })
+      .eq("id", merchant.id);
+    if (error) throw new Error(error.message);
+
+    return { merchantName: info.merchantName, city: info.merchantCity, wasStatic: info.isStatic };
+  });
+
+export const updateMerchantSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { storeName: string; uniqueCodeEnabled: boolean; ttlMinutes: number }) =>
+    z
+      .object({
+        storeName: z.string().min(2).max(80),
+        uniqueCodeEnabled: z.boolean(),
+        ttlMinutes: z.number().int().min(3).max(720),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { error } = await supabaseAdmin
+      .from("merchants")
+      .update({
+        store_name: data.storeName.trim(),
+        unique_code_enabled: data.uniqueCodeEnabled,
+        qr_ttl_minutes: data.ttlMinutes,
+      })
+      .eq("id", merchant.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const rotateLicenseKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant, createApiKeyForMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const { data: previous } = await supabaseAdmin
+      .from("api_keys")
+      .select("id, webhook_url")
+      .eq("merchant_id", merchant.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    await supabaseAdmin
+      .from("api_keys")
+      .update({ is_active: false })
+      .eq("merchant_id", merchant.id);
+
+    const created = await createApiKeyForMerchant(merchant.id, "Default");
+
+    if (previous?.webhook_url) {
+      await supabaseAdmin
+        .from("api_keys")
+        .update({ webhook_url: previous.webhook_url })
+        .eq("merchant_id", merchant.id)
+        .eq("is_active", true);
+    }
+
+    return { key: created.key };
+  });
+
+export const saveWebhookUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { url: string }) =>
+    z.object({ url: z.string().max(500) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const trimmed = data.url.trim();
+    if (trimmed && !/^https:\/\/.+/i.test(trimmed)) {
+      throw new Error("URL webhook harus memakai https://");
+    }
+
+    const merchant = await ensureMerchant(context.userId);
+    const { error } = await supabaseAdmin
+      .from("api_keys")
+      .update({ webhook_url: trimmed || null })
+      .eq("merchant_id", merchant.id)
+      .eq("is_active", true);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export type DashboardInvoice = {
+  id: string;
+  invoiceRef: string;
+  description: string | null;
+  customerName: string | null;
+  amountBase: number;
+  amountFinal: number;
+  status: string;
+  paidAt: string | null;
+  paidVia: string | null;
+  expiresAt: string;
+  createdAt: string;
+};
+
+export const listInvoices = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { status?: string } | undefined) =>
+    z.object({ status: z.string().optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }): Promise<DashboardInvoice[]> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    let query = supabaseAdmin
+      .from("invoices")
+      .select(
+        "id, invoice_ref, description, customer_name, amount_base, amount_final, status, paid_at, paid_via, expires_at, created_at",
+      )
+      .eq("merchant_id", merchant.id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (data.status && data.status !== "ALL") query = query.eq("status", data.status);
+
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+
+    return (rows ?? []).map((row) => ({
+      id: row.id,
+      invoiceRef: row.invoice_ref,
+      description: row.description,
+      customerName: row.customer_name,
+      amountBase: row.amount_base,
+      amountFinal: row.amount_final,
+      status: row.status,
+      paidAt: row.paid_at,
+      paidVia: row.paid_via,
+      expiresAt: row.expires_at,
+      createdAt: row.created_at,
+    }));
+  });
+
+export const createInvoiceFromDashboard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { amount: number; description?: string; customerName?: string }) =>
+    z
+      .object({
+        amount: z.number().int().min(100).max(500_000_000),
+        description: z.string().max(160).optional(),
+        customerName: z.string().max(80).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { createInvoice, notifyPendingInvoice } = await import("@/lib/invoices.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const invoice = await createInvoice(merchant, {
+      amountBase: data.amount,
+      description: data.description ?? null,
+      customerName: data.customerName ?? null,
+    });
+    await notifyPendingInvoice(merchant, invoice);
+
+    return { invoiceRef: invoice.invoice_ref, amountFinal: invoice.amount_final };
+  });
+
+export const markInvoicePaidManually = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { invoiceId: string }) =>
+    z.object({ invoiceId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { markInvoicePaid } = await import("@/lib/invoices.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const { data: invoice } = await supabaseAdmin
+      .from("invoices")
+      .select("id, merchant_id")
+      .eq("id", data.invoiceId)
+      .maybeSingle();
+
+    if (!invoice || invoice.merchant_id !== merchant.id) {
+      throw new Error("Invoice tidak ditemukan.");
+    }
+
+    const paid = await markInvoicePaid(invoice.id, "Manual (dashboard)");
+    return { ok: Boolean(paid) };
+  });
+
+export type NotificationEvent = {
+  id: string;
+  source: string | null;
+  rawText: string;
+  parsedAmount: number | null;
+  matchResult: string;
+  createdAt: string;
+};
+
+export const listNotificationEvents = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<NotificationEvent[]> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { data } = await supabaseAdmin
+      .from("notification_events")
+      .select("id, source, raw_text, parsed_amount, match_result, created_at")
+      .eq("merchant_id", merchant.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      source: row.source,
+      rawText: row.raw_text,
+      parsedAmount: row.parsed_amount,
+      matchResult: row.match_result,
+      createdAt: row.created_at,
+    }));
+  });

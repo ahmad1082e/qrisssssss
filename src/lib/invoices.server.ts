@@ -1,0 +1,167 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { buildDynamicQris } from "@/lib/qris";
+import { formatIDR } from "@/lib/format";
+import { deliverInvoiceWebhook, type WebhookInvoice } from "@/lib/webhooks.server";
+
+export type MerchantRow = {
+  id: string;
+  store_name: string;
+  qris_static: string | null;
+  unique_code_enabled: boolean;
+  qr_ttl_minutes: number;
+};
+
+export type InvoiceRow = WebhookInvoice & {
+  merchant_id: string;
+  unique_code: number;
+  qr_payload: string;
+  expires_at: string;
+  created_at: string;
+};
+
+const INVOICE_SELECT =
+  "id, merchant_id, invoice_ref, external_id, description, customer_name, amount_base, unique_code, amount_final, qr_payload, status, paid_at, paid_via, expires_at, created_at";
+
+function makeRef(): string {
+  const stamp = Date.now().toString(36).toUpperCase();
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `INV${stamp}${rand}`;
+}
+
+export async function getMerchantById(merchantId: string): Promise<MerchantRow | null> {
+  const { data } = await supabaseAdmin
+    .from("merchants")
+    .select("id, store_name, qris_static, unique_code_enabled, qr_ttl_minutes")
+    .eq("id", merchantId)
+    .maybeSingle();
+  return data ?? null;
+}
+
+export async function createInvoice(
+  merchant: MerchantRow,
+  input: {
+    amountBase: number;
+    description?: string | null;
+    customerName?: string | null;
+    externalId?: string | null;
+  },
+): Promise<InvoiceRow> {
+  if (!merchant.qris_static) {
+    throw new Error("QRIS statis belum diatur. Simpan payload QRIS di dashboard terlebih dahulu.");
+  }
+  if (!Number.isInteger(input.amountBase) || input.amountBase < 100) {
+    throw new Error("Nominal minimal Rp 100 dan harus bilangan bulat.");
+  }
+
+  await supabaseAdmin
+    .from("invoices")
+    .update({ status: "EXPIRED" })
+    .eq("merchant_id", merchant.id)
+    .eq("status", "PENDING")
+    .lt("expires_at", new Date().toISOString());
+
+  const { data: pending } = await supabaseAdmin
+    .from("invoices")
+    .select("amount_final")
+    .eq("merchant_id", merchant.id)
+    .eq("status", "PENDING");
+
+  const taken = new Set((pending ?? []).map((row) => row.amount_final));
+  let uniqueCode = 0;
+
+  if (merchant.unique_code_enabled) {
+    let found = false;
+    for (let attempt = 0; attempt < 999; attempt += 1) {
+      const candidate = 1 + Math.floor(Math.random() * 999);
+      if (!taken.has(input.amountBase + candidate)) {
+        uniqueCode = candidate;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      throw new Error("Semua opsi biaya admin untuk nominal ini sedang terpakai. Coba lagi nanti.");
+    }
+  } else if (taken.has(input.amountBase)) {
+    throw new Error(
+      "Sudah ada invoice aktif dengan nominal yang sama. Aktifkan biaya admin agar tidak tertukar.",
+    );
+  }
+
+  const amountFinal = input.amountBase + uniqueCode;
+  const ttl = Math.min(Math.max(merchant.qr_ttl_minutes, 3), 720);
+  const expiresAt = new Date(Date.now() + ttl * 60_000).toISOString();
+
+  const { data, error } = await supabaseAdmin
+    .from("invoices")
+    .insert({
+      merchant_id: merchant.id,
+      invoice_ref: makeRef(),
+      external_id: input.externalId ?? null,
+      description: input.description ?? null,
+      customer_name: input.customerName ?? null,
+      amount_base: input.amountBase,
+      unique_code: uniqueCode,
+      amount_final: amountFinal,
+      qr_payload: buildDynamicQris(merchant.qris_static, amountFinal),
+      expires_at: expiresAt,
+    })
+    .select(INVOICE_SELECT)
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data as InvoiceRow;
+}
+
+export async function getInvoiceByRef(ref: string): Promise<InvoiceRow | null> {
+  const { data } = await supabaseAdmin
+    .from("invoices")
+    .select(INVOICE_SELECT)
+    .eq("invoice_ref", ref)
+    .maybeSingle();
+
+  if (!data) return null;
+
+  if (data.status === "PENDING" && new Date(data.expires_at).getTime() < Date.now()) {
+    const { data: expired } = await supabaseAdmin
+      .from("invoices")
+      .update({ status: "EXPIRED" })
+      .eq("id", data.id)
+      .eq("status", "PENDING")
+      .select(INVOICE_SELECT)
+      .maybeSingle();
+    return (expired ?? { ...data, status: "EXPIRED" }) as InvoiceRow;
+  }
+
+  return data as InvoiceRow;
+}
+
+/** Idempotent: only the first successful transition sends notifications. */
+export async function markInvoicePaid(
+  invoiceId: string,
+  paidVia: string,
+): Promise<InvoiceRow | null> {
+  const { data, error } = await supabaseAdmin
+    .from("invoices")
+    .update({ status: "PAID", paid_at: new Date().toISOString(), paid_via: paidVia })
+    .eq("id", invoiceId)
+    .in("status", ["PENDING", "EXPIRED"])
+    .select(INVOICE_SELECT)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  const invoice = data as InvoiceRow;
+  const merchant = await getMerchantById(invoice.merchant_id);
+
+  await deliverInvoiceWebhook(invoice.merchant_id, invoice);
+  return invoice;
+}
+
+export async function notifyPendingInvoice(
+  _merchant: MerchantRow,
+  _invoice: InvoiceRow,
+): Promise<void> {
+  // Notifikasi eksternal ditangani lewat webhook merchant.
+}
