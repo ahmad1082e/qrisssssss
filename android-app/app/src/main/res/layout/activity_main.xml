@@ -12,7 +12,7 @@
         android:orientation="vertical"
         android:padding="20dp">
 
-        {/* Brand Header */}
+        <!-- Brand Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -53,7 +53,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        {/* Account & Status Panel */}
+        <!-- Account &amp; Status Panel -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -72,7 +72,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        {/* Actions & Settings Panel */}
+        <!-- Actions &amp; Settings Panel -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -154,7 +154,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        {/* Terminal Activity Log Viewer */}
+        <!-- Terminal Activity Log Viewer -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -163,15 +163,13 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <div className="flex justify-between items-center">
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="💻 Log Aktivitas Real-Time"
-                    android:textColor="@color/accent_emerald"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-            </div>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="💻 Log Aktivitas Real-Time"
+                android:textColor="@color/accent_emerald"
+                android:textSize="13sp"
+                android:textStyle="bold" />
 
             <ScrollView
                 android:layout_width="match_parent"
@@ -220,7 +218,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        {/* Logout Button */}
+        <!-- Logout Button -->
         <Button
             android:id="@+id/logoutButton"
             android:layout_width="match_parent"

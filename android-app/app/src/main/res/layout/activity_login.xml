@@ -13,7 +13,7 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        {/* Brand Header */}
+        <!-- Brand Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -60,7 +60,7 @@
             android:textSize="12sp"
             android:textStyle="bold" />
 
-        {/* Login Card Panel */}
+        <!-- Login Card Panel -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -140,7 +140,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        {/* Server URL Config (Optional) */}
+        <!-- Server URL Config (Optional) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
