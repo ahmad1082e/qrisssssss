@@ -42,7 +42,8 @@ object Prefs {
     fun getLog(c: Context): String = sp(c).getString(KEY_LOG, "") ?: ""
     fun appendLog(c: Context, line: String) {
         val prev = getLog(c)
-        val next = (line + "\n" + prev).take(4000)
+        val next = (line + "\n" + prev).take(6000)
         sp(c).edit().putString(KEY_LOG, next).apply()
     }
+    fun clearLog(c: Context) = sp(c).edit().remove(KEY_LOG).apply()
 }

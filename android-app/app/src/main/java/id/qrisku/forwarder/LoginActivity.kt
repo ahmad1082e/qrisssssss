@@ -3,8 +3,10 @@ package id.qrisku.forwarder
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -12,18 +14,21 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.concurrent.thread
 
-/** Layar login. Tanpa license key aktif, user tidak bisa masuk ke pengaturan. */
+/** Layar login merchant. Pengguna hanya perlu masuk menggunakan Email & Password akun Factqris Gateway. */
 class LoginActivity : AppCompatActivity() {
 
     private lateinit var urlInput: EditText
     private lateinit var emailInput: EditText
     private lateinit var passwordInput: EditText
-    private lateinit var keyInput: EditText
     private lateinit var statusView: TextView
     private lateinit var versionView: TextView
     private lateinit var loginButton: Button
+    private lateinit var progressBar: ProgressBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,26 +43,15 @@ class LoginActivity : AppCompatActivity() {
         urlInput = findViewById(R.id.urlInput)
         emailInput = findViewById(R.id.emailInput)
         passwordInput = findViewById(R.id.passwordInput)
-        keyInput = findViewById(R.id.keyInput)
         statusView = findViewById(R.id.statusView)
         versionView = findViewById(R.id.versionView)
         loginButton = findViewById(R.id.loginButton)
+        progressBar = findViewById(R.id.progressBar)
 
         urlInput.setText(Prefs.getBaseUrl(this))
         emailInput.setText(Prefs.getEmail(this))
 
         loginButton.setOnClickListener { doLogin() }
-
-        findViewById<Button>(R.id.keyLoginButton).setOnClickListener {
-            val key = keyInput.text.toString().trim()
-            if (key.length < 8) {
-                toast("License key terlalu pendek")
-            } else {
-                Prefs.setBaseUrl(this, baseUrl())
-                Prefs.setLicense(this, key)
-                goToMain()
-            }
-        }
 
         checkVersion()
     }
@@ -79,13 +73,15 @@ class LoginActivity : AppCompatActivity() {
         val email = emailInput.text.toString().trim()
         val password = passwordInput.text.toString()
         if (email.isBlank() || password.length < 6) {
-            toast("Isi email dan password (min. 6 karakter)")
+            toast("Isi Email dan Password (minimal 6 karakter)")
             return
         }
         val base = baseUrl()
         Prefs.setBaseUrl(this, base)
+
         loginButton.isEnabled = false
-        statusView.text = "Sedang login..."
+        progressBar.visibility = View.VISIBLE
+        statusView.text = "Memverifikasi akun..."
 
         val payload = JSONObject()
             .put("email", email)
@@ -122,19 +118,24 @@ class LoginActivity : AppCompatActivity() {
                         json.optString("store_name", "Toko Saya"),
                     )
                     ok = true
-                    message = "LOGIN OK | ${json.optString("email", email)}"
+                    message = "LOGIN SUKSES | Akun: ${json.optString("email", email)}"
                 } else {
                     message = "LOGIN GAGAL ($code) | ${json.optString("error", body.take(160))}"
                 }
             } catch (e: Exception) {
-                message = "LOGIN ERROR | ${e.message}"
+                message = "KONEKSI GAGAL | ${e.message}"
             }
-            Prefs.appendLog(applicationContext, message)
+
+            val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+            Prefs.appendLog(applicationContext, "[$ts] $message")
+
             runOnUiThread {
                 loginButton.isEnabled = true
+                progressBar.visibility = View.GONE
                 statusView.text = message.take(160)
                 if (ok) {
                     passwordInput.setText("")
+                    toast("Login Berhasil! Selamat Datang.")
                     goToMain()
                 } else {
                     toast(message.take(120))
@@ -145,7 +146,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun checkVersion() {
         val local = appVersion()
-        versionView.text = "Versi APK: $local"
+        versionView.text = "Versi APK v$local"
         val base = Prefs.getBaseUrl(this).trimEnd('/').ifBlank { Prefs.DEFAULT_BASE_URL }
         thread {
             val text = try {
@@ -159,10 +160,10 @@ class LoginActivity : AppCompatActivity() {
                 val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
                 conn.disconnect()
                 val server = JSONObject(body).optString("version", "?")
-                if (server == local) "Versi APK: $local — cocok dengan website ✅"
-                else "Versi APK: $local — website pakai $server. Update APK kamu ⚠"
+                if (server == local) "Versi APK v$local (Sinkron Server ✅)"
+                else "Versi APK v$local (Server v$server ⚠)"
             } catch (_: Exception) {
-                "Versi APK: $local (server tidak terjangkau)"
+                "Versi APK v$local"
             }
             runOnUiThread { versionView.text = text }
         }

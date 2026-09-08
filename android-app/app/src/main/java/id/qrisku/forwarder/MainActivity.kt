@@ -15,11 +15,10 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.concurrent.thread
 
-/** Layar pengaturan. Hanya bisa dibuka setelah login (license key tersimpan). */
+/** Layar utama pengoperasian Factqris Forwarder setelah login merchant. */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var urlInput: EditText
-    private lateinit var keyInput: EditText
     private lateinit var pkgInput: EditText
     private lateinit var logView: TextView
     private lateinit var versionView: TextView
@@ -36,37 +35,24 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         urlInput = findViewById(R.id.urlInput)
-        keyInput = findViewById(R.id.keyInput)
         pkgInput = findViewById(R.id.pkgInput)
         logView = findViewById(R.id.logView)
         versionView = findViewById(R.id.versionView)
         accountView = findViewById(R.id.accountView)
 
         urlInput.setText(Prefs.getBaseUrl(this))
-        keyInput.setText(Prefs.getLicense(this))
         pkgInput.setText(Prefs.getPackages(this).joinToString(","))
-
-        findViewById<Button>(R.id.saveKeyButton).setOnClickListener {
-            val key = keyInput.text.toString().trim()
-            if (key.length < 8) {
-                toast("License key terlalu pendek")
-            } else {
-                Prefs.setLicense(this, key)
-                toast("License key disimpan")
-                renderAccount()
-            }
-        }
 
         findViewById<Button>(R.id.logoutButton).setOnClickListener {
             Prefs.clearAccount(this)
-            toast("Sudah logout")
+            toast("Telah keluar dari akun.")
             goToLogin()
         }
 
         findViewById<Button>(R.id.saveButton).setOnClickListener {
             Prefs.setBaseUrl(this, urlInput.text.toString().ifBlank { Prefs.DEFAULT_BASE_URL })
             Prefs.setPackages(this, pkgInput.text.toString())
-            toast("Pengaturan disimpan")
+            toast("Pengaturan berhasil disimpan.")
         }
 
         findViewById<Button>(R.id.permButton).setOnClickListener {
@@ -75,6 +61,11 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.testButton).setOnClickListener { sendTest() }
         findViewById<Button>(R.id.refreshButton).setOnClickListener { renderLog() }
+        findViewById<Button>(R.id.clearLogButton).setOnClickListener {
+            Prefs.clearLog(this)
+            renderLog()
+            toast("Log aktivitas dibersihkan.")
+        }
 
         renderAccount()
         renderLog()
@@ -103,20 +94,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAccount() {
         val email = Prefs.getEmail(this)
+        val store = Prefs.getStoreName(this)
         accountView.text = if (email.isNotBlank())
-            "Status: aktif sebagai $email\nToko: ${Prefs.getStoreName(this)}"
+            "● AKTIF ONLINE | $email ($store)"
         else
-            "Status: aktif pakai license key manual"
+            "● AKTIF ONLINE"
     }
 
     private fun renderLog() {
         val log = Prefs.getLog(this)
-        logView.text = if (log.isBlank()) "Belum ada aktivitas." else log
+        logView.text = if (log.isBlank()) "=== [LOG AKTIVITAS KOSONG] ===" else log
     }
 
     private fun checkVersion() {
         val local = appVersion()
-        versionView.text = "Versi APK: $local (memeriksa versi server...)"
+        versionView.text = "Versi APK v$local"
         val base = Prefs.getBaseUrl(this).trimEnd('/').ifBlank { Prefs.DEFAULT_BASE_URL }
         thread {
             val text = try {
@@ -128,22 +120,22 @@ class MainActivity : AppCompatActivity() {
                 val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
                 conn.disconnect()
                 val server = JSONObject(body).optString("version", "?")
-                if (server == local) "Versi APK: $local — cocok dengan website ✅"
-                else "Versi APK: $local — website pakai $server. Update APK kamu ⚠"
+                if (server == local) "Versi APK v$local (Sinkron Server ✅)"
+                else "Versi APK v$local (Server v$server ⚠)"
             } catch (_: Exception) {
-                "Versi APK: $local (server tidak terjangkau)"
+                "Versi APK v$local"
             }
             runOnUiThread { versionView.text = text }
         }
     }
 
     private fun sendTest() {
-        val license = keyInput.text.toString().trim().ifBlank { Prefs.getLicense(this) }
+        val license = Prefs.getLicense(this)
         if (license.isBlank()) {
-            toast("License key kosong, login ulang dulu")
+            toast("Sesi berakhir, silakan login ulang.")
+            goToLogin()
             return
         }
-        Prefs.setLicense(this, license)
         val base = baseUrl()
         Prefs.setBaseUrl(this, base)
 
