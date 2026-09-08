@@ -16,13 +16,17 @@ export async function loginForwarderDevice(input: {
   | { ok: true; licenseKey: string; storeName: string; email: string }
   | { ok: false; status: number; error: string }
 > {
-  const url = process.env["VITE_SUPABASE_URL"] ?? process.env["SUPABASE_URL"];
-  const anonKey =
-    process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_PUBLISHABLE_KEY"];
+  const url =
+    process.env["VITE_SUPABASE_URL"] ??
+    process.env["SUPABASE_URL"] ??
+    "https://pnfrxqmvubpjcvleiibm.supabase.co";
 
-  if (!url || !anonKey) {
-    return { ok: false, status: 500, error: "Konfigurasi server belum lengkap." };
-  }
+  const anonKey =
+    process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
+    process.env["VITE_SUPABASE_ANON_KEY"] ??
+    process.env["SUPABASE_PUBLISHABLE_KEY"] ??
+    process.env["SUPABASE_ANON_KEY"] ??
+    "sb_publishable_exC2FsYomJcylZaPUIgq1A_8BjkpSjp";
 
   const auth = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
