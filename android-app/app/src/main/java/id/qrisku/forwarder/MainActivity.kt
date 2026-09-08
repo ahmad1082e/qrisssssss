@@ -96,8 +96,14 @@ class MainActivity : AppCompatActivity() {
         finish()
     }
 
-    private fun baseUrl(): String =
-        urlInput.text.toString().trim().trimEnd('/')
+    private fun baseUrl(): String {
+        var raw = urlInput.text.toString().trim().trimEnd('/')
+        if (raw.isBlank()) return ""
+        if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
+            raw = "http://$raw"
+        }
+        return raw
+    }
 
     private fun appVersion(): String =
         try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }

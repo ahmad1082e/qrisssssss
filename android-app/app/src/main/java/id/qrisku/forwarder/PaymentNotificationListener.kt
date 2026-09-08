@@ -36,10 +36,13 @@ class PaymentNotificationListener : NotificationListenerService() {
     }
 
     private fun send(license: String, pkg: String, payload: String) {
-        val base = Prefs.getBaseUrl(this)
+        var base = Prefs.getBaseUrl(this).trim().trimEnd('/')
         if (base.isBlank()) {
             log("SKIP: Server Backend URL belum diisi di aplikasi")
             return
+        }
+        if (!base.startsWith("http://") && !base.startsWith("https://")) {
+            base = "http://$base"
         }
         val url = base + "/api/public/ingest/notification" +
             "?key=" + enc(license) +
