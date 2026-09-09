@@ -116,17 +116,12 @@
   width: min(var(--container-w), 100%);
   height: var(--container-h);
   border-radius: var(--r-container);
-  border: 1px solid var(--c-border);
+  border: 3px solid #000000;
   background: var(--c-surface);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   overflow: hidden;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.03) inset,
-    0 24px 80px rgba(0, 0, 0, 0.55),
-    0 0 60px var(--c-glow-violet),
-    0 0 120px rgba(18, 135, 155, 0.12),
-    0 0 80px rgba(31, 182, 160, 0.08);
+  box-shadow: 8px 8px 0px 0px #10b981;
   transition: box-shadow var(--dur-switch) var(--ease-main);
 }
 
@@ -337,38 +332,35 @@
   padding: 13px 14px 13px 44px;
   font-family: inherit;
   font-size: 0.92rem;
-  font-weight: 400;
+  font-weight: 700;
   color: var(--c-text);
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 2.5px solid #000000;
+  box-shadow: 3px 3px 0px 0px #10b981;
   border-radius: var(--r-input);
   outline: none;
-  transition:
-    border-color 0.25s ease,
-    background 0.25s ease,
-    box-shadow 0.25s ease;
+  transition: all 0.15s ease;
 }
 
 .field-input::placeholder {
-  color: rgba(190, 195, 230, 0.28);
+  color: rgba(190, 195, 230, 0.38);
 }
 
 .field-input:hover {
-  border-color: rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: #10b981;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .field-input:focus {
-  border-color: rgba(18, 135, 120, 0.65);
-  background: rgba(18, 135, 120, 0.06);
-  box-shadow:
-    0 0 0 3px rgba(18, 135, 120, 0.12),
-    0 0 20px rgba(18, 135, 120, 0.15);
+  border-color: #10b981;
+  background: rgba(18, 135, 120, 0.12);
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0px 0px #10b981;
 }
 
 .field-input:focus + .field-icon,
 .field-wrap:focus-within .field-icon {
-  color: var(--c-violet);
+  color: #10b981;
 }
 
 /* Checkbox and links */
@@ -469,31 +461,30 @@
   outline-offset: 3px;
 }
 
-/* Primary gradient button */
+/* Primary Neo-Brutalist button */
 .btn--primary {
   position: relative;
   width: 100%;
   padding: 14px 24px;
   margin-top: 6px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--c-violet) 0%, var(--c-pink) 55%, var(--c-coral) 100%);
-  background-size: 200% 200%;
-  box-shadow:
-    0 4px 24px rgba(18, 135, 120, 0.35),
-    0 0 40px rgba(31, 182, 160, 0.15);
+  color: #022c22;
+  font-weight: 800;
+  background: #10b981;
+  border: 2.5px solid #000000;
+  box-shadow: 4px 4px 0px 0px #000000;
   overflow: hidden;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn--primary:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 8px 32px rgba(18, 135, 120, 0.45),
-    0 0 50px rgba(31, 182, 160, 0.25);
-  background-position: 100% 50%;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px 0px #000000;
+  background: #34d399;
 }
 
 .btn--primary:active {
-  transform: translateY(0) scale(0.98);
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px 0px #000000;
 }
 
 .btn--primary.is-success {
@@ -534,20 +525,24 @@
 /* Outline overlay button */
 .btn--outline {
   padding: 13px 36px;
-  color: #fff;
-  background: transparent;
-  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  color: #000000;
+  background: #facc15;
+  border: 2.5px solid #000000;
+  box-shadow: 4px 4px 0px 0px #000000;
+  font-weight: 800;
   letter-spacing: 0.02em;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn--outline:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.7);
-  transform: translateY(-2px);
+  background: #fef08a;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px 0px #000000;
 }
 
 .btn--outline:active {
-  transform: translateY(0) scale(0.98);
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px 0px #000000;
 }
 
 /* Social buttons */

@@ -95,69 +95,69 @@ function PayPage() {
           </span>
         </Link>
 
-        <Card className={`glass-panel border-glow relative overflow-hidden transition-all ${isPaid ? "border-emerald-400/80 shadow-[0_0_50px_rgba(16,185,129,0.3)]" : ""}`}>
+        <Card className="neo-card border-4 border-slate-950 dark:border-emerald-400 shadow-[8px_8px_0px_0px_#000000] dark:shadow-[8px_8px_0px_0px_#10b981] relative overflow-hidden bg-card">
           <CardContent className="space-y-5 p-6 md:p-7">
-            <div className="flex items-start justify-between gap-3 border-b border-border/50 pb-4">
+            <div className="flex items-start justify-between gap-3 border-b-3 border-slate-950 dark:border-slate-800 pb-4">
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Merchant</p>
-                <p className="font-display text-xl font-extrabold text-foreground mt-0.5">{data.storeName}</p>
+                <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Merchant Verified</span>
+                <p className="font-display text-2xl font-black text-slate-950 dark:text-white mt-0.5">{data.storeName}</p>
                 {data.description && (
-                  <p className="text-xs text-muted-foreground mt-0.5">{data.description}</p>
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mt-0.5">{data.description}</p>
                 )}
               </div>
-              <Badge
+              <span
                 className={
                   isPaid
-                    ? "bg-emerald-500 text-emerald-950 font-bold px-3 py-1 animate-pulse"
+                    ? "neo-badge bg-emerald-400 text-slate-950 animate-bounce"
                     : isPending2
-                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 font-semibold"
-                      : "bg-destructive/20 text-destructive-foreground border border-destructive/30 px-3 py-1 font-semibold"
+                      ? "neo-badge bg-amber-300 text-slate-950"
+                      : "neo-badge bg-rose-400 text-slate-950"
                 }
               >
                 {statusLabel(data.status)}
-              </Badge>
+              </span>
             </div>
 
             {isPaid ? (
-              <div className="space-y-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-6 text-center animate-fade-in">
-                <div className="grid size-14 place-items-center mx-auto rounded-full bg-emerald-400 text-emerald-950 shadow-xl shadow-emerald-400/40">
-                  <CheckCircle2 className="size-8 stroke-[2.5]" />
+              <div className="space-y-3 rounded-2xl border-3 border-slate-950 bg-emerald-400 p-6 text-center text-slate-950 shadow-[4px_4px_0px_0px_#000]">
+                <div className="grid size-14 place-items-center mx-auto rounded-full bg-slate-950 text-emerald-400 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#000]">
+                  <CheckCircle2 className="size-8 stroke-[3]" />
                 </div>
-                <p className="font-display text-2xl font-extrabold text-emerald-300">Pembayaran Lunas!</p>
-                <p className="text-xs text-emerald-400/90 font-medium">
+                <p className="font-display text-2xl font-black uppercase">Pembayaran Lunas!</p>
+                <p className="text-xs font-extrabold">
                   {formatIDR(data.amountFinal)} telah diverifikasi secara otomatis. Terima kasih!
                 </p>
               </div>
             ) : isPending2 ? (
               <div className="flex flex-col items-center gap-4">
-                <div className="p-3 rounded-2xl border border-emerald-500/30 bg-muted/20 shadow-inner">
+                <div className="p-4 rounded-2xl border-4 border-slate-950 dark:border-emerald-400 bg-white shadow-[6px_6px_0px_0px_#000] dark:shadow-[6px_6px_0px_0px_#10b981]">
                   <QrisImage payload={data.qrPayload} />
                 </div>
-                <div className="flex items-center gap-2 text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-full">
-                  <Clock className="size-3.5" /> Sisa Waktu Bayar:{" "}
-                  <span className="font-mono font-bold text-emerald-300">
+                <div className="flex items-center gap-2 text-xs font-black text-slate-950 bg-amber-300 border-2 border-slate-950 px-4 py-1.5 rounded-full shadow-[2px_2px_0px_0px_#000]">
+                  <Clock className="size-4 stroke-[3]" /> Sisa Waktu Bayar:{" "}
+                  <span className="font-mono font-black">
                     {countdown(data.expiresAt, now)}
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="space-y-2 rounded-2xl border border-destructive/40 bg-destructive/10 p-6 text-center">
-                <XCircle className="mx-auto size-10 text-destructive" />
-                <p className="font-display text-lg font-bold">{statusLabel(data.status)}</p>
-                <p className="text-xs text-muted-foreground">
+              <div className="space-y-2 rounded-2xl border-3 border-slate-950 bg-rose-400 p-6 text-center text-slate-950 shadow-[4px_4px_0px_0px_#000]">
+                <XCircle className="mx-auto size-10 stroke-[3]" />
+                <p className="font-display text-xl font-black uppercase">{statusLabel(data.status)}</p>
+                <p className="text-xs font-bold">
                   Silakan minta link pembayaran baru dari merchant Anda.
                 </p>
               </div>
             )}
 
-            <Separator className="bg-border/60" />
+            <Separator className="bg-slate-950 dark:bg-slate-800" />
 
-            <div className="space-y-2.5 text-xs">
+            <div className="space-y-2.5 text-xs font-extrabold">
               <Row label="Nominal Dasar" value={formatIDR(data.amountBase)} />
               <Row label="Biaya Admin" value={`+ ${data.uniqueCode}`} highlight />
-              <div className="flex items-center justify-between pt-2 border-t border-border/40">
-                <span className="text-muted-foreground font-semibold uppercase tracking-wider">Total Harus Transfer</span>
-                <span className="font-display text-2xl font-extrabold text-emerald-400">
+              <div className="flex items-center justify-between pt-3 border-t-3 border-slate-950 dark:border-slate-800">
+                <span className="text-slate-950 dark:text-white font-black uppercase tracking-wider">Total Harus Transfer</span>
+                <span className="font-display text-2xl font-black text-emerald-500 dark:text-emerald-400">
                   {formatIDR(data.amountFinal)}
                 </span>
               </div>
@@ -167,7 +167,7 @@ function PayPage() {
             {isPending2 && (
               <div className="space-y-3 pt-2">
                 <Button
-                  className="w-full brand-gradient font-bold text-emerald-950 py-5 shadow-lg shadow-emerald-500/25"
+                  className="w-full neo-btn-emerald py-6 text-sm"
                   onClick={() => {
                     void navigator.clipboard.writeText(String(data.amountFinal));
                     toast.success("Nominal tepat disalin!", {
@@ -175,10 +175,10 @@ function PayPage() {
                     });
                   }}
                 >
-                  <Copy className="size-4 mr-2 stroke-[2.5]" /> Salin Nominal Pas ({formatIDR(data.amountFinal)})
+                  <Copy className="size-4 mr-2 stroke-[3]" /> Salin Nominal Pas ({formatIDR(data.amountFinal)})
                 </Button>
-                <div className="flex items-center gap-2 rounded-xl bg-card/60 p-3 border border-border/50 text-[11px] text-muted-foreground leading-snug">
-                  <ShieldCheck className="size-4 shrink-0 text-emerald-400" />
+                <div className="flex items-center gap-2.5 rounded-xl bg-amber-300 text-slate-950 p-3.5 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#000] text-xs font-bold leading-snug">
+                  <ShieldCheck className="size-5 shrink-0 stroke-[3]" />
                   <span>Transfer <strong>pas persis</strong> sampai digit terakhir agar verifikasi otomatis bekerja seketika.</span>
                 </div>
               </div>

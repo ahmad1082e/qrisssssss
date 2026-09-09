@@ -63,72 +63,67 @@ const steps = [
 function AndroidPage() {
   return (
     <main className="min-h-screen bg-background text-foreground selection:bg-emerald-500/20 selection:text-emerald-400 overflow-x-hidden relative bg-grid-pattern py-12 px-4">
-      {/* Background glow */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute top-10 left-1/2 -translate-x-1/2 size-[600px] rounded-full bg-emerald-500/10 blur-[150px] glow-pulse" />
-      </div>
-
       <div className="relative z-10 mx-auto max-w-4xl">
-        <div className="flex items-center justify-between border-b border-border/60 pb-6 mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-emerald-400 transition-colors">
-            <ArrowLeft className="size-4" /> Kembali ke Beranda
+        <div className="flex items-center justify-between border-b-4 border-slate-950 dark:border-emerald-500 pb-6 mb-8">
+          <Link to="/" className="inline-flex items-center gap-2 text-sm font-black text-slate-950 dark:text-slate-200 hover:text-emerald-500 transition-colors">
+            <ArrowLeft className="size-4 stroke-[3]" /> Kembali ke Beranda
           </Link>
           <div className="flex items-center gap-2">
-            <span className="grid size-7 place-items-center rounded-xl brand-gradient text-emerald-950 shadow-md">
-              <QrCode className="size-4 stroke-[2.5]" />
+            <span className="grid size-8 place-items-center rounded-lg bg-emerald-400 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
+              <QrCode className="size-5 stroke-[3]" />
             </span>
-            <span className="font-display font-bold text-foreground">Factqris Gateway</span>
+            <span className="font-display font-black text-slate-950 dark:text-white text-base">Factqris Gateway</span>
           </div>
         </div>
 
         <div className="space-y-4 text-center max-w-2xl mx-auto">
-          <Badge variant="outline" className="border-emerald-500/40 text-emerald-400">
+          <span className="neo-badge bg-emerald-400 text-slate-950">
             Aplikasi Pendamping Android
-          </Badge>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight md:text-5xl">
+          </span>
+          <h1 className="font-display text-4xl font-black tracking-tight md:text-5xl text-slate-950 dark:text-white">
             Factqris Forwarder APK
           </h1>
-          <p className="text-muted-foreground leading-relaxed">
+          <p className="font-medium text-slate-700 dark:text-slate-300 leading-relaxed">
             Pengganti MacroDroid/Automate. Aplikasi ini membaca notifikasi transaksi DANA, GoPay, OVO, ShopeePay, dan Bank di HP merchant lalu mengirimkannya ke server Factqris secara instan.
           </p>
 
-          <div className="pt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-300">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+          <div className="pt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-xl border-3 border-slate-950 bg-amber-300 px-4 py-2 text-xs font-black text-slate-950 shadow-[3px_3px_0px_0px_#000]">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-slate-950 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-slate-950" />
             </span>
-            Versi APK Sinkron: <span className="font-mono text-emerald-200">v{APP_VERSION}</span> (versionCode {APP_VERSION_CODE})
+            Versi APK Sinkron: <span className="font-mono font-black text-slate-950">v{APP_VERSION}</span> (versionCode {APP_VERSION_CODE})
           </div>
         </div>
 
         <div className="mt-12 grid gap-5 md:grid-cols-2">
           {steps.map((s, idx) => (
-            <Card key={s.title} className="glass-panel-hover border-border/60 p-1">
+            <Card key={s.title} className="neo-card-hover p-1 bg-card">
               <CardContent className="p-6 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="grid size-10 place-items-center rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    <s.icon className="size-5" />
+                  <span className="grid size-10 place-items-center rounded-xl bg-emerald-400 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
+                    <s.icon className="size-5 stroke-[3]" />
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground font-bold">STEP 0{idx + 1}</span>
+                  <span className="font-mono text-xs text-slate-950 dark:text-emerald-400 font-black">STEP 0{idx + 1}</span>
                 </div>
-                <h2 className="font-display text-lg font-bold text-foreground">{s.title}</h2>
-                <p className="text-sm text-muted-foreground leading-relaxed">{s.body}</p>
+                <h2 className="font-display text-lg font-black text-slate-950 dark:text-white">{s.title}</h2>
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed">{s.body}</p>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        <div className="mt-10 rounded-2xl border border-border/80 bg-card/60 backdrop-blur-md p-6 flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="mt-10 rounded-2xl border-4 border-slate-950 dark:border-emerald-400 bg-amber-300 text-slate-950 p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-[6px_6px_0px_0px_#000]">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/20 text-emerald-400">
-              <Zap className="size-5" />
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-950 text-amber-400 border-2 border-slate-950">
+              <Zap className="size-5 stroke-[3]" />
             </span>
             <div>
-              <p className="font-bold text-sm text-foreground">Siap Menggunakan APK Forwarder?</p>
-              <p className="text-xs text-muted-foreground">Source code lengkap tersedia di folder <code className="font-mono text-emerald-400">android-app</code>.</p>
+              <p className="font-black text-sm text-slate-950">Siap Menggunakan APK Forwarder?</p>
+              <p className="text-xs font-bold text-slate-900">Source code lengkap tersedia di folder <code className="font-mono bg-slate-950 text-emerald-400 px-1 py-0.5 rounded">android-app</code>.</p>
             </div>
           </div>
-          <Button asChild className="brand-gradient font-bold text-emerald-950 shadow-lg shadow-emerald-500/20">
+          <Button asChild className="neo-btn-emerald py-5">
             <Link to="/auth">
               Login Merchant Dashboard
             </Link>

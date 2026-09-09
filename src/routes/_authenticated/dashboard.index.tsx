@@ -95,53 +95,56 @@ function DashboardOverview() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold">
+          <h1 className="font-display text-3xl font-black text-slate-950 dark:text-white tracking-tight">
             Halo, {workspace.data?.merchant.storeName}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
             Ringkasan pembayaran QRIS dinamis kamu.
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button disabled={!workspace.data?.merchant.hasQris}>
-              <Plus className="size-4" /> Buat invoice
+            <Button disabled={!workspace.data?.merchant.hasQris} className="neo-btn-emerald">
+              <Plus className="size-4 stroke-[3]" /> Buat invoice
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="border-4 border-slate-950 dark:border-emerald-400 shadow-[8px_8px_0px_0px_#000000] dark:shadow-[8px_8px_0px_0px_#10b981] bg-card">
             <DialogHeader>
-              <DialogTitle className="font-display">Invoice baru</DialogTitle>
-              <DialogDescription>
+              <DialogTitle className="font-display font-black text-xl">Invoice baru</DialogTitle>
+              <DialogDescription className="font-medium text-slate-600 dark:text-slate-400">
                 Nominal akan ditambah biaya admin acak agar bisa dicocokkan otomatis.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="amount">Nominal (Rp)</Label>
+                <Label htmlFor="amount" className="font-black text-xs uppercase">Nominal (Rp)</Label>
                 <Input
                   id="amount"
                   inputMode="numeric"
                   value={amount}
                   onChange={(event) => setAmount(event.target.value.replace(/[^\d]/g, ""))}
                   placeholder="150000"
+                  className="neo-input font-mono font-bold"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="desc">Keterangan</Label>
+                <Label htmlFor="desc" className="font-black text-xs uppercase">Keterangan</Label>
                 <Input
                   id="desc"
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                   placeholder="Order #1024"
+                  className="neo-input font-semibold"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="cust">Nama pembeli</Label>
+                <Label htmlFor="cust" className="font-black text-xs uppercase">Nama pembeli</Label>
                 <Input
                   id="cust"
                   value={customerName}
                   onChange={(event) => setCustomerName(event.target.value)}
                   placeholder="Opsional"
+                  className="neo-input font-semibold"
                 />
               </div>
             </div>
@@ -151,6 +154,7 @@ function DashboardOverview() {
                 onClick={() =>
                   mutation.mutate({ amount: Number(amount), description, customerName })
                 }
+                className="neo-btn-emerald w-full"
               >
                 {mutation.isPending ? "Membuat…" : "Buat invoice"}
               </Button>
@@ -160,12 +164,12 @@ function DashboardOverview() {
       </div>
 
       {!workspace.data?.merchant.hasQris && (
-        <Alert>
-          <AlertTriangle className="size-4" />
-          <AlertTitle>QRIS statis belum diatur</AlertTitle>
-          <AlertDescription>
+        <Alert className="border-3 border-slate-950 bg-amber-300 text-slate-950 shadow-[4px_4px_0px_0px_#000]">
+          <AlertTriangle className="size-5 stroke-[3]" />
+          <AlertTitle className="font-black uppercase">QRIS statis belum diatur</AlertTitle>
+          <AlertDescription className="font-bold">
             Tempel payload QRIS statis kamu dulu supaya sistem bisa membuat QR dinamis.{" "}
-            <Link to="/dashboard/qris" className="font-medium underline">
+            <Link to="/dashboard/qris" className="font-black underline">
               Atur sekarang
             </Link>
           </AlertDescription>
@@ -188,31 +192,31 @@ function DashboardOverview() {
         />
       </div>
 
-      <Card className="border-border/70">
-        <CardHeader className="flex-row items-center justify-between">
-          <CardTitle className="font-display text-lg">Invoice terbaru</CardTitle>
-          <Button asChild variant="ghost" size="sm">
-            <Link to="/dashboard/transactions">Lihat semua</Link>
+      <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[5px_5px_0px_0px_#000000] dark:shadow-[5px_5px_0px_0px_#10b981] bg-card">
+        <CardHeader className="flex-row items-center justify-between border-b-3 border-slate-950 dark:border-slate-800">
+          <CardTitle className="font-display text-lg font-black text-slate-950 dark:text-white">Invoice terbaru</CardTitle>
+          <Button asChild variant="ghost" size="sm" className="font-black text-xs hover:bg-slate-200 dark:hover:bg-slate-800">
+            <Link to="/dashboard/transactions">Lihat semua →</Link>
           </Button>
         </CardHeader>
-        <CardContent className="space-y-2">
+        <CardContent className="space-y-2.5 p-5">
           {recent.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">Belum ada invoice.</p>
+            <p className="py-6 text-center text-sm font-bold text-slate-500">Belum ada invoice.</p>
           )}
           {recent.map((invoice) => (
             <div
               key={invoice.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-border/70 px-4 py-3"
+              className="flex items-center justify-between gap-3 rounded-xl border-2 border-slate-950 dark:border-slate-800 bg-background px-4 py-3 shadow-[2px_2px_0px_0px_#000]"
             >
               <div className="min-w-0">
-                <p className="truncate font-medium">
+                <p className="truncate font-black text-slate-950 dark:text-slate-100 text-sm">
                   {invoice.description || invoice.invoiceRef}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs font-bold text-slate-600 dark:text-slate-400 mt-0.5">
                   {formatDateTime(invoice.createdAt)} · {statusLabel(invoice.status)}
                 </p>
               </div>
-              <span className="font-display font-semibold">{formatIDR(invoice.amountFinal)}</span>
+              <span className="font-display font-black text-emerald-500 dark:text-emerald-400 text-base">{formatIDR(invoice.amountFinal)}</span>
             </div>
           ))}
         </CardContent>
@@ -233,14 +237,14 @@ function StatCard({
   hint?: string;
 }) {
   return (
-    <Card className="border-border/70">
+    <Card className="neo-card-hover border-3 border-slate-950 dark:border-emerald-500 shadow-[4px_4px_0px_0px_#000000] dark:shadow-[4px_4px_0px_0px_#10b981] bg-card">
       <CardContent className="space-y-2 p-5">
-        <span className="grid size-9 place-items-center rounded-lg bg-primary/15 text-primary">
-          <Icon className="size-4" />
+        <span className="grid size-10 place-items-center rounded-xl bg-amber-400 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
+          <Icon className="size-5 stroke-[3]" />
         </span>
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="font-display text-2xl font-bold">{value}</p>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        <p className="text-xs font-black uppercase text-slate-600 dark:text-slate-400 tracking-wider">{label}</p>
+        <p className="font-display text-2xl font-black text-slate-950 dark:text-white tracking-tight">{value}</p>
+        {hint && <p className="text-xs font-mono font-bold text-emerald-500 dark:text-emerald-400">{hint}</p>}
       </CardContent>
     </Card>
   );

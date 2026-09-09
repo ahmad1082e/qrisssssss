@@ -27,22 +27,21 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border/60 bg-card/40">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-          <Link to="/" className="flex items-center gap-2 font-display font-bold">
-            <span className="grid size-8 place-items-center rounded-lg brand-gradient text-primary-foreground">
-              <QrCode className="size-4" />
+    <div className="min-h-screen bg-background font-sans antialiased selection:bg-emerald-400 selection:text-slate-950">
+      <header className="border-b-3 border-slate-950 dark:border-slate-800 bg-card/90 backdrop-blur-md sticky top-0 z-40">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
+          <Link to="/" className="flex items-center gap-2.5 font-display font-black text-lg text-slate-950 dark:text-white">
+            <span className="grid size-9 place-items-center rounded-xl bg-emerald-400 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000000]">
+              <QrCode className="size-5 stroke-[2.5]" />
             </span>
-            Factqris Gateway
+            Factqris <span className="bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded border border-slate-950 text-xs font-black uppercase shadow-[1px_1px_0px_0px_#000]">Gateway</span>
           </Link>
-          <Button variant="ghost" size="sm" onClick={signOut}>
-            <LogOut className="size-4" /> Keluar
+          <Button variant="outline" size="sm" onClick={signOut} className="font-extrabold border-2 border-slate-950 dark:border-emerald-500 shadow-[2px_2px_0px_0px_#000000] dark:shadow-[2px_2px_0px_0px_#10b981] hover:bg-red-500 hover:text-white transition-all">
+            <LogOut className="size-4 stroke-[2.5]" /> Keluar
           </Button>
         </div>
-        <div className="mx-auto max-w-6xl px-4">
-          <nav className="grid grid-cols-2 gap-1 pb-2 sm:flex sm:flex-wrap">
-
+        <div className="mx-auto max-w-6xl px-4 pb-2.5">
+          <nav className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
             {NAV.map((item) => {
               const active =
                 item.to === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.to);
@@ -51,13 +50,13 @@ function DashboardLayout() {
                   key={item.to}
                   to={item.to}
                   className={cn(
-                    "flex items-center gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-all duration-300 hover:-translate-y-0.5",
+                    "flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-black whitespace-nowrap transition-all duration-150 border-2",
                     active
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                      ? "bg-emerald-400 text-slate-950 border-slate-950 shadow-[3px_3px_0px_0px_#000000] dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-400 dark:shadow-[3px_3px_0px_0px_#10b981]"
+                      : "border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:border-slate-950 dark:hover:border-emerald-500",
                   )}
                 >
-                  <item.icon className="size-4" /> {item.label}
+                  <item.icon className="size-4 stroke-[2.5]" /> {item.label}
                 </Link>
               );
             })}

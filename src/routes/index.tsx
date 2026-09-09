@@ -227,32 +227,32 @@ function LandingPage() {
       </div>
 
       {/* Header / Navbar */}
-      <header className="sticky top-0 z-50 border-b border-border/50 bg-background/80 backdrop-blur-xl transition-all">
+      <header className="sticky top-0 z-50 border-b-4 border-slate-950 dark:border-emerald-500 bg-background/95 backdrop-blur-xl shadow-[0_4px_0_0_#000000] dark:shadow-[0_4px_0_0_#10b981] transition-all">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
           <Link to="/" className="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight group">
-            <span className="grid size-9 place-items-center rounded-xl brand-gradient text-primary-foreground shadow-lg shadow-emerald-500/25 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110">
-              <QrCode className="size-5 stroke-[2.5]" />
+            <span className="grid size-10 place-items-center rounded-xl bg-emerald-400 text-slate-950 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#000000] dark:shadow-[3px_3px_0px_0px_#10b981] transition-transform duration-300 group-hover:rotate-6 group-hover:scale-105">
+              <QrCode className="size-6 stroke-[3]" />
             </span>
-            <span className="bg-gradient-to-r from-foreground via-foreground to-muted-foreground bg-clip-text text-transparent">
-              Factqris<span className="text-emerald-400 font-extrabold">Gateway</span>
+            <span className="text-xl font-extrabold tracking-tight text-slate-950 dark:text-white">
+              Factqris<span className="bg-emerald-400 text-slate-950 px-1.5 py-0.5 rounded border border-slate-950 ml-1 shadow-[2px_2px_0px_0px_#000]">Gateway</span>
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-8 text-sm font-medium text-muted-foreground lg:flex">
-            <a href="#cara-kerja" className="transition-colors hover:text-emerald-400">Cara Kerja</a>
-            <a href="#fitur" className="transition-colors hover:text-emerald-400">Fitur Utama</a>
-            <a href="#simulasi" className="transition-colors hover:text-emerald-400">Simulasi Terminal</a>
-            <a href="#perbandingan" className="transition-colors hover:text-emerald-400">Keunggulan</a>
-            <a href="#api" className="transition-colors hover:text-emerald-400">API & Webhook</a>
+          <nav className="hidden items-center gap-8 text-sm font-extrabold text-slate-700 dark:text-slate-200 lg:flex">
+            <a href="#cara-kerja" className="transition-colors hover:text-emerald-500">Cara Kerja</a>
+            <a href="#fitur" className="transition-colors hover:text-emerald-500">Fitur Utama</a>
+            <a href="#simulasi" className="transition-colors hover:text-emerald-500">Simulasi Terminal</a>
+            <a href="#perbandingan" className="transition-colors hover:text-emerald-500">Keunggulan</a>
+            <a href="#api" className="transition-colors hover:text-emerald-500">API &amp; Webhook</a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
-            <Button asChild variant="ghost" size="sm" className="font-medium hover:text-emerald-400">
+          <div className="flex items-center gap-3">
+            <Button asChild variant="ghost" size="sm" className="font-extrabold text-slate-900 dark:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-800">
               <Link to="/auth">Masuk</Link>
             </Button>
-            <Button asChild size="sm" className="brand-gradient shadow-lg shadow-emerald-500/20 hover:opacity-90 font-semibold text-emerald-950">
+            <Button asChild size="sm" className="neo-btn-emerald">
               <Link to="/auth">
-                Daftar Merchant <ArrowRight className="size-4 ml-1 stroke-[2.5]" />
+                Daftar Merchant <ArrowRight className="size-4 ml-1 stroke-[3]" />
               </Link>
             </Button>
           </div>
@@ -263,37 +263,39 @@ function LandingPage() {
       <section className="relative z-10 pt-12 pb-20 md:pt-20 md:pb-28">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1.5 text-xs font-semibold text-emerald-400 fade-up">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            <div className="neo-badge mb-4">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-slate-950 opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-slate-950" />
               </span>
               QRIS Statis Toko → Payment Gateway Otomatis Real-Time
             </div>
 
-            <h1 className="mt-5 font-display text-4xl leading-[1.12] font-extrabold tracking-tight fade-up [animation-delay:80ms] sm:text-5xl lg:text-6xl">
+            <h1 className="mt-5 font-display text-4xl leading-[1.1] font-black tracking-tight fade-up sm:text-5xl lg:text-6xl text-slate-950 dark:text-white">
               QRIS Toko Kamu, <br className="hidden sm:inline" />
-              <span className="gradient-text-emerald">Otomatis Tanpa Potongan</span>
+              <span className="bg-emerald-400 text-slate-950 px-2 py-0.5 border-3 border-slate-950 shadow-[4px_4px_0px_0px_#000000] dark:shadow-[4px_4px_0px_0px_#10b981] inline-block mt-2">
+                Otomatis Tanpa Potongan
+              </span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-lg text-muted-foreground leading-relaxed fade-up [animation-delay:160ms]">
+            <p className="mt-6 max-w-xl text-base sm:text-lg font-medium text-slate-700 dark:text-slate-300 leading-relaxed fade-up">
               Terima pembayaran QRIS dinamis di toko online atau aplikasi kamu. Pembayaran diverifikasi otomatis via aplikasi Android Forwarder dalam hitungan detik tanpa biaya komisi per transaksi (0% Fee).
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-4 fade-up [animation-delay:240ms]">
-              <Button asChild size="lg" className="brand-gradient px-8 shadow-xl shadow-emerald-500/25 hover:opacity-95 font-bold text-base text-emerald-950">
+            <div className="mt-8 flex flex-wrap gap-4 fade-up">
+              <Button asChild size="lg" className="neo-btn-emerald px-8 py-6 text-base">
                 <Link to="/auth">
-                  Mulai Gratis Sekarang <ArrowRight className="size-5 ml-2 stroke-[2.5]" />
+                  Mulai Gratis Sekarang <ArrowRight className="size-5 ml-2 stroke-[3]" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="border-border/80 bg-card/40 hover:bg-emerald-500/10 hover:border-emerald-500/40 backdrop-blur-md font-semibold">
+              <Button asChild size="lg" className="neo-btn bg-amber-400 text-slate-950 px-6 py-6 text-base">
                 <a href="#simulasi">
-                  <Sparkles className="size-4 mr-2 text-emerald-400" /> Uji Coba Terminal
+                  <Sparkles className="size-5 mr-2 text-slate-950 fill-current" /> Uji Coba Terminal
                 </a>
               </Button>
             </div>
 
-            <ul className="mt-10 grid gap-3 text-sm font-medium text-muted-foreground fade-up [animation-delay:320ms] sm:grid-cols-2">
+            <ul className="mt-10 grid gap-3 text-sm font-extrabold text-slate-900 dark:text-slate-200 fade-up sm:grid-cols-2">
               {[
                 "100% Tanpa Potongan (0% Fee)",
                 "Biaya Admin Auto Matching",
@@ -301,8 +303,8 @@ function LandingPage() {
                 "Webhook HMAC SHA-256 Aman",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2.5">
-                  <span className="grid size-5 place-items-center rounded-full bg-emerald-500/20 text-emerald-400">
-                    <CheckCircle2 className="size-3.5 stroke-[2.5]" />
+                  <span className="grid size-6 place-items-center rounded-lg bg-emerald-400 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
+                    <CheckCircle2 className="size-4 stroke-[3]" />
                   </span>
                   {item}
                 </li>
@@ -311,44 +313,44 @@ function LandingPage() {
           </div>
 
           {/* Interactive Payment Terminal Demo Widget */}
-          <div id="simulasi" className="fade-up [animation-delay:360ms]">
-            <Card className={`glass-panel border-glow relative overflow-hidden transition-all duration-500 ${simulatedPaid ? "border-emerald-400/80 shadow-[0_0_50px_rgba(16,185,129,0.3)]" : ""}`}>
+          <div id="simulasi" className="fade-up">
+            <Card className="neo-card border-4 border-slate-950 dark:border-emerald-400 shadow-[8px_8px_0px_0px_#000000] dark:shadow-[8px_8px_0px_0px_#10b981] relative overflow-hidden bg-card">
               <div className="absolute top-0 right-0 p-3">
-                <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 font-mono text-[10px] uppercase tracking-wider">
+                <span className="neo-badge bg-cyan-400 text-slate-950 font-mono text-[10px]">
                   Live Demo Terminal
-                </Badge>
+                </span>
               </div>
 
               <CardContent className="space-y-5 p-6 md:p-7">
-                <div className="flex items-center justify-between border-b border-border/50 pb-4">
-                  <div className="flex items-center gap-2">
-                    <span className="grid size-8 place-items-center rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      <QrCode className="size-4" />
+                <div className="flex items-center justify-between border-b-3 border-slate-950 dark:border-slate-800 pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid size-10 place-items-center rounded-xl bg-amber-400 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
+                      <QrCode className="size-5 stroke-[2.5]" />
                     </span>
                     <div>
-                      <p className="font-mono text-xs font-bold text-foreground">Invoice #FQ-99214</p>
-                      <p className="text-[11px] text-muted-foreground">Toko Sembako Jaya</p>
+                      <p className="font-mono text-xs font-black text-slate-950 dark:text-slate-100">Invoice #FQ-99214</p>
+                      <p className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Toko Sembako Jaya</p>
                     </div>
                   </div>
-                  <Badge
+                  <span
                     className={
                       simulatedPaid
-                        ? "bg-emerald-500 text-emerald-950 font-bold px-3 py-1 animate-pulse"
-                        : "bg-amber-500/20 text-amber-300 border border-amber-500/40 px-3 py-1 font-semibold"
+                        ? "neo-badge bg-emerald-400 text-slate-950 animate-bounce"
+                        : "neo-badge bg-amber-300 text-slate-950"
                     }
                   >
                     {simulatedPaid ? "✓ LUNAS (PAID)" : "⏳ MENUNGGU BAYAR"}
-                  </Badge>
+                  </span>
                 </div>
 
                 {/* Amount Customizer */}
-                <div className="space-y-1.5">
-                  <label htmlFor={amountInputId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <div className="space-y-2">
+                  <label htmlFor={amountInputId} className="text-xs font-black text-slate-900 dark:text-slate-200 uppercase tracking-wider">
                     Nominal Tagihan
                   </label>
                   <div className="flex gap-2">
                     <div className="relative flex-1">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm text-muted-foreground">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-sm font-black text-slate-900 dark:text-slate-200">
                         Rp
                       </span>
                       <input
@@ -360,51 +362,51 @@ function LandingPage() {
                           setBaseAmount(Number(e.target.value) || 10000);
                           setSimulatedPaid(false);
                         }}
-                        className="w-full rounded-xl border border-border/70 bg-card/60 py-2 pl-10 pr-3 font-mono text-sm font-bold text-foreground focus:border-emerald-500 focus:outline-none"
+                        className="neo-input w-full rounded-xl bg-background py-2.5 pl-10 pr-3 font-mono text-sm font-black text-slate-950 dark:text-slate-100"
                       />
                     </div>
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-center">
-                      <span className="text-[10px] text-emerald-400 font-mono block">BIAYA ADMIN</span>
-                      <span className="font-mono text-xs font-bold text-emerald-300">+{uniqueCode}</span>
+                    <div className="rounded-xl border-2 border-slate-950 bg-emerald-400 px-3 py-2 text-center shadow-[3px_3px_0px_0px_#000]">
+                      <span className="text-[10px] text-slate-950 font-black font-mono block uppercase">BIAYA ADMIN</span>
+                      <span className="font-mono text-xs font-black text-slate-950">+{uniqueCode}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Dynamic QR Display Box */}
-                <div className="relative grid place-items-center rounded-2xl border border-dashed border-emerald-500/40 bg-muted/20 p-6 overflow-hidden">
+                <div className="relative grid place-items-center rounded-2xl border-3 border-dashed border-slate-950 dark:border-emerald-400 bg-emerald-400/10 p-6 overflow-hidden">
                   <QrCode
                     className={`size-36 transition-all duration-700 ${
-                      simulatedPaid ? "text-emerald-400 scale-90 opacity-20 blur-[2px]" : "text-emerald-400 hover:scale-105"
+                      simulatedPaid ? "text-emerald-500 scale-90 opacity-20 blur-[2px]" : "text-emerald-500 dark:text-emerald-400 hover:scale-105"
                     }`}
                   />
 
                   {simulatedPaid && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-950/90 backdrop-blur-md animate-fade-in p-4 text-center">
-                      <div className="grid size-14 place-items-center rounded-full bg-emerald-400 text-emerald-950 shadow-xl shadow-emerald-400/50">
-                        <Check className="size-8 stroke-[3]" />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-400 text-slate-950 p-4 text-center border-3 border-slate-950">
+                      <div className="grid size-14 place-items-center rounded-full bg-slate-950 text-emerald-400 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#000]">
+                        <Check className="size-8 stroke-[4]" />
                       </div>
-                      <p className="mt-2 font-display font-extrabold text-emerald-300 text-lg">Pembayaran Verifikasi Sukses!</p>
-                      <p className="text-xs text-emerald-400/80 font-mono mt-1">Webhook Sent: 200 OK (0.8s)</p>
+                      <p className="mt-2 font-display font-black text-slate-950 text-xl uppercase">Pembayaran Verifikasi Sukses!</p>
+                      <p className="text-xs text-slate-950 font-mono font-bold mt-1">Webhook Sent: 200 OK (0.8s)</p>
                     </div>
                   )}
                 </div>
 
-                <div className="rounded-xl bg-card/80 p-4 border border-border/60 space-y-1">
+                <div className="rounded-xl bg-slate-950 p-4 border-3 border-slate-950 text-white shadow-[4px_4px_0px_0px_#000] space-y-1">
                   <div className="flex justify-between items-baseline text-xs">
-                    <span className="text-muted-foreground uppercase font-semibold">Total Yang Harus Transfer</span>
-                    <span className="font-mono text-emerald-400 font-bold">Pas Sesuai Nominal</span>
+                    <span className="text-slate-300 uppercase font-black">Total Yang Harus Transfer</span>
+                    <span className="font-mono text-emerald-400 font-black">Pas Sesuai Nominal</span>
                   </div>
-                  <p className="font-display text-3xl font-extrabold text-foreground tracking-tight">
+                  <p className="font-display text-3xl font-black text-emerald-400 tracking-tight">
                     Rp {totalNominal.toLocaleString("id-ID")}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-slate-400 font-bold">
                     Dioperasikan via Forwarder App {selectedProvider}
                   </p>
                 </div>
 
                 {/* Bank Selector for Demo */}
                 <div className="space-y-2">
-                  <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                  <span className="text-[11px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-wider block">
                     Pilih Simulasi Notifikasi E-Wallet / Bank:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -412,10 +414,10 @@ function LandingPage() {
                       <button
                         key={prov}
                         onClick={() => setSelectedProvider(prov)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                        className={`rounded-lg px-3 py-1.5 text-xs font-black transition-all border-2 border-slate-950 ${
                           selectedProvider === prov
-                            ? "bg-emerald-500 text-emerald-950 shadow-md shadow-emerald-500/20"
-                            : "bg-card/50 text-muted-foreground hover:text-foreground border border-border/50"
+                            ? "bg-amber-400 text-slate-950 shadow-[2px_2px_0px_0px_#000]"
+                            : "bg-background text-slate-800 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800"
                         }`}
                       >
                         {prov}
@@ -428,15 +430,14 @@ function LandingPage() {
                   {!simulatedPaid ? (
                     <Button
                       onClick={handleSimulatePayment}
-                      className="w-full brand-gradient py-5 font-bold text-sm text-emerald-950 shadow-lg shadow-emerald-500/25 hover:opacity-95"
+                      className="w-full neo-btn-emerald py-6 text-sm"
                     >
                       <Zap className="size-4 mr-2 fill-current" /> Trigger Simulasi Mutasi Masuk ({selectedProvider})
                     </Button>
                   ) : (
                     <Button
                       onClick={() => setSimulatedPaid(false)}
-                      variant="outline"
-                      className="w-full border-emerald-500/50 text-emerald-400 hover:bg-emerald-500/10 font-bold"
+                      className="w-full neo-btn bg-slate-900 text-white hover:bg-slate-800 py-6 text-sm"
                     >
                       <RefreshCw className="size-4 mr-2" /> Ulangi Simulasi Demo
                     </Button>
@@ -449,23 +450,23 @@ function LandingPage() {
       </section>
 
       {/* Metrics Banner */}
-      <section className="relative z-10 border-y border-border/60 bg-card/40 py-10 backdrop-blur-md">
+      <section className="relative z-10 border-y-4 border-slate-950 dark:border-emerald-500 bg-amber-400 dark:bg-slate-900 py-10">
         <div className="mx-auto max-w-6xl px-4 grid grid-cols-2 gap-6 md:grid-cols-4 text-center">
           <div>
-            <p className="font-display text-3xl font-extrabold text-emerald-400 md:text-4xl">&lt; 2.5 Detik</p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground uppercase tracking-wider">Kecepatan Verifikasi</p>
+            <p className="font-display text-3xl font-black text-slate-950 dark:text-emerald-400 md:text-4xl">&lt; 2.5 Detik</p>
+            <p className="mt-1 text-xs font-black text-slate-900 dark:text-slate-300 uppercase tracking-wider">Kecepatan Verifikasi</p>
           </div>
           <div>
-            <p className="font-display text-3xl font-extrabold text-emerald-400 md:text-4xl">Rp 0 (0%)</p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground uppercase tracking-wider">Potongan Komisi (MDR)</p>
+            <p className="font-display text-3xl font-black text-slate-950 dark:text-emerald-400 md:text-4xl">Rp 0 (0%)</p>
+            <p className="mt-1 text-xs font-black text-slate-900 dark:text-slate-300 uppercase tracking-wider">Potongan Komisi (MDR)</p>
           </div>
           <div>
-            <p className="font-display text-3xl font-extrabold text-emerald-400 md:text-4xl">100% Direct</p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground uppercase tracking-wider">Langsung Masuk Rekening</p>
+            <p className="font-display text-3xl font-black text-slate-950 dark:text-emerald-400 md:text-4xl">100% Direct</p>
+            <p className="mt-1 text-xs font-black text-slate-900 dark:text-slate-300 uppercase tracking-wider">Langsung Masuk Rekening</p>
           </div>
           <div>
-            <p className="font-display text-3xl font-extrabold text-emerald-400 md:text-4xl">24 / 7</p>
-            <p className="mt-1 text-xs font-medium text-muted-foreground uppercase tracking-wider">Otomasisasi Full Nonstop</p>
+            <p className="font-display text-3xl font-black text-slate-950 dark:text-emerald-400 md:text-4xl">24 / 7</p>
+            <p className="mt-1 text-xs font-black text-slate-900 dark:text-slate-300 uppercase tracking-wider">Otomatisasi Full Nonstop</p>
           </div>
         </div>
       </section>
@@ -474,9 +475,9 @@ function LandingPage() {
       <section id="cara-kerja" className="relative z-10 py-24">
         <div className="mx-auto max-w-6xl px-4">
           <div className="text-center max-w-2xl mx-auto">
-            <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 mb-3">Langkah Mudah</Badge>
-            <h2 className="font-display text-3xl font-bold md:text-4xl">Bagaimana Cara Kerjanya?</h2>
-            <p className="mt-3 text-muted-foreground">
+            <span className="neo-badge bg-emerald-400 text-slate-950 mb-3">Langkah Mudah</span>
+            <h2 className="font-display text-3xl font-black md:text-4xl text-slate-950 dark:text-white">Bagaimana Cara Kerjanya?</h2>
+            <p className="mt-3 font-medium text-slate-700 dark:text-slate-300">
               4 langkah praktis tanpa perlu izin payment gateway yang rumit atau sewa EDC mahal.
             </p>
           </div>
@@ -485,21 +486,19 @@ function LandingPage() {
             {STEPS.map((step, index) => (
               <Card
                 key={step.title}
-                className="glass-panel-hover border-border/60 relative overflow-hidden group p-1"
-                style={{ animationDelay: `${index * 90}ms` }}
+                className="neo-card-hover relative overflow-hidden group p-1 bg-card"
               >
-                <div className="absolute -top-12 -right-12 size-28 rounded-full bg-emerald-500/10 blur-xl group-hover:bg-emerald-500/25 transition-all" />
                 <CardContent className="space-y-4 p-6">
                   <div className="flex items-center justify-between">
-                    <span className="grid size-12 place-items-center rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 group-hover:scale-110 transition-transform">
-                      <step.icon className="size-6 stroke-[2]" />
+                    <span className="grid size-12 place-items-center rounded-xl bg-emerald-400 text-slate-950 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#000]">
+                      <step.icon className="size-6 stroke-[3]" />
                     </span>
-                    <span className="font-display text-3xl font-extrabold text-muted-foreground/20 group-hover:text-emerald-400/40 transition-colors">
+                    <span className="font-display text-4xl font-black text-slate-950 dark:text-emerald-400">
                       0{index + 1}
                     </span>
                   </div>
-                  <h3 className="font-display text-lg font-bold">{step.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{step.body}</p>
+                  <h3 className="font-display text-lg font-black text-slate-950 dark:text-white">{step.title}</h3>
+                  <p className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed">{step.body}</p>
                 </CardContent>
               </Card>
             ))}
@@ -508,11 +507,11 @@ function LandingPage() {
       </section>
 
       {/* Supported Apps Showcase Grid */}
-      <section className="relative z-10 border-y border-border/60 bg-card/30 py-20 backdrop-blur-md">
+      <section className="relative z-10 border-y-4 border-slate-950 dark:border-emerald-500 bg-cyan-400 dark:bg-slate-900 py-20">
         <div className="mx-auto max-w-6xl px-4 text-center">
-          <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 mb-3">Kompatibilitas Luas</Badge>
-          <h2 className="font-display text-3xl font-bold md:text-4xl">Mendukung Bank &amp; E-Wallet Terpopuler</h2>
-          <p className="mt-3 text-muted-foreground max-w-xl mx-auto">
+          <span className="neo-badge bg-amber-300 text-slate-950 mb-3">Kompatibilitas Luas</span>
+          <h2 className="font-display text-3xl font-black text-slate-950 dark:text-white md:text-4xl">Mendukung Bank &amp; E-Wallet Terpopuler</h2>
+          <p className="mt-3 text-slate-900 dark:text-slate-300 font-medium max-w-xl mx-auto">
             Forwarder Factqris membaca notifikasi pembayaran dari aplikasi perbankan &amp; e-wallet berikut secara otomatis.
           </p>
 
@@ -520,13 +519,13 @@ function LandingPage() {
             {SUPPORTED_APPS.map((app) => (
               <div
                 key={app.name}
-                className="glass-panel-hover p-4 rounded-2xl border border-border/60 flex flex-col items-center justify-center gap-2 group"
+                className="neo-card p-4 rounded-xl flex flex-col items-center justify-center gap-2 group bg-white dark:bg-slate-950"
               >
-                <div className={`size-10 rounded-xl bg-gradient-to-br ${app.color} grid place-items-center text-white font-bold text-xs shadow-md group-hover:scale-110 transition-transform`}>
+                <div className={`size-12 rounded-xl bg-gradient-to-br ${app.color} grid place-items-center text-white font-black text-xs border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]`}>
                   {app.name.substring(0, 3).toUpperCase()}
                 </div>
-                <span className="font-bold text-sm text-foreground">{app.name}</span>
-                <span className="text-[10px] text-muted-foreground uppercase font-mono tracking-wider">{app.category}</span>
+                <span className="font-black text-sm text-slate-950 dark:text-white">{app.name}</span>
+                <span className="text-[10px] text-slate-600 dark:text-slate-400 font-mono font-black uppercase tracking-wider">{app.category}</span>
               </div>
             ))}
           </div>
@@ -537,27 +536,26 @@ function LandingPage() {
       <section id="fitur" className="relative z-10 py-24">
         <div className="mx-auto max-w-6xl px-4">
           <div className="text-center max-w-2xl mx-auto">
-            <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 mb-3">Keunggulan Utama</Badge>
-            <h2 className="font-display text-3xl font-bold md:text-4xl">Mengapa Memilih Factqris Gateway?</h2>
-            <p className="mt-3 text-muted-foreground">
+            <span className="neo-badge bg-emerald-400 text-slate-950 mb-3">Keunggulan Utama</span>
+            <h2 className="font-display text-3xl font-black text-slate-950 dark:text-white md:text-4xl">Mengapa Memilih Factqris Gateway?</h2>
+            <p className="mt-3 text-slate-700 dark:text-slate-300 font-medium">
               Dirancang khusus untuk UMKM, merchant toko online, dan developer yang butuh integrasi QRIS otomatis.
             </p>
           </div>
 
           <div className="mt-14 grid gap-6 sm:grid-cols-2">
-            {FEATURES.map((feature, index) => (
+            {FEATURES.map((feature) => (
               <Card
                 key={feature.title}
-                className="glass-panel-hover border-border/60 p-2 group"
-                style={{ animationDelay: `${index * 90}ms` }}
+                className="neo-card-hover p-2 group bg-card"
               >
                 <CardContent className="flex items-start gap-4 p-5">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/20 text-emerald-400 border border-emerald-500/30 group-hover:scale-110 transition-transform">
-                    <feature.icon className="size-6 stroke-[2]" />
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-amber-400 text-slate-950 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#000]">
+                    <feature.icon className="size-6 stroke-[3]" />
                   </span>
                   <div>
-                    <h3 className="font-display text-lg font-bold group-hover:text-emerald-400 transition-colors">{feature.title}</h3>
-                    <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">{feature.body}</p>
+                    <h3 className="font-display text-lg font-black text-slate-950 dark:text-white">{feature.title}</h3>
+                    <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300 font-medium leading-relaxed">{feature.body}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -567,35 +565,35 @@ function LandingPage() {
       </section>
 
       {/* Comparison Matrix Table */}
-      <section id="perbandingan" className="relative z-10 border-t border-border/60 bg-card/40 py-24 backdrop-blur-md">
+      <section id="perbandingan" className="relative z-10 border-t-4 border-slate-950 dark:border-emerald-500 bg-card py-24">
         <div className="mx-auto max-w-6xl px-4">
           <div className="text-center max-w-2xl mx-auto">
-            <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 mb-3">Perbandingan Hemat</Badge>
-            <h2 className="font-display text-3xl font-bold md:text-4xl">Factqris vs Payment Gateway Konvensional</h2>
-            <p className="mt-3 text-muted-foreground">
+            <span className="neo-badge bg-amber-300 text-slate-950 mb-3">Perbandingan Hemat</span>
+            <h2 className="font-display text-3xl font-black text-slate-950 dark:text-white md:text-4xl">Factqris vs Payment Gateway Konvensional</h2>
+            <p className="mt-3 text-slate-700 dark:text-slate-300 font-medium">
               Hemat jutaan rupiah per bulan dari potongan komisi transaksi.
             </p>
           </div>
 
           <div className="mt-12 overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[600px]">
+            <table className="w-full text-left border-collapse border-4 border-slate-950 dark:border-emerald-400 shadow-[8px_8px_0px_0px_#000000] dark:shadow-[8px_8px_0px_0px_#10b981] min-w-[600px] bg-background">
               <thead>
-                <tr className="border-b border-border/80 text-xs font-mono uppercase tracking-wider text-muted-foreground">
-                  <th className="py-4 px-6">Fitur Layanan</th>
-                  <th className="py-4 px-6 bg-emerald-500/10 text-emerald-400 font-bold border-x border-emerald-500/30 rounded-t-xl">
+                <tr className="bg-amber-400 text-slate-950 border-b-4 border-slate-950 text-xs font-mono font-black uppercase tracking-wider">
+                  <th className="py-4 px-6 border-r-3 border-slate-950">Fitur Layanan</th>
+                  <th className="py-4 px-6 bg-emerald-400 text-slate-950 font-black border-r-3 border-slate-950">
                     ⚡ Factqris Gateway
                   </th>
                   <th className="py-4 px-6">Payment Gateway Biasa</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60 text-sm">
+              <tbody className="divide-y-3 divide-slate-950 dark:divide-slate-800 text-sm font-extrabold">
                 {COMPARISON.map((row) => (
-                  <tr key={row.feature} className="hover:bg-card/40 transition-colors">
-                    <td className="py-4 px-6 font-semibold text-foreground">{row.feature}</td>
-                    <td className="py-4 px-6 font-bold text-emerald-300 bg-emerald-500/5 border-x border-emerald-500/20">
+                  <tr key={row.feature} className="hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <td className="py-4 px-6 font-black text-slate-950 dark:text-white border-r-3 border-slate-950 dark:border-slate-800">{row.feature}</td>
+                    <td className="py-4 px-6 font-black text-emerald-950 bg-emerald-400/30 border-r-3 border-slate-950 dark:border-slate-800">
                       {row.factqris}
                     </td>
-                    <td className="py-4 px-6 text-muted-foreground">{row.traditional}</td>
+                    <td className="py-4 px-6 text-slate-700 dark:text-slate-300 font-semibold">{row.traditional}</td>
                   </tr>
                 ))}
               </tbody>
@@ -605,39 +603,39 @@ function LandingPage() {
       </section>
 
       {/* API Code Section */}
-      <section id="api" className="relative z-10 border-t border-border/60 py-24">
+      <section id="api" className="relative z-10 border-t-4 border-slate-950 dark:border-emerald-500 py-24">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 lg:grid-cols-2 lg:items-center">
           <div>
-            <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 mb-3">Developer Ready</Badge>
-            <h2 className="font-display text-3xl font-bold md:text-4xl">Integrasi API Cepat dalam 1 Endpoint</h2>
-            <p className="mt-4 text-muted-foreground leading-relaxed">
+            <span className="neo-badge bg-cyan-400 text-slate-950 mb-3">Developer Ready</span>
+            <h2 className="font-display text-3xl font-black text-slate-950 dark:text-white md:text-4xl">Integrasi API Cepat dalam 1 Endpoint</h2>
+            <p className="mt-4 text-slate-700 dark:text-slate-300 font-medium leading-relaxed">
               Dapatkan license key merchant dan integrasikan pembuatan QRIS dinamis dari sistem backend Anda. Signature HMAC SHA-256 menjamin keamanan payload callback dari manipulasi pihak ketiga.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <Button asChild size="lg" className="brand-gradient font-bold text-emerald-950">
-                <Link to="/auth">Dapatkan API Key Gratis <ArrowRight className="size-4 ml-2 stroke-[2.5]" /></Link>
+              <Button asChild size="lg" className="neo-btn-emerald text-base">
+                <Link to="/auth">Dapatkan API Key Gratis <ArrowRight className="size-4 ml-2 stroke-[3]" /></Link>
               </Button>
-              <Button asChild size="lg" variant="ghost" className="font-semibold hover:text-emerald-400">
+              <Button asChild size="lg" className="neo-btn bg-amber-400 text-slate-950 text-base">
                 <Link to="/android">Unduh Forwarder APK</Link>
               </Button>
             </div>
           </div>
 
           {/* Interactive Code Editor */}
-          <div className="overflow-hidden rounded-2xl border border-border/80 bg-zinc-950 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/90 px-4 py-3">
+          <div className="overflow-hidden rounded-2xl border-4 border-slate-950 shadow-[8px_8px_0px_0px_#000000] dark:shadow-[8px_8px_0px_0px_#10b981] bg-slate-950">
+            <div className="flex items-center justify-between border-b-3 border-slate-900 bg-slate-900 px-4 py-3">
               <div className="flex items-center gap-2">
-                <Code2 className="size-4 text-emerald-400" />
-                <span className="font-mono text-xs text-zinc-300 font-bold">API Integration Snippet</span>
+                <Code2 className="size-5 text-emerald-400" />
+                <span className="font-mono text-xs text-white font-black">API Integration Snippet</span>
               </div>
               <div className="flex items-center gap-1.5">
                 {(["curl", "javascript", "python", "php"] as const).map((tab) => (
                   <button
                     key={tab}
                     onClick={() => setCodeTab(tab)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-mono uppercase font-bold transition-colors ${
-                      codeTab === tab ? "bg-emerald-500 text-emerald-950" : "text-zinc-400 hover:text-zinc-200"
+                    className={`rounded-md px-2.5 py-1 text-xs font-mono uppercase font-black transition-colors border-2 border-slate-950 ${
+                      codeTab === tab ? "bg-emerald-400 text-slate-950 shadow-[2px_2px_0px_0px_#000]" : "text-slate-300 hover:text-white"
                     }`}
                   >
                     {tab}
@@ -645,14 +643,14 @@ function LandingPage() {
                 ))}
                 <button
                   onClick={handleCopyCode}
-                  className="ml-2 flex items-center gap-1 rounded-md bg-zinc-800 px-2.5 py-1 text-xs font-mono text-zinc-300 hover:bg-zinc-700 transition-colors"
+                  className="ml-2 flex items-center gap-1 rounded-md bg-amber-400 border-2 border-slate-950 px-2.5 py-1 text-xs font-mono font-black text-slate-950 hover:bg-amber-300 shadow-[2px_2px_0px_0px_#000]"
                 >
-                  {copied ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
+                  {copied ? <Check className="size-3 text-slate-950 stroke-[3]" /> : <Copy className="size-3 stroke-[3]" />}
                   {copied ? "Copied" : "Copy"}
                 </button>
               </div>
             </div>
-            <pre className="overflow-x-auto p-5 font-mono text-xs leading-relaxed text-emerald-400">
+            <pre className="overflow-x-auto p-5 font-mono text-xs font-bold leading-relaxed text-emerald-400">
               <code>{CODE_EXAMPLES[codeTab]}</code>
             </pre>
           </div>
@@ -660,16 +658,16 @@ function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-border/60 py-12 bg-background">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5 font-display font-bold text-foreground">
-            <span className="grid size-7 place-items-center rounded-xl brand-gradient text-emerald-950 shadow-md">
-              <QrCode className="size-4 stroke-[2.5]" />
+      <footer className="relative z-10 border-t-4 border-slate-950 dark:border-emerald-500 py-12 bg-slate-950 text-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 text-sm font-bold text-slate-300 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5 font-display font-black text-white">
+            <span className="grid size-8 place-items-center rounded-lg bg-emerald-400 text-slate-950 border-2 border-white shadow-[2px_2px_0px_0px_#fff]">
+              <QrCode className="size-5 stroke-[3]" />
             </span>
             Factqris Gateway
           </div>
-          <p className="text-xs">© {new Date().getFullYear()} Factqris Gateway. Seluruh Hak Cipta Dilindungi.</p>
-          <div className="flex items-center gap-6 text-xs font-medium">
+          <p className="text-xs">© {new Date().getFullYear()} Factqris Gateway. Full Neo-Brutalism Edition.</p>
+          <div className="flex items-center gap-6 text-xs font-black">
             <Link to="/auth" className="transition-colors hover:text-emerald-400">Dashboard Merchant</Link>
             <Link to="/android" className="transition-colors hover:text-emerald-400">Aplikasi APK Android</Link>
           </div>
