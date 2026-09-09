@@ -1,18 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_start">#059669</color>
-    <color name="brand_end">#10B981</color>
-    <color name="brand_ink">#064E3B</color>
-    <color name="on_brand">#FFFFFF</color>
-    <color name="bg_dark">#0F172A</color>
-    <color name="card_bg">#1E293B</color>
-    <color name="card_stroke">#334155</color>
+    <color name="brand_start">#10B981</color>
+    <color name="brand_end">#059669</color>
+    <color name="brand_ink">#022C22</color>
+    <color name="on_brand">#022C22</color>
+
+    <color name="bg_dark">#090D16</color>
+    <color name="card_bg">#0F172A</color>
+    <color name="card_stroke">#10B981</color>
+    <color name="neo_black">#000000</color>
+
     <color name="accent_emerald">#10B981</color>
-    <color name="text_primary">#F8FAFC</color>
-    <color name="text_secondary">#94A3B8</color>
-    <color name="text_muted">#64748B</color>
-    <color name="terminal_bg">#0D1117</color>
-    <color name="terminal_header">#161B22</color>
-    <color name="terminal_stroke">#21262D</color>
-    <color name="terminal_green">#3FB950</color>
+    <color name="accent_yellow">#FACC15</color>
+    <color name="accent_cyan">#38BDF8</color>
+    <color name="accent_purple">#A855F7</color>
+    <color name="accent_red">#EF4444</color>
+
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#CBD5E1</color>
+    <color name="text_muted">#94A3B8</color>
+
+    <color name="terminal_bg">#020617</color>
+    <color name="terminal_header">#0F172A</color>
+    <color name="terminal_stroke">#10B981</color>
+    <color name="terminal_green">#34D399</color>
 </resources>

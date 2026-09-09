@@ -22,6 +22,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var licenseInput: EditText
     private lateinit var pkgInput: EditText
     private lateinit var logView: TextView
+    private lateinit var logScrollView: android.widget.ScrollView
     private lateinit var versionView: TextView
     private lateinit var accountView: TextView
 
@@ -39,6 +40,7 @@ class MainActivity : AppCompatActivity() {
         licenseInput = findViewById(R.id.licenseInput)
         pkgInput = findViewById(R.id.pkgInput)
         logView = findViewById(R.id.logView)
+        logScrollView = findViewById(R.id.logScrollView)
         versionView = findViewById(R.id.versionView)
         accountView = findViewById(R.id.accountView)
 
@@ -134,7 +136,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderLog() {
         val log = Prefs.getLog(this)
-        logView.text = if (log.isBlank()) "=== [LOG AKTIVITAS KOSONG] ===" else log
+        logView.text = if (log.isBlank()) "=== [SYSTEM LOG KOSONG] ===" else log
+        logScrollView.post { logScrollView.fullScroll(android.widget.ScrollView.FOCUS_UP) }
     }
 
     private fun checkVersion() {

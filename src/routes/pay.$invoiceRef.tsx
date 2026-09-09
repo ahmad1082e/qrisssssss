@@ -193,8 +193,8 @@ function PayPage() {
 function Row({ label, value, mono, highlight }: { label: string; value: string; mono?: boolean; highlight?: boolean }) {
   return (
     <div className="flex items-center justify-between">
-      <span className="text-muted-foreground">{label}</span>
-      <span className={`${mono ? "font-mono" : ""} ${highlight ? "text-emerald-400 font-mono font-bold" : "text-foreground font-medium"}`}>
+      <span className="text-slate-700 dark:text-slate-300 font-bold">{label}</span>
+      <span className={`${mono ? "font-mono" : ""} ${highlight ? "text-emerald-600 dark:text-emerald-400 font-mono font-black" : "text-slate-950 dark:text-white font-black"}`}>
         {value}
       </span>
     </div>

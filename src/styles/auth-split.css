@@ -305,10 +305,11 @@
 }
 
 .field-label {
-  font-size: 0.78rem;
-  font-weight: 500;
-  color: var(--c-muted);
-  letter-spacing: 0.02em;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 .field-wrap {
@@ -322,7 +323,7 @@
   left: 14px;
   width: 18px;
   height: 18px;
-  color: rgba(190, 195, 230, 0.35);
+  color: #10B981;
   pointer-events: none;
   transition: color 0.25s ease;
 }
@@ -333,34 +334,34 @@
   font-family: inherit;
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--c-text);
-  background: rgba(255, 255, 255, 0.04);
-  border: 2.5px solid #000000;
-  box-shadow: 3px 3px 0px 0px #10b981;
+  color: #FFFFFF;
+  background: #091512;
+  border: 2.5px solid #10B981;
+  box-shadow: 3px 3px 0px 0px #10B981;
   border-radius: var(--r-input);
   outline: none;
   transition: all 0.15s ease;
 }
 
 .field-input::placeholder {
-  color: rgba(190, 195, 230, 0.38);
+  color: #94A3B8;
 }
 
 .field-input:hover {
-  border-color: #10b981;
-  background: rgba(255, 255, 255, 0.08);
+  border-color: #34D399;
+  background: #0E1F1B;
 }
 
 .field-input:focus {
-  border-color: #10b981;
-  background: rgba(18, 135, 120, 0.12);
+  border-color: #34D399;
+  background: #112823;
   transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0px 0px #10b981;
+  box-shadow: 5px 5px 0px 0px #34D399;
 }
 
 .field-input:focus + .field-icon,
 .field-wrap:focus-within .field-icon {
-  color: #10b981;
+  color: #34D399;
 }
 
 /* Checkbox and links */
