@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy, ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import {
+  clearTestNotifications,
   listInvoices,
   listNotificationEvents,
   markInvoicePaidManually,
@@ -42,6 +43,7 @@ function TransactionsPage() {
   const fetchInvoices = useServerFn(listInvoices);
   const fetchEvents = useServerFn(listNotificationEvents);
   const markPaid = useServerFn(markInvoicePaidManually);
+  const clearTestFn = useServerFn(clearTestNotifications);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("ALL");
 
   const invoices = useQuery({
@@ -64,6 +66,15 @@ function TransactionsPage() {
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal."),
+  });
+
+  const clearTestMutation = useMutation({
+    mutationFn: () => clearTestFn({}),
+    onSuccess: () => {
+      toast.success("Notifikasi tes berhasil dihapus");
+      void queryClient.invalidateQueries({ queryKey: ["notification-events"] });
+    },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal menghapus."),
   });
 
   return (
@@ -173,28 +184,47 @@ function TransactionsPage() {
       </Card>
 
       <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-        <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 pb-4">
+        <CardHeader className="flex flex-row items-center justify-between border-b-3 border-slate-950 dark:border-slate-800 pb-4">
           <CardTitle className="font-display text-xl font-black text-slate-950 dark:text-white">Notifikasi masuk</CardTitle>
+          <Button
+            size="sm"
+            className="neo-btn bg-rose-400 text-slate-950 hover:bg-rose-500 text-xs font-black"
+            onClick={() => clearTestMutation.mutate()}
+            disabled={clearTestMutation.isPending}
+          >
+            <Trash2 className="size-3.5 stroke-[2.5] mr-1" />
+            {clearTestMutation.isPending ? "Hapus…" : "Hapus Notifikasi Tes"}
+          </Button>
         </CardHeader>
         <CardContent className="space-y-3 pt-5">
-          {(events.data ?? []).length === 0 && (
-            <p className="py-4 text-center text-sm font-bold text-slate-500">
+          {((events.data ?? []).filter((event) => {
+            const src = (event.source ?? "").toUpperCase();
+            const text = (event.rawText ?? "").toUpperCase();
+            return src !== "TEST" && !src.includes("TEST") && !text.startsWith("TES ") && !text.includes("TES FACTQRIS");
+          })).length === 0 && (
+            <p className="py-4 text-center text-sm font-bold text-slate-500 dark:text-slate-400">
               Belum ada notifikasi mutasi yang diterima.
             </p>
           )}
-          {(events.data ?? []).map((event) => (
-            <div key={event.id} className="rounded-xl border-3 border-slate-950 dark:border-slate-800 bg-background p-4 shadow-[3px_3px_0px_0px_#000]">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-black text-slate-950 dark:text-white text-sm">{event.source ?? "Tidak diketahui"}</span>
-                <Badge className="bg-cyan-300 text-slate-950 font-black border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">{event.matchResult}</Badge>
+          {(events.data ?? [])
+            .filter((event) => {
+              const src = (event.source ?? "").toUpperCase();
+              const text = (event.rawText ?? "").toUpperCase();
+              return src !== "TEST" && !src.includes("TEST") && !text.startsWith("TES ") && !text.includes("TES FACTQRIS");
+            })
+            .map((event) => (
+              <div key={event.id} className="rounded-xl border-3 border-slate-950 dark:border-slate-800 bg-background p-4 shadow-[3px_3px_0px_0px_#000]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-black text-slate-950 dark:text-white text-sm">{event.source ?? "Tidak diketahui"}</span>
+                  <Badge className="bg-cyan-300 text-slate-950 font-black border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">{event.matchResult}</Badge>
+                </div>
+                <p className="mt-2 line-clamp-2 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 p-2 rounded-lg border border-slate-300 dark:border-slate-800">{event.rawText}</p>
+                <p className="mt-2 text-xs font-bold text-slate-600 dark:text-slate-400">
+                  {event.parsedAmount ? formatIDR(event.parsedAmount) : "Nominal tidak terbaca"} ·{" "}
+                  {formatDateTime(event.createdAt)}
+                </p>
               </div>
-              <p className="mt-2 line-clamp-2 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 p-2 rounded-lg border border-slate-300 dark:border-slate-800">{event.rawText}</p>
-              <p className="mt-2 text-xs font-bold text-slate-600 dark:text-slate-400">
-                {event.parsedAmount ? formatIDR(event.parsedAmount) : "Nominal tidak terbaca"} ·{" "}
-                {formatDateTime(event.createdAt)}
-              </p>
-            </div>
-          ))}
+            ))}
         </CardContent>
       </Card>
     </div>

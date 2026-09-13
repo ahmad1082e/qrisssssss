@@ -314,9 +314,17 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
       .select("id, source, raw_text, parsed_amount, match_result, created_at")
       .eq("merchant_id", merchant.id)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(100);
 
-    return (data ?? []).map((row) => ({
+    const filtered = (data ?? []).filter((row) => {
+      const src = (row.source ?? "").toUpperCase();
+      const text = (row.raw_text ?? "").toUpperCase();
+      if (src === "TEST" || src.includes("TEST")) return false;
+      if (text.startsWith("TES ") || text.includes("TES FACTQRIS") || text.includes("TEST FACTQRIS")) return false;
+      return true;
+    });
+
+    return filtered.slice(0, 50).map((row) => ({
       id: row.id,
       source: row.source,
       rawText: row.raw_text,
@@ -324,4 +332,29 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
       matchResult: row.match_result,
       createdAt: row.created_at,
     }));
+  });
+
+export const clearTestNotifications = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { error: err1 } = await supabaseAdmin
+      .from("notification_events")
+      .delete()
+      .eq("merchant_id", merchant.id)
+      .eq("source", "TEST");
+
+    const { error: err2 } = await supabaseAdmin
+      .from("notification_events")
+      .delete()
+      .eq("merchant_id", merchant.id)
+      .ilike("raw_text", "%TES%");
+
+    if (err1) throw new Error(err1.message);
+    if (err2) throw new Error(err2.message);
+
+    return { ok: true };
   });
