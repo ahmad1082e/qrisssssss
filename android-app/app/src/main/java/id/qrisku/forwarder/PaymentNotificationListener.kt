@@ -15,10 +15,18 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 /** Listener notifikasi 24/7 otomatis yang tetap aktif berjalan di latar belakang (background) meskipun aplikasi ditutup. */
 class PaymentNotificationListener : NotificationListenerService() {
+
+    // Deduplication: simpan key notif + waktu kirim terakhir (ms)
+    private val recentSent = ConcurrentHashMap<String, Long>()
+    private val DEDUP_WINDOW_MS = 3_000L
+
+    // Retry config
+    private val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 10_000)
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -49,6 +57,8 @@ class PaymentNotificationListener : NotificationListenerService() {
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build()
 
+            // Jalankan sebagai Foreground Service agar tidak dimatikan Android
+            startForeground(1001, notif)
             nm.notify(1001, notif)
         } catch (e: Exception) {
             log("NOTIF ERROR: ${e.message}")
@@ -74,6 +84,18 @@ class PaymentNotificationListener : NotificationListenerService() {
             return
         }
 
+        // Dedup: abaikan notif sama yang sudah dikirim dalam DEDUP_WINDOW_MS
+        val dedupKey = "$pkg|${payload.take(200)}"
+        val now = System.currentTimeMillis()
+        val lastSent = recentSent[dedupKey] ?: 0L
+        if (now - lastSent < DEDUP_WINDOW_MS) {
+            log("DEDUP SKIP: $pkg | ${payload.take(60)}")
+            return
+        }
+        recentSent[dedupKey] = now
+        // Bersihkan cache lama (>30 detik) agar tidak tumbuh terus
+        recentSent.entries.removeAll { now - it.value > 30_000L }
+
         send(license, pkg, payload)
     }
 
@@ -95,25 +117,55 @@ class PaymentNotificationListener : NotificationListenerService() {
             var wakeLock: PowerManager.WakeLock? = null
             try {
                 val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                // Wake lock lebih lama untuk cover retry
                 wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Factqris:ListenerWakeLock")
-                wakeLock?.acquire(15000) // Jaga CPU tetap ON selama kirim HTTP request
+                wakeLock?.acquire(60_000)
 
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
+                var lastCode = -1
+                var lastBody = ""
+                var success = false
+
+                // Coba kirim, retry sampai 3x jika gagal
+                val attempts = 1 + RETRY_DELAYS_MS.size
+                for (attempt in 1..attempts) {
+                    try {
+                        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 15000
+                            readTimeout = 15000
+                            setRequestProperty("Bypassed-Tunnel-Reminder", "true")
+                            setRequestProperty("bypass-tunnel-reminder", "true")
+                        }
+                        lastCode = conn.responseCode
+                        lastBody = try {
+                            val stream = if (lastCode in 200..299) conn.inputStream else conn.errorStream
+                            stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
+                        } catch (_: Exception) { "" }
+                        conn.disconnect()
+
+                        if (lastCode in 200..299) {
+                            success = true
+                            if (attempt > 1) log("RETRY OK (attempt $attempt) $pkg | ${lastBody.take(120)}")
+                            else log("$lastCode $pkg | ${payload.take(80)} | ${lastBody.take(160)}")
+                            break
+                        } else {
+                            log("ATTEMPT $attempt GAGAL ($lastCode) $pkg | ${lastBody.take(100)}")
+                        }
+                    } catch (e: Exception) {
+                        log("ATTEMPT $attempt ERROR $pkg | ${e.message}")
+                    }
+
+                    // Tunggu sebelum retry (kecuali percobaan terakhir)
+                    if (attempt <= RETRY_DELAYS_MS.size) {
+                        val delay = RETRY_DELAYS_MS[attempt - 1]
+                        log("RETRY dalam ${delay / 1000}s... ($pkg)")
+                        Thread.sleep(delay)
+                    }
                 }
-                val code = conn.responseCode
-                val body = try {
-                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
-                } catch (_: Exception) {
-                    ""
+
+                if (!success) {
+                    log("GAGAL TOTAL setelah $attempts percobaan | $pkg | $lastCode")
                 }
-                conn.disconnect()
-                log("$code $pkg | ${payload.take(80)} | ${body.take(160)}")
             } catch (e: Exception) {
                 log("ERROR $pkg | ${e.message}")
             } finally {

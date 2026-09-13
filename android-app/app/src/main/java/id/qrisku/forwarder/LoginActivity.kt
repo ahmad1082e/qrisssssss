@@ -19,17 +19,15 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** Layar login merchant dengan opsi Email & Password ATAU langsung dengan License Key / API Key. */
+/** Layar login merchant dengan Email & Password. API Key dikelola di halaman utama setelah login. */
 class LoginActivity : AppCompatActivity() {
 
     private lateinit var urlInput: EditText
     private lateinit var emailInput: EditText
     private lateinit var passwordInput: EditText
-    private lateinit var keyInput: EditText
     private lateinit var statusView: TextView
     private lateinit var versionView: TextView
     private lateinit var loginButton: Button
-    private lateinit var loginKeyButton: Button
     private lateinit var progressBar: ProgressBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,18 +43,15 @@ class LoginActivity : AppCompatActivity() {
         urlInput = findViewById(R.id.urlInput)
         emailInput = findViewById(R.id.emailInput)
         passwordInput = findViewById(R.id.passwordInput)
-        keyInput = findViewById(R.id.keyInput)
         statusView = findViewById(R.id.statusView)
         versionView = findViewById(R.id.versionView)
         loginButton = findViewById(R.id.loginButton)
-        loginKeyButton = findViewById(R.id.loginKeyButton)
         progressBar = findViewById(R.id.progressBar)
 
         urlInput.setText(Prefs.getBaseUrl(this))
         emailInput.setText(Prefs.getEmail(this))
 
         loginButton.setOnClickListener { doLoginEmail() }
-        loginKeyButton.setOnClickListener { doLoginApiKey() }
 
         checkVersion()
     }
@@ -80,26 +75,6 @@ class LoginActivity : AppCompatActivity() {
 
     private fun deviceName(): String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
-    private fun doLoginApiKey() {
-        val key = keyInput.text.toString().trim()
-        if (key.isBlank()) {
-            toast("Masukkan License Key / API Key Anda.")
-            return
-        }
-        val base = baseUrl()
-        if (base.isNotBlank()) {
-            Prefs.setBaseUrl(this, base)
-        }
-        Prefs.setLicense(this, key)
-        Prefs.setAccount(this, "Merchant (API Key)", "Toko Saya")
-
-        val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-        Prefs.appendLog(applicationContext, "[$ts] LOGIN AKUN via API Key: ${key.take(8)}...")
-
-        toast("Berhasil masuk menggunakan API Key!")
-        goToMain()
-    }
-
     private fun doLoginEmail() {
         val email = emailInput.text.toString().trim()
         val password = passwordInput.text.toString()
@@ -115,7 +90,6 @@ class LoginActivity : AppCompatActivity() {
         Prefs.setBaseUrl(this, base)
 
         loginButton.isEnabled = false
-        loginKeyButton.isEnabled = false
         progressBar.visibility = View.VISIBLE
         statusView.text = "Memverifikasi akun..."
 
@@ -167,7 +141,6 @@ class LoginActivity : AppCompatActivity() {
 
             runOnUiThread {
                 loginButton.isEnabled = true
-                loginKeyButton.isEnabled = true
                 progressBar.visibility = View.GONE
                 statusView.text = message.take(160)
                 if (ok) {
@@ -209,3 +182,4 @@ class LoginActivity : AppCompatActivity() {
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 }
+

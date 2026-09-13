@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -91,7 +91,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Main Authentication Panel -->
+        <!-- Login Panel -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -100,11 +100,10 @@
             android:orientation="vertical"
             android:padding="18dp">
 
-            <!-- Option 1: Login with Email & Password -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="⚡ OPSI 1: MASUK AKUN MERCHANT"
+                android:text="⚡ MASUK AKUN MERCHANT"
                 android:textColor="@color/accent_yellow"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -145,52 +144,6 @@
                 android:background="@drawable/bg_neo_button_emerald"
                 android:text="Masuk dengan Email"
                 android:textColor="#022C22"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <!-- Section Divider -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:paddingTop="16dp"
-                android:paddingBottom="16dp"
-                android:text="─── ATAU MASUK DENGAN LICENSE KEY ───"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <!-- Option 2: Direct API Key Login -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="🔑 OPSI 2: MASUK LANGSUNG VIA LICENSE KEY"
-                android:textColor="@color/accent_cyan"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/keyInput"
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginTop="8dp"
-                android:background="@color/terminal_bg"
-                android:hint="Masukkan License Key / API Key Anda"
-                android:inputType="textNoSuggestions"
-                android:padding="12dp"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_muted"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/loginKeyButton"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/bg_neo_button_cyan"
-                android:text="Masuk dengan License Key"
-                android:textColor="#032B45"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
