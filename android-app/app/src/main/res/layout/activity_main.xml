@@ -148,45 +148,45 @@
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/saveButton"
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
                 android:layout_marginTop="12dp"
-                android:backgroundTint="@color/accent_emerald"
+                android:background="@drawable/bg_neo_button_emerald"
                 android:text="Simpan Pengaturan"
                 android:textColor="#022C22"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/permButton"
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
                 android:layout_marginTop="8dp"
-                android:backgroundTint="@color/accent_cyan"
+                android:background="@drawable/bg_neo_button_cyan"
                 android:text="1. Izinkan Akses Notifikasi HP"
                 android:textColor="#032B45"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/batteryButton"
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
                 android:layout_marginTop="8dp"
-                android:backgroundTint="@color/accent_purple"
+                android:background="@drawable/bg_neo_button_purple"
                 android:text="2. Matikan Hemat Baterai (Supaya 24/7)"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/testButton"
                 android:layout_width="match_parent"
                 android:layout_height="44dp"
                 android:layout_marginTop="8dp"
-                android:backgroundTint="@color/accent_yellow"
+                android:background="@drawable/bg_neo_button_yellow"
                 android:text="Kirim Tes Verifikasi Server"
                 android:textColor="#000000"
                 android:textSize="12sp"
@@ -268,13 +268,13 @@
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
-                <Button
+                <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/clearLogButton"
                     android:layout_width="0dp"
                     android:layout_height="40dp"
                     android:layout_weight="1"
                     android:layout_marginStart="8dp"
-                    android:backgroundTint="@color/accent_red"
+                    android:background="@drawable/bg_neo_button_red"
                     android:text="Bersihkan Log"
                     android:textColor="#FFFFFF"
                     android:textSize="12sp"
@@ -283,12 +283,12 @@
         </LinearLayout>
 
         <!-- Logout Button -->
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/logoutButton"
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:layout_marginTop="16dp"
-            android:backgroundTint="@color/accent_red"
+            android:background="@drawable/bg_neo_button_red"
             android:text="Keluar Akun (Logout)"
             android:textColor="#FFFFFF"
             android:textSize="12sp"

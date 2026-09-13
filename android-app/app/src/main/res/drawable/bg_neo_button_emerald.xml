@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Pressed state: dark green with thick emerald border -->
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="#059669" />
+            <stroke android:width="3dp" android:color="#34D399" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+    <!-- Default state: emerald fill with solid black border -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#10B981" />
+            <stroke android:width="2.5dp" android:color="#000000" />
+            <corners android:radius="10dp" />
+        </shape>
+    </item>
+</selector>

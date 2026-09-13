@@ -373,15 +373,15 @@ function LandingPage() {
                 </div>
 
                 {/* Dynamic QR Display Box */}
-                <div className="relative grid place-items-center rounded-2xl border-3 border-dashed border-slate-950 dark:border-emerald-400 bg-emerald-400/10 p-6 overflow-hidden">
+                <div className="relative grid place-items-center rounded-2xl border-3 border-dashed border-slate-950 dark:border-emerald-400 bg-emerald-400/10 p-6 overflow-hidden neo-scanline">
                   <QrCode
-                    className={`size-36 transition-all duration-700 ${
-                      simulatedPaid ? "text-emerald-500 scale-90 opacity-20 blur-[2px]" : "text-emerald-500 dark:text-emerald-400 hover:scale-105"
+                    className={`size-36 transition-all duration-500 ${
+                      simulatedPaid ? "text-emerald-500 scale-90 opacity-15 blur-[2px]" : "text-emerald-500 dark:text-emerald-400 hover:scale-105"
                     }`}
                   />
 
                   {simulatedPaid && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-400 text-slate-950 p-4 text-center border-3 border-slate-950">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-400 text-slate-950 p-4 text-center border-3 border-slate-950 animate-in fade-in zoom-in duration-300">
                       <div className="grid size-14 place-items-center rounded-full bg-slate-950 text-emerald-400 border-2 border-slate-950 shadow-[3px_3px_0px_0px_#000]">
                         <Check className="size-8 stroke-[4]" />
                       </div>
@@ -391,7 +391,7 @@ function LandingPage() {
                   )}
                 </div>
 
-                <div className="rounded-xl bg-slate-950 p-4 border-3 border-slate-950 text-white shadow-[4px_4px_0px_0px_#000] space-y-1">
+                <div className="rounded-xl bg-slate-950 p-4 border-3 border-slate-950 text-white shadow-[4px_4px_0px_0px_#000] space-y-1 neo-scanline">
                   <div className="flex justify-between items-baseline text-xs">
                     <span className="text-slate-300 uppercase font-black">Total Yang Harus Transfer</span>
                     <span className="font-mono text-emerald-400 font-black">Pas Sesuai Nominal</span>

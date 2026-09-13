@@ -258,11 +258,43 @@
 
 /* ---- Neo-Brutalism Design System Utilities ---- */
 
+/* ---- Neo-Brutalism Design System Utilities & Motion Effects ---- */
+
+@keyframes neo-scanline-move {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(1000%); }
+}
+
+@keyframes neo-pulse-status {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.6; }
+}
+
+@utility neo-pulse-dot {
+  animation: neo-pulse-status 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@utility neo-scanline {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 40%;
+    background: linear-gradient(180deg, transparent 0%, rgba(16, 185, 129, 0.08) 50%, transparent 100%);
+    pointer-events: none;
+    animation: neo-scanline-move 8s linear infinite;
+  }
+}
+
 @utility neo-card {
   background-color: var(--card);
   border: 3px solid #000000;
   box-shadow: 5px 5px 0px 0px #000000;
-  transition: all 0.15s ease-in-out;
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, border-color 0.15s ease;
 }
 .dark .neo-card {
   background-color: var(--card);
@@ -274,21 +306,31 @@
   background-color: var(--card);
   border: 3px solid #000000;
   box-shadow: 5px 5px 0px 0px #000000;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  will-change: transform, box-shadow;
   &:hover {
-    transform: translate(-3px, -3px);
-    box-shadow: 8px 8px 0px 0px #000000;
+    transform: translate(-4px, -4px);
+    box-shadow: 9px 9px 0px 0px #000000;
+  }
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0px 0px #000000;
   }
 }
 .dark .neo-card-hover {
   background-color: var(--card);
   border: 2.5px solid #10b981;
   box-shadow: 5px 5px 0px 0px #10b981;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  will-change: transform, box-shadow;
   &:hover {
-    transform: translate(-3px, -3px);
-    box-shadow: 8px 8px 0px 0px #10b981;
+    transform: translate(-4px, -4px);
+    box-shadow: 9px 9px 0px 0px #10b981;
     border-color: #34d399;
+  }
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0px 0px #10b981;
   }
 }
 
@@ -299,11 +341,12 @@
   font-weight: 800;
   border: 2.5px solid #000000;
   box-shadow: 4px 4px 0px 0px #000000;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, background-color 0.15s ease;
   cursor: pointer;
+  will-change: transform, box-shadow;
   &:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px 0px #000000;
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0px 0px #000000;
   }
   &:active {
     transform: translate(2px, 2px);
@@ -314,8 +357,8 @@
   border: 2.5px solid #10b981;
   box-shadow: 4px 4px 0px 0px #10b981;
   &:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px 0px #10b981;
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0px 0px #10b981;
   }
   &:active {
     transform: translate(2px, 2px);
@@ -326,14 +369,53 @@
 @utility neo-btn-emerald {
   background-color: #10b981;
   color: #022c22;
-  font-weight: 800;
+  font-weight: 900;
   border: 2.5px solid #000000;
   box-shadow: 4px 4px 0px 0px #000000;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+  will-change: transform, box-shadow;
   &:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 6px 6px 0px 0px #000000;
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0px 0px #000000;
     background-color: #34d399;
+  }
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0px 0px 0px 0px #000000;
+  }
+}
+
+@utility neo-btn-amber {
+  background-color: #facc15;
+  color: #000000;
+  font-weight: 900;
+  border: 2.5px solid #000000;
+  box-shadow: 4px 4px 0px 0px #000000;
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+  will-change: transform, box-shadow;
+  &:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0px 0px #000000;
+    background-color: #fde047;
+  }
+  &:active {
+    transform: translate(2px, 2px);
+    box-shadow: 0px 0px 0px 0px #000000;
+  }
+}
+
+@utility neo-btn-cyan {
+  background-color: #06b6d4;
+  color: #000000;
+  font-weight: 900;
+  border: 2.5px solid #000000;
+  box-shadow: 4px 4px 0px 0px #000000;
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+  will-change: transform, box-shadow;
+  &:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0px 0px #000000;
+    background-color: #22d3ee;
   }
   &:active {
     transform: translate(2px, 2px);
@@ -345,40 +427,40 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.25rem 0.75rem;
+  padding: 0.3rem 0.85rem;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border: 2px solid #000000;
-  box-shadow: 2px 2px 0px 0px #000000;
+  border: 2.5px solid #000000;
+  box-shadow: 3px 3px 0px 0px #000000;
   background-color: #facc15;
   color: #000000;
 }
 .dark .neo-badge {
-  border: 2px solid #10b981;
-  box-shadow: 2px 2px 0px 0px #10b981;
+  border: 2.5px solid #10b981;
+  box-shadow: 3px 3px 0px 0px #10b981;
   background-color: #064e3b;
   color: #a7f3d0;
 }
 
 @utility neo-input {
   border: 2.5px solid #000000;
-  box-shadow: 3px 3px 0px 0px #000000;
-  transition: all 0.15s ease;
+  box-shadow: 3.5px 3.5px 0px 0px #000000;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
   &:focus {
     outline: none;
-    transform: translate(-1px, -1px);
-    box-shadow: 5px 5px 0px 0px #000000;
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0px 0px #000000;
   }
 }
 .dark .neo-input {
   border: 2.5px solid #334155;
-  box-shadow: 3px 3px 0px 0px #10b981;
+  box-shadow: 3.5px 3.5px 0px 0px #10b981;
   &:focus {
     outline: none;
     border-color: #10b981;
-    transform: translate(-1px, -1px);
-    box-shadow: 5px 5px 0px 0px #10b981;
+    transform: translate(-2px, -2px);
+    box-shadow: 6px 6px 0px 0px #10b981;
   }
 }

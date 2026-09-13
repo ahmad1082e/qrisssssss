@@ -137,12 +137,12 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/loginButton"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="14dp"
-                android:backgroundTint="@color/accent_emerald"
+                android:background="@drawable/bg_neo_button_emerald"
                 android:text="Masuk dengan Email"
                 android:textColor="#022C22"
                 android:textSize="13sp"
@@ -183,12 +183,12 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
-            <Button
+            <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/loginKeyButton"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="14dp"
-                android:backgroundTint="@color/accent_cyan"
+                android:background="@drawable/bg_neo_button_cyan"
                 android:text="Masuk dengan License Key"
                 android:textColor="#032B45"
                 android:textSize="13sp"
