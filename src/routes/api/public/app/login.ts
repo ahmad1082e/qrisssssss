@@ -18,11 +18,29 @@ export const Route = createFileRoute("/api/public/app/login")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const { checkRateLimit } = await import("@/lib/ratelimit.server");
+        const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
+        const limit = checkRateLimit(`login:${clientIp}`, { max: 10, windowMs: 60 * 1000 });
+
+        const secHeaders = {
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "X-RateLimit-Limit": "10",
+          "X-RateLimit-Remaining": String(limit.remaining),
+        };
+
+        if (!limit.allowed) {
+          return Response.json(
+            { error: "Terlalu banyak percobaan login. Silakan tunggu 1 menit." },
+            { status: 429, headers: secHeaders },
+          );
+        }
+
         let parsed: z.infer<typeof bodySchema>;
         try {
           parsed = bodySchema.parse(await request.json());
         } catch {
-          return Response.json({ error: "Email dan password wajib diisi." }, { status: 400 });
+          return Response.json({ error: "Email dan password wajib diisi." }, { status: 400, headers: secHeaders });
         }
 
         const { loginForwarderDevice } = await import("@/lib/appLogin.server");
@@ -33,16 +51,19 @@ export const Route = createFileRoute("/api/public/app/login")({
         });
 
         if (!result.ok) {
-          return Response.json({ error: result.error }, { status: result.status });
+          return Response.json({ error: result.error }, { status: result.status, headers: secHeaders });
         }
 
-        return Response.json({
-          license_key: result.licenseKey,
-          store_name: result.storeName,
-          email: result.email,
-          server_version: APP_VERSION,
-          min_supported_version: MIN_SUPPORTED_APK_VERSION,
-        });
+        return Response.json(
+          {
+            license_key: result.licenseKey,
+            store_name: result.storeName,
+            email: result.email,
+            server_version: APP_VERSION,
+            min_supported_version: MIN_SUPPORTED_APK_VERSION,
+          },
+          { headers: secHeaders },
+        );
       },
     },
   },

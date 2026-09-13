@@ -15,57 +15,91 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
        * /api/public/ingest/notification?key=<license>&text=<notif>&source=DANA
        */
       GET: async ({ request }) => {
-        const { hashLicenseKey } = await import("@/lib/keys.server");
+        const { readBearerKey, hashLicenseKey } = await import("@/lib/keys.server");
         const { resolveMerchantByLicenseKey } = await import("@/lib/merchant.server");
         const { ingestNotification } = await import("@/lib/matching.server");
+        const { checkRateLimit } = await import("@/lib/ratelimit.server");
+
+        const secHeaders = {
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+        };
+
+        const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
+        const limit = checkRateLimit(`ingest_get:${clientIp}`, { max: 60, windowMs: 60 * 1000 });
+
+        if (!limit.allowed) {
+          return Response.json(
+            { error: "Terlalu banyak permintaan. Silakan coba lagi nanti." },
+            { status: 429, headers: secHeaders },
+          );
+        }
 
         const url = new URL(request.url);
-        const licenseKey = (url.searchParams.get("key") ?? "").trim();
+        const licenseKey = (readBearerKey(request) || request.headers.get("x-license-key") || (url.searchParams.get("key") ?? "")).trim();
         const text = (url.searchParams.get("text") ?? "").trim();
         const source = url.searchParams.get("source");
 
         if (!licenseKey) {
-          return Response.json({ error: "Parameter key wajib diisi." }, { status: 401 });
+          return Response.json({ error: "License key wajib diisi via Header atau Parameter key." }, { status: 401, headers: secHeaders });
         }
         const owner = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
         if (!owner) {
-          return Response.json({ error: "License key tidak valid." }, { status: 401 });
+          return Response.json({ error: "License key tidak valid." }, { status: 401, headers: secHeaders });
         }
         if (text.length < 3 || text.length > 2000) {
-          return Response.json({ error: "Parameter text tidak valid." }, { status: 400 });
+          return Response.json({ error: "Parameter text tidak valid." }, { status: 400, headers: secHeaders });
         }
 
         const result = await ingestNotification(owner.merchantId, text, source?.slice(0, 60));
 
-        return Response.json({
-          matched: result.matched,
-          invoice_ref: result.invoiceRef,
-          amount: result.amount,
-          message: result.reason,
-        });
+        return Response.json(
+          {
+            matched: result.matched,
+            invoice_ref: result.invoiceRef,
+            amount: result.amount,
+            message: result.reason,
+          },
+          { headers: secHeaders },
+        );
       },
 
       POST: async ({ request }) => {
-
         const { readBearerKey, hashLicenseKey } = await import("@/lib/keys.server");
         const { resolveMerchantByLicenseKey } = await import("@/lib/merchant.server");
         const { ingestNotification } = await import("@/lib/matching.server");
+        const { checkRateLimit } = await import("@/lib/ratelimit.server");
 
-        const licenseKey = readBearerKey(request);
+        const secHeaders = {
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+        };
+
+        const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
+        const limit = checkRateLimit(`ingest_post:${clientIp}`, { max: 60, windowMs: 60 * 1000 });
+
+        if (!limit.allowed) {
+          return Response.json(
+            { error: "Terlalu banyak permintaan. Silakan coba lagi nanti." },
+            { status: 429, headers: secHeaders },
+          );
+        }
+
+        const licenseKey = readBearerKey(request) || request.headers.get("x-license-key");
         if (!licenseKey) {
-          return Response.json({ error: "License key tidak ada." }, { status: 401 });
+          return Response.json({ error: "License key tidak ada." }, { status: 401, headers: secHeaders });
         }
 
         const owner = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
         if (!owner) {
-          return Response.json({ error: "License key tidak valid." }, { status: 401 });
+          return Response.json({ error: "License key tidak valid." }, { status: 401, headers: secHeaders });
         }
 
         let parsed: z.infer<typeof bodySchema>;
         try {
           parsed = bodySchema.parse(await request.json());
         } catch {
-          return Response.json({ error: "Body harus berisi field text." }, { status: 400 });
+          return Response.json({ error: "Body harus berisi field text." }, { status: 400, headers: secHeaders });
         }
 
         const result = await ingestNotification(owner.merchantId, parsed.text, parsed.source);
@@ -77,7 +111,7 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
             amount: result.amount,
             message: result.reason,
           },
-          { status: 200 },
+          { status: 200, headers: secHeaders },
         );
       },
     },
