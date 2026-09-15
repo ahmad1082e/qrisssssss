@@ -53,6 +53,8 @@ export async function deliverInvoiceWebhook(
         method: "POST",
         headers: {
           "content-type": "application/json",
+          "x-factqris-signature": signature,
+          "x-factqris-event": invoice.status === "PAID" ? "invoice.paid" : "invoice.updated",
           "x-casaku-signature": signature,
           "x-casaku-event": invoice.status === "PAID" ? "invoice.paid" : "invoice.updated",
         },

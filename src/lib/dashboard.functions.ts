@@ -358,3 +358,94 @@ export const clearTestNotifications = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+export const simulatePayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { invoiceRef: string; channel?: string }) =>
+    z.object({ invoiceRef: z.string().min(5), channel: z.string().optional() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { markInvoicePaid } = await import("@/lib/invoices.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const { data: invoice } = await supabaseAdmin
+      .from("invoices")
+      .select("id, merchant_id, invoice_ref, status, amount_final")
+      .eq("merchant_id", merchant.id)
+      .eq("invoice_ref", data.invoiceRef.trim().toUpperCase())
+      .maybeSingle();
+
+    if (!invoice) {
+      throw new Error("Invoice tidak ditemukan atau bukan milik merchant kamu.");
+    }
+    if (invoice.status === "PAID") {
+      throw new Error("Invoice ini sudah berstatus LUNAS.");
+    }
+
+    const channelName = data.channel?.trim() || "Simulator Sandbox (QRIS BCA)";
+    const paid = await markInvoicePaid(invoice.id, channelName);
+
+    // Record notification event for dashboard audit
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: merchant.id,
+      source: "SIMULATOR",
+      raw_text: `[SIMULASI] Transaksi ${invoice.invoice_ref} sebesar ${invoice.amount_final} disimulasikan Lunas via ${channelName}`,
+      parsed_amount: invoice.amount_final,
+      matched_invoice_id: invoice.id,
+      match_result: paid ? "MATCHED" : "ALREADY_PAID",
+    });
+
+    return { ok: Boolean(paid), invoiceRef: invoice.invoice_ref, amount: invoice.amount_final };
+  });
+
+export const testWebhook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { deliverInvoiceWebhook } = await import("@/lib/webhooks.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const { data: key } = await supabaseAdmin
+      .from("api_keys")
+      .select("webhook_url, webhook_secret")
+      .eq("merchant_id", merchant.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (!key?.webhook_url) {
+      throw new Error("URL Webhook belum diatur. Masukkan URL webhook di atas terlebih dahulu.");
+    }
+
+    const mockInvoice = {
+      id: "test-" + Date.now(),
+      invoice_ref: "TEST" + Math.random().toString(36).slice(2, 8).toUpperCase(),
+      external_id: "SANDBOX-EXT-001",
+      description: "Tes Ping Webhook Factqris",
+      customer_name: "Developer Sandbox",
+      amount_base: 50000,
+      amount_final: 50284,
+      status: "PAID",
+      paid_at: new Date().toISOString(),
+      paid_via: "QRIS Sandbox Test",
+    };
+
+    const startTime = Date.now();
+    try {
+      await deliverInvoiceWebhook(merchant.id, mockInvoice);
+      const latencyMs = Date.now() - startTime;
+      return { ok: true, latencyMs, webhookUrl: key.webhook_url };
+    } catch (error) {
+      const latencyMs = Date.now() - startTime;
+      return {
+        ok: false,
+        latencyMs,
+        webhookUrl: key.webhook_url,
+        error: error instanceof Error ? error.message : "Gagal memanggil webhook.",
+      };
+    }
+  });

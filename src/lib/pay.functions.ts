@@ -13,6 +13,8 @@ export type PublicInvoice = {
   status: string;
   expiresAt: string;
   paidAt: string | null;
+  paidVia: string | null;
+  createdAt: string;
 };
 
 /** Public: read-only invoice view for the payment page (no auth, no PII beyond the buyer label). */
@@ -40,5 +42,7 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
       status: invoice.status,
       expiresAt: invoice.expires_at,
       paidAt: invoice.paid_at,
+      paidVia: invoice.paid_via ?? null,
+      createdAt: invoice.created_at,
     };
   });
