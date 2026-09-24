@@ -517,7 +517,7 @@ function LandingPage() {
               { href: "#kalkulator", label: "Kalkulator Hemat" },
               { href: "#pricing", label: "Tarif" },
               { href: "#perbandingan", label: "Keunggulan" },
-              { href: "#api", label: "API & Webhook" },
+              { href: "/docs", label: "Docs API" },
               { href: "#faq", label: "FAQ" },
             ].map(({ href, label }) => (
               <a

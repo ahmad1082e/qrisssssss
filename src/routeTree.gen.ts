@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AndroidRouteImport } from './routes/android'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
@@ -43,6 +44,11 @@ const AndroidRoute = AndroidRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsRoute = DocsRouteImport.update({
+  id: '/docs',
+  path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/android': typeof AndroidRoute
   '/auth': typeof AuthRouteWithChildren
+  '/docs': typeof DocsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/android': typeof AndroidRoute
   '/auth': typeof AuthRouteWithChildren
+  '/docs': typeof DocsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/android': typeof AndroidRoute
   '/auth': typeof AuthRouteWithChildren
+  '/docs': typeof DocsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/'
     | '/android'
     | '/auth'
+    | '/docs'
     | '/reset-password'
     | '/dashboard'
     | '/auth/callback'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/'
     | '/android'
     | '/auth'
+    | '/docs'
     | '/reset-password'
     | '/auth/callback'
     | '/pay/$invoiceRef'
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/android'
     | '/auth'
+    | '/docs'
     | '/reset-password'
     | '/_authenticated/dashboard'
     | '/auth/callback'
@@ -222,6 +234,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AndroidRoute: typeof AndroidRoute
   AuthRoute: typeof AuthRouteWithChildren
+  DocsRoute: typeof DocsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   PayInvoiceRefRoute: typeof PayInvoiceRefRoute
   ApiPublicAppVersionRoute: typeof ApiPublicAppVersionRoute
@@ -258,6 +271,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs': {
+      id: '/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -395,6 +415,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AndroidRoute: AndroidRoute,
   AuthRoute: AuthRouteWithChildren,
+  DocsRoute: DocsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   PayInvoiceRefRoute: PayInvoiceRefRoute,
   ApiPublicAppVersionRoute: ApiPublicAppVersionRoute,

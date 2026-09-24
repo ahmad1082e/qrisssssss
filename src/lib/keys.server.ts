@@ -23,6 +23,12 @@ export function safeCompare(a: string, b: string): boolean {
 export function readBearerKey(request: Request): string | null {
   const header = request.headers.get("authorization");
   if (header?.toLowerCase().startsWith("bearer ")) return header.slice(7).trim();
-  const alt = request.headers.get("x-license-key");
-  return alt ? alt.trim() : null;
+  const alt = request.headers.get("x-license-key") || request.headers.get("x-api-key");
+  if (alt) return alt.trim();
+  try {
+    const url = new URL(request.url);
+    const qKey = url.searchParams.get("apikey") || url.searchParams.get("api_key");
+    if (qKey) return qKey.trim();
+  } catch {}
+  return null;
 }

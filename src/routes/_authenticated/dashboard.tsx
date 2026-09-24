@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { BarChart3, LogOut, PlugZap, QrCode, Receipt, Smartphone } from "lucide-react";
+import { BarChart3, BookOpen, LogOut, PlugZap, QrCode, Receipt, Smartphone } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,9 +13,13 @@ const NAV = [
   { to: "/dashboard", label: "Ringkasan", icon: BarChart3 },
   { to: "/dashboard/qris", label: "QRIS", icon: QrCode },
   { to: "/dashboard/transactions", label: "Transaksi", icon: Receipt },
-  { to: "/dashboard/integrations", label: "Integrasi", icon: PlugZap },
+  { to: "/dashboard/integrations", label: "Integrasi & API", icon: PlugZap },
   { to: "/android", label: "Aplikasi APK", icon: Smartphone },
 ] as const;
+
+const EXTRA_NAV = [
+  { to: "/docs" as const, label: "Docs API", icon: BookOpen },
+];
 
 function DashboardLayout() {
   const navigate = useNavigate();
@@ -73,6 +77,21 @@ function DashboardLayout() {
                 </Link>
               );
             })}
+            {EXTRA_NAV.map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className={cn(
+                  "flex items-center gap-2 relative px-3.5 py-3 text-sm font-medium whitespace-nowrap transition-all duration-150 border-b-2 -mb-px",
+                  pathname.startsWith(item.to)
+                    ? "text-primary border-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border",
+                )}
+              >
+                <item.icon className="size-4" />
+                {item.label}
+              </Link>
+            ))}
           </nav>
         </div>
       </header>

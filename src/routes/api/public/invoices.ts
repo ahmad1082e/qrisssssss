@@ -68,10 +68,73 @@ export const Route = createFileRoute("/api/public/invoices")({
       },
       GET: async ({ request }) => {
         const owner = await authenticate(request);
-        if (!owner) return Response.json({ error: "License key tidak valid." }, { status: 401 });
+        if (!owner) return Response.json({ error: "API key tidak valid." }, { status: 401 });
 
-        const ref = new URL(request.url).searchParams.get("invoice_ref");
-        if (!ref) return Response.json({ error: "Parameter invoice_ref wajib." }, { status: 400 });
+        const url = new URL(request.url);
+        const origin = url.origin;
+        const ref = url.searchParams.get("invoice_ref") || url.searchParams.get("invoice_id");
+        const amountParam = url.searchParams.get("amount");
+        const action = url.searchParams.get("action");
+
+        // 1. Balance check
+        if (action === "balance" || url.searchParams.has("balance")) {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data } = await supabaseAdmin
+            .from("invoices")
+            .select("amount_final")
+            .eq("merchant_id", owner.merchantId)
+            .eq("status", "PAID");
+          const total = (data ?? []).reduce((acc, row) => acc + (row.amount_final || 0), 0);
+          return Response.json({ balance: total });
+        }
+
+        // 2. Create invoice via GET (Cloud Pay style)
+        if (amountParam) {
+          const parsedAmount = parseInt(amountParam, 10);
+          if (isNaN(parsedAmount) || parsedAmount < 100 || parsedAmount > 500_000_000) {
+            return Response.json({ error: "Field amount wajib berupa angka valid." }, { status: 400 });
+          }
+
+          const { getMerchantById, createInvoice, notifyPendingInvoice } = await import("@/lib/invoices.server");
+          const merchant = await getMerchantById(owner.merchantId);
+          if (!merchant) return Response.json({ error: "Merchant tidak ditemukan." }, { status: 404 });
+
+          try {
+            const invoice = await createInvoice(merchant, {
+              amountBase: parsedAmount,
+              description: url.searchParams.get("description") ?? null,
+              customerName: url.searchParams.get("customer_name") ?? null,
+              externalId: url.searchParams.get("external_id") ?? null,
+            });
+            await notifyPendingInvoice(merchant, invoice);
+
+            return Response.json({
+              success: true,
+              invoice_id: invoice.invoice_ref,
+              invoice_ref: invoice.invoice_ref,
+              amount: invoice.amount_base,
+              fee: invoice.unique_code,
+              total: invoice.amount_final,
+              status: invoice.status.toLowerCase(),
+              qris_image: `${origin}/pay/${invoice.invoice_ref}`,
+              pay_url: `${origin}/pay/${invoice.invoice_ref}`,
+              expired_at: invoice.expires_at,
+            });
+          } catch (error) {
+            return Response.json(
+              { error: error instanceof Error ? error.message : "Gagal membuat invoice." },
+              { status: 400 },
+            );
+          }
+        }
+
+        // 3. Status check via invoice_ref or invoice_id
+        if (!ref) {
+          return Response.json(
+            { error: "Parameter invoice_id atau invoice_ref wajib diisi." },
+            { status: 400 },
+          );
+        }
 
         const { getInvoiceByRef } = await import("@/lib/invoices.server");
         const invoice = await getInvoiceByRef(ref.trim().toUpperCase());
@@ -81,13 +144,19 @@ export const Route = createFileRoute("/api/public/invoices")({
         }
 
         return Response.json({
+          invoice_id: invoice.invoice_ref,
           invoice_ref: invoice.invoice_ref,
           external_id: invoice.external_id,
-          amount: invoice.amount_final,
-          status: invoice.status,
+          amount: invoice.amount_base,
+          fee: invoice.unique_code,
+          total: invoice.amount_final,
+          status: invoice.status.toLowerCase(),
           paid_at: invoice.paid_at,
           paid_via: invoice.paid_via,
-          expires_at: invoice.expires_at,
+          qris_image: `${origin}/pay/${invoice.invoice_ref}`,
+          pay_url: `${origin}/pay/${invoice.invoice_ref}`,
+          expired_at: invoice.expires_at,
+          created_at: invoice.created_at,
         });
       },
     },
