@@ -22,6 +22,7 @@ import {
   Terminal,
   TriangleAlert,
   Wallet,
+  XCircle,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -70,6 +71,7 @@ export default function DocsPage() {
   const [activeTab1, setActiveTab1] = useState<"curl" | "js" | "php" | "python">("curl");
   const [activeTab2, setActiveTab2] = useState<"curl" | "js" | "php" | "python">("curl");
   const [activeTab3, setActiveTab3] = useState<"curl" | "js" | "php" | "python">("curl");
+  const [activeTab4, setActiveTab4] = useState<"curl" | "js" | "php" | "python">("curl");
 
   // Dynamic host detection on client mount
   useEffect(() => {
@@ -81,6 +83,7 @@ export default function DocsPage() {
   const endpointBalanceUrl = `${origin}/api/public/invoices?action=balance&apikey=YOUR_API_KEY`;
   const endpointCreateUrl = `${origin}/api/public/invoices?apikey=YOUR_API_KEY&amount=50000`;
   const endpointStatusUrl = `${origin}/api/public/invoices?apikey=YOUR_API_KEY&invoice_id=YOUR_INVOICE_ID`;
+  const endpointCancelUrl = `${origin}/api/public/invoices?action=cancel&apikey=YOUR_API_KEY&invoice_id=YOUR_INVOICE_ID`;
 
   // Code snippets generator
   const snippets = {
@@ -177,6 +180,35 @@ if data.get("status") == "paid":
     print("✅ Pembayaran Lunas!")
 else:
     print("Status:", data.get("status"))`,
+    },
+    cancel: {
+      curl: `curl -X GET '${endpointCancelUrl}'`,
+      js: `// JavaScript (Fetch)
+const url = '${endpointCancelUrl}';
+const res = await fetch(url);
+const data = await res.json();
+
+if (data.success) {
+  console.log('Invoice berhasil dibatalkan:', data.invoice_id);
+}`,
+      php: `<?php
+// PHP Batalkan Invoice
+$url = '${endpointCancelUrl}';
+$res = file_get_contents($url);
+$data = json_decode($res, true);
+
+if ($data['success']) {
+    echo "Invoice " . $data['invoice_id'] . " berhasil dibatalkan!";
+}`,
+      python: `# Python Batalkan Invoice
+import requests
+
+url = '${endpointCancelUrl}'
+res = requests.get(url)
+data = res.json()
+
+if data.get("success"):
+    print("Invoice dibatalkan:", data["invoice_id"])`,
     },
   };
 
@@ -303,7 +335,7 @@ else:
         <section className="mt-10 space-y-8">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h2 className="text-xl font-bold text-foreground">Daftar Endpoint API</h2>
-            <span className="text-xs text-muted-foreground font-mono">3 REST Endpoints</span>
+            <span className="text-xs text-muted-foreground font-mono">4 REST Endpoints</span>
           </div>
 
           {/* ─ 1. CEK SALDO ─ */}
@@ -570,6 +602,90 @@ else:
               </pre>
             </div>
           </article>
+
+          {/* ─ 4. BATALKAN DEPOSIT / INVOICE ─ */}
+          <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                  <XCircle className="size-5" />
+                </span>
+                <div>
+                  <h3 className="font-bold text-foreground text-base sm:text-lg">
+                    4. Batalkan Deposit (Batal QRIS)
+                  </h3>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                      GET
+                    </span>
+                    <code className="font-mono text-xs font-semibold text-foreground">
+                      /api/public/invoices?action=cancel&amp;invoice_id=...
+                    </code>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Membatalkan invoice deposit QRIS yang belum dibayar (status masih <span className="font-mono font-semibold text-amber-500">pending</span>). Jika pelanggan batal bertransaksi, panggil endpoint ini. Invoice yang berhasil dibatalkan otomatis tidak dapat dibayar lagi dan statusnya berubah menjadi <span className="font-mono font-semibold text-rose-500">cancelled</span>.
+            </p>
+
+            {/* Request tabs */}
+            <div className="mt-5">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Contoh Request
+                </span>
+                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-0.5">
+                  {(["curl", "js", "php", "python"] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setActiveTab4(tab)}
+                      className={`rounded-md px-2 py-0.5 text-[11px] font-mono font-medium uppercase transition-all ${
+                        activeTab4 === tab
+                          ? "bg-background text-foreground shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="relative group overflow-hidden rounded-xl border border-border bg-slate-950">
+                <div className="absolute right-3 top-3 z-10">
+                  <CopyButton text={snippets.cancel[activeTab4]} />
+                </div>
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-emerald-300">
+                  <code>{snippets.cancel[activeTab4]}</code>
+                </pre>
+              </div>
+            </div>
+
+            {/* Response block */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Contoh Response (HTTP 200 OK)
+                </span>
+                <CopyButton text={`{
+  "success": true,
+  "message": "Invoice berhasil dibatalkan.",
+  "invoice_id": "INV64c8d9e",
+  "status": "cancelled"
+}`} />
+              </div>
+              <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
+{`{
+  "success": true,
+  "message": "Invoice berhasil dibatalkan.",
+  "invoice_id": "INV64c8d9e",
+  "status": "cancelled"
+}`}
+              </pre>
+            </div>
+          </article>
         </section>
 
         {/* ── PARAMETER ENDPOINT TABLE ── */}
@@ -613,6 +729,21 @@ else:
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/status</td>
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">invoice_id</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">ID invoice dari response membuat deposit (wajib)</td>
+                </tr>
+                <tr className="text-muted-foreground hover:bg-muted/30 transition">
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/cancel</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">apikey</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">API key akun Anda (wajib)</td>
+                </tr>
+                <tr className="text-muted-foreground hover:bg-muted/30 transition">
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/cancel</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">invoice_id</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">ID invoice yang ingin dibatalkan (wajib)</td>
+                </tr>
+                <tr className="text-muted-foreground hover:bg-muted/30 transition">
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/cancel</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">action</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">Nilai <code className="font-mono text-foreground font-semibold">cancel</code> atau <code className="font-mono text-foreground font-semibold">batal</code> untuk membatalkan invoice (wajib jika via /api/public/invoices)</td>
                 </tr>
               </tbody>
             </table>
