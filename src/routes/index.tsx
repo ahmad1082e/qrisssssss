@@ -407,26 +407,24 @@ function LandingPage() {
 
       {/* ===== ENTERPRISE STATUS TICKER TOPBAR ===== */}
       <div className="relative z-50 border-b border-border/70 bg-card/60 backdrop-blur-md px-4 py-2 text-xs text-muted-foreground">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 flex-wrap">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
-              <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400 text-[11px]">
+              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Sistem Operasional 99.98%
             </span>
             <span className="hidden sm:inline text-border">|</span>
-            <span className="hidden md:inline">Kecepatan Verifikasi: <strong className="text-foreground">&lt; 1.8 detik</strong></span>
-            <span className="hidden lg:inline text-border">|</span>
-            <span className="hidden lg:inline">Enkripsi: <strong className="text-foreground">HMAC-SHA256 &amp; TLS 1.3</strong></span>
+            <span className="hidden md:inline">Kecepatan: <strong className="text-foreground">&lt; 1.8 dtk</strong></span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-[11px] sm:text-xs">
             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-              <BadgeCheck className="size-3.5" />
-              0% Fee MDR • Direct Settlement
+              <BadgeCheck className="size-3" />
+              0% Fee MDR
             </span>
             <span className="text-border">|</span>
-            <Link to="/auth" className="hover:text-foreground transition-colors font-medium">
-              API Docs →
+            <Link to="/docs" className="hover:text-foreground transition-colors font-medium">
+              Docs API →
             </Link>
           </div>
         </div>
@@ -434,17 +432,17 @@ function LandingPage() {
 
       {/* ===== NAVBAR ===== */}
       <header className="sticky top-0 z-50 glass-nav">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="relative grid size-9 place-items-center rounded-xl overflow-hidden shadow-sm">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-3 sm:px-4 py-2.5 sm:py-3.5">
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+            <div className="relative grid size-8 sm:size-9 place-items-center rounded-xl overflow-hidden shadow-sm shrink-0">
               <div className="absolute inset-0 bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-600" />
-              <QrCode className="relative size-5 text-white stroke-[2.5]" />
+              <QrCode className="relative size-4 sm:size-5 text-white stroke-[2.5]" />
             </div>
             <div className="flex flex-col">
-              <span className="font-display text-lg font-bold tracking-tight text-foreground leading-none">
+              <span className="font-display text-base sm:text-lg font-bold tracking-tight text-foreground leading-none">
                 Factqris<span className="gradient-text">Gateway</span>
               </span>
-              <span className="text-[10px] text-muted-foreground font-mono font-medium tracking-wider">
+              <span className="text-[10px] text-muted-foreground font-mono font-medium tracking-wider hidden sm:block">
                 ENTERPRISE PAYMENT INFRASTRUCTURE
               </span>
             </div>
@@ -470,13 +468,15 @@ function LandingPage() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-3">
-            <Button asChild variant="ghost" size="sm" className="font-medium text-muted-foreground hover:text-foreground">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+            <Button asChild variant="ghost" size="sm" className="px-2 sm:px-3 text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground h-8 sm:h-9">
               <Link to="/auth">Masuk</Link>
             </Button>
-            <Button asChild size="sm" className="neo-btn-emerald px-4 py-2 text-sm rounded-lg shadow-sm">
+            <Button asChild size="sm" className="neo-btn-emerald px-3 sm:px-4 h-8 sm:h-9 text-xs sm:text-sm rounded-lg shadow-sm">
               <Link to="/auth">
-                Mulai Gratis <ArrowRight className="size-3.5 ml-1.5" />
+                <span>Mulai</span>
+                <span className="hidden sm:inline">&nbsp;Gratis</span>
+                <ArrowRight className="size-3 sm:size-3.5 ml-1" />
               </Link>
             </Button>
           </div>
