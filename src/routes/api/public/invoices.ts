@@ -88,6 +88,24 @@ export const Route = createFileRoute("/api/public/invoices")({
           return Response.json({ balance: total });
         }
 
+        // Cancel invoice via GET ?action=cancel&invoice_id=...
+        if ((action === "cancel" || url.searchParams.get("action") === "batal") && ref) {
+          const { cancelInvoice } = await import("@/lib/invoices.server");
+          const cancelled = await cancelInvoice(ref.trim().toUpperCase(), owner.merchantId);
+          if (!cancelled) {
+            return Response.json(
+              { error: "Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa." },
+              { status: 400 },
+            );
+          }
+          return Response.json({
+            success: true,
+            message: "Invoice berhasil dibatalkan.",
+            invoice_id: cancelled.invoice_ref,
+            status: "cancelled",
+          });
+        }
+
         // 2. Create invoice via GET (Cloud Pay style)
         if (amountParam) {
           const parsedAmount = parseInt(amountParam, 10);

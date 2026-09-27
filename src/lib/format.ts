@@ -19,6 +19,7 @@ export const STATUS_LABEL: Record<string, string> = {
   PAID: "Pembayaran berhasil",
   FAILED: "Pembayaran gagal",
   EXPIRED: "Kedaluwarsa",
+  CANCELLED: "Dibatalkan",
 };
 
 export function statusLabel(status: string): string {

@@ -159,6 +159,41 @@ export async function markInvoicePaid(
   return invoice;
 }
 
+export async function cancelInvoice(
+  refOrId: string,
+  merchantId?: string,
+): Promise<InvoiceRow | null> {
+  const isRef = refOrId.startsWith("INV") || !refOrId.includes("-");
+  let query = supabaseAdmin
+    .from("invoices")
+    .update({ status: "CANCELLED" })
+    .eq("status", "PENDING");
+
+  if (isRef) {
+    query = query.eq("invoice_ref", refOrId);
+  } else {
+    query = query.eq("id", refOrId);
+  }
+
+  if (merchantId) {
+    query = query.eq("merchant_id", merchantId);
+  }
+
+  const { data, error } = await query.select(INVOICE_SELECT).maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  const invoice = data as InvoiceRow;
+  try {
+    await deliverInvoiceWebhook(invoice.merchant_id, invoice);
+  } catch {
+    // Ignore webhook delivery error on cancellation
+  }
+
+  return invoice;
+}
+
 export async function notifyPendingInvoice(
   _merchant: MerchantRow,
   _invoice: InvoiceRow,

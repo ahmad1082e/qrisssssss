@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   AlertCircle,
   ArrowDownToLine,
+  Ban,
   CheckCircle2,
   Clock,
   Copy,
@@ -33,7 +34,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countdown, formatDateTime, formatIDR, statusLabel } from "@/lib/format";
-import { getPublicInvoice } from "@/lib/pay.functions";
+import { cancelPublicInvoice, getPublicInvoice } from "@/lib/pay.functions";
 
 export const Route = createFileRoute("/pay/$invoiceRef")({
   head: ({ params }) => ({
@@ -119,6 +120,25 @@ function PayPage() {
       toast.success("Pembayaran berhasil diverifikasi!");
     } else {
       toast.info("Pembayaran belum terdeteksi. Silakan transfer sesuai nominal yang tertera.");
+    }
+  }
+
+  const cancelInvoiceFn = useServerFn(cancelPublicInvoice);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  async function handleCancelInvoice() {
+    if (!window.confirm("Apakah Anda yakin ingin membatalkan transaksi pembayaran ini? QRIS akan dinonaktifkan.")) {
+      return;
+    }
+    setIsCancelling(true);
+    try {
+      await cancelInvoiceFn({ data: { ref: invoiceRef } });
+      toast.success("Transaksi QRIS berhasil dibatalkan.");
+      void refetch();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal membatalkan transaksi.");
+    } finally {
+      setIsCancelling(false);
     }
   }
 
@@ -423,13 +443,27 @@ function PayPage() {
                 {/* Instant Manual Check Button */}
                 <Button
                   onClick={handleManualCheck}
-                  disabled={isCheckingManual}
+                  disabled={isCheckingManual || isCancelling}
                   variant="outline"
                   className="w-full neo-btn py-5.5 font-black text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border-3 border-slate-950 shadow-[3px_3px_0px_0px_#000]"
                 >
                   <RefreshCw className={cn("size-4 mr-2 stroke-[2.5]", isCheckingManual && "animate-spin text-emerald-600")} />
                   {isCheckingManual ? "Sedang Memeriksa Mutasi..." : "Sudah Bayar? Cek Status Sekarang"}
                 </Button>
+
+                {/* Cancel QRIS Button */}
+                <div className="pt-0.5 text-center">
+                  <Button
+                    type="button"
+                    onClick={handleCancelInvoice}
+                    disabled={isCancelling || isCheckingManual}
+                    variant="ghost"
+                    className="w-full text-xs font-black text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 py-2.5 h-auto transition-colors"
+                  >
+                    <Ban className="size-3.5 mr-1.5 stroke-[2.5]" />
+                    {isCancelling ? "Membatalkan Transaksi..." : "Batalkan Pembayaran (Batal QRIS)"}
+                  </Button>
+                </div>
 
                 {/* Important Notice Callout */}
                 <div className="flex items-start gap-3 rounded-xl border-2 border-slate-950 bg-amber-100 dark:bg-amber-950/40 p-3.5 shadow-[3px_3px_0px_0px_#000] text-slate-950 dark:text-amber-200 text-xs font-bold leading-relaxed">
@@ -583,14 +617,20 @@ function PayPage() {
                 </div>
               </div>
             ) : (
-              /* KADALUWARSA / GAGAL (EXPIRED) */
+              /* KADALUWARSA / GAGAL / DIBATALKAN */
               <div className="space-y-4 rounded-2xl border-3 border-slate-950 bg-rose-400 p-6 text-center text-slate-950 shadow-[4px_4px_0px_0px_#000]">
-                <XCircle className="mx-auto size-12 stroke-[3]" />
+                {data.status === "CANCELLED" ? (
+                  <Ban className="mx-auto size-12 stroke-[3]" />
+                ) : (
+                  <XCircle className="mx-auto size-12 stroke-[3]" />
+                )}
                 <h2 className="font-display text-2xl font-black uppercase">
                   {statusLabel(data.status)}
                 </h2>
                 <p className="text-xs font-bold">
-                  Batas waktu pembayaran untuk invoice ini telah berakhir. Silakan minta tautan pembayaran baru dari merchant Anda.
+                  {data.status === "CANCELLED"
+                    ? "Transaksi pembayaran QRIS ini telah dibatalkan. Tagihan tidak lagi aktif dan tidak dapat dibayar."
+                    : "Batas waktu pembayaran untuk invoice ini telah berakhir. Silakan minta tautan pembayaran baru dari merchant Anda."}
                 </p>
                 <Button asChild className="neo-btn bg-white text-slate-950 font-black text-xs mt-2">
                   <Link to="/">Kembali ke Beranda</Link>

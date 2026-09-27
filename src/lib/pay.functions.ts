@@ -46,3 +46,16 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
       createdAt: invoice.created_at,
     };
   });
+
+export const cancelPublicInvoice = createServerFn({ method: "POST" })
+  .validator((input: { ref: string }) =>
+    z.object({ ref: z.string().min(6).max(40) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<{ success: boolean; status: string }> => {
+    const { cancelInvoice } = await import("@/lib/invoices.server");
+    const cancelled = await cancelInvoice(data.ref.trim().toUpperCase());
+    if (!cancelled) {
+      throw new Error("Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa.");
+    }
+    return { success: true, status: cancelled.status };
+  });

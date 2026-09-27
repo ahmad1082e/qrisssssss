@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Ban,
   Check,
   CheckCircle2,
   Clock,
@@ -30,6 +31,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
+  cancelInvoiceManually,
   clearTestNotifications,
   listInvoices,
   listNotificationEvents,
@@ -40,7 +42,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
   component: TransactionsPage,
 });
 
-const FILTERS = ["ALL", "PENDING", "PAID", "EXPIRED", "FAILED"] as const;
+const FILTERS = ["ALL", "PENDING", "PAID", "CANCELLED", "EXPIRED", "FAILED"] as const;
 
 function getStatusBadge(status: string) {
   if (status === "PAID") {
@@ -63,6 +65,16 @@ function getStatusBadge(status: string) {
         "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30",
     };
   }
+  if (status === "CANCELLED") {
+    return {
+      label: "Dibatalkan",
+      className:
+        "bg-rose-400 text-slate-950 font-black border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]",
+      icon: Ban,
+      iconClass:
+        "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30",
+    };
+  }
   return {
     label: status === "EXPIRED" ? "Kedaluwarsa" : "Pembayaran gagal",
     className:
@@ -78,6 +90,7 @@ function TransactionsPage() {
   const fetchInvoices = useServerFn(listInvoices);
   const fetchEvents = useServerFn(listNotificationEvents);
   const markPaid = useServerFn(markInvoicePaidManually);
+  const cancelInvoiceFn = useServerFn(cancelInvoiceManually);
   const clearTestFn = useServerFn(clearTestNotifications);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("ALL");
 
@@ -101,6 +114,17 @@ function TransactionsPage() {
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal."),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (invoiceId: string) => cancelInvoiceFn({ data: { invoiceId } }),
+    onSuccess: () => {
+      toast.success("Invoice berhasil dibatalkan");
+      void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Gagal membatalkan invoice."),
   });
 
   const clearTestMutation = useMutation({
@@ -272,14 +296,29 @@ function TransactionsPage() {
                         </div>
 
                         {invoice.status === "PENDING" && (
-                          <Button
-                            size="sm"
-                            className="neo-btn-emerald h-7 text-[11px] px-2.5 font-black"
-                            disabled={mutation.isPending}
-                            onClick={() => mutation.mutate(invoice.id)}
-                          >
-                            <Check className="size-3 mr-1 stroke-[3]" /> Lunas
-                          </Button>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="neo-btn text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-7 text-[11px] px-2 font-bold"
+                              disabled={cancelMutation.isPending || mutation.isPending}
+                              onClick={() => {
+                                if (window.confirm(`Batalkan invoice ${invoice.invoiceRef}?`)) {
+                                  cancelMutation.mutate(invoice.id);
+                                }
+                              }}
+                            >
+                              <Ban className="size-3 mr-1" /> Batal
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="neo-btn-emerald h-7 text-[11px] px-2.5 font-black"
+                              disabled={mutation.isPending || cancelMutation.isPending}
+                              onClick={() => mutation.mutate(invoice.id)}
+                            >
+                              <Check className="size-3 mr-1 stroke-[3]" /> Lunas
+                            </Button>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -373,14 +412,30 @@ function TransactionsPage() {
                                 </a>
                               </Button>
                               {invoice.status === "PENDING" && (
-                                <Button
-                                  size="sm"
-                                  className="neo-btn-emerald h-8 text-xs px-2.5"
-                                  disabled={mutation.isPending}
-                                  onClick={() => mutation.mutate(invoice.id)}
-                                >
-                                  <Check className="size-3.5 stroke-[3]" /> Lunas
-                                </Button>
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="neo-btn text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 text-xs px-2.5 font-bold"
+                                    title="Batalkan invoice"
+                                    disabled={cancelMutation.isPending || mutation.isPending}
+                                    onClick={() => {
+                                      if (window.confirm(`Batalkan invoice ${invoice.invoiceRef}?`)) {
+                                        cancelMutation.mutate(invoice.id);
+                                      }
+                                    }}
+                                  >
+                                    <Ban className="size-3.5 mr-1 stroke-[2.5]" /> Batal
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    className="neo-btn-emerald h-8 text-xs px-2.5"
+                                    disabled={mutation.isPending || cancelMutation.isPending}
+                                    onClick={() => mutation.mutate(invoice.id)}
+                                  >
+                                    <Check className="size-3.5 stroke-[3]" /> Lunas
+                                  </Button>
+                                </>
                               )}
                             </div>
                           </TableCell>

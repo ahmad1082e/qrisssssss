@@ -293,6 +293,23 @@ export const markInvoicePaidManually = createServerFn({ method: "POST" })
     return { ok: Boolean(paid) };
   });
 
+export const cancelInvoiceManually = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { invoiceId: string }) =>
+    z.object({ invoiceId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { cancelInvoice } = await import("@/lib/invoices.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const cancelled = await cancelInvoice(data.invoiceId, merchant.id);
+    if (!cancelled) {
+      throw new Error("Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa.");
+    }
+    return { ok: true };
+  });
+
 export type NotificationEvent = {
   id: string;
   source: string | null;
