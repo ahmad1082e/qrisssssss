@@ -39,7 +39,7 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
       amountFinal: invoice.amount_final,
       uniqueCode: invoice.unique_code,
       qrPayload: invoice.qr_payload,
-      status: invoice.status,
+      status: invoice.paid_via === "CANCELLED" ? "CANCELLED" : invoice.status,
       expiresAt: invoice.expires_at,
       paidAt: invoice.paid_at,
       paidVia: invoice.paid_via ?? null,

@@ -122,6 +122,10 @@ export async function getInvoiceByRef(ref: string): Promise<InvoiceRow | null> {
 
   if (!data) return null;
 
+  if (data.paid_via === "CANCELLED") {
+    return { ...data, status: "CANCELLED" } as InvoiceRow;
+  }
+
   if (data.status === "PENDING" && new Date(data.expires_at).getTime() < Date.now()) {
     const { data: expired } = await supabaseAdmin
       .from("invoices")
@@ -166,7 +170,11 @@ export async function cancelInvoice(
   const isRef = refOrId.startsWith("INV") || !refOrId.includes("-");
   let query = supabaseAdmin
     .from("invoices")
-    .update({ status: "CANCELLED" })
+    .update({
+      status: "EXPIRED",
+      paid_via: "CANCELLED",
+      expires_at: new Date().toISOString(),
+    })
     .eq("status", "PENDING");
 
   if (isRef) {
@@ -184,7 +192,7 @@ export async function cancelInvoice(
   if (error) throw new Error(error.message);
   if (!data) return null;
 
-  const invoice = data as InvoiceRow;
+  const invoice = { ...data, status: "CANCELLED" } as InvoiceRow;
   try {
     await deliverInvoiceWebhook(invoice.merchant_id, invoice);
   } catch {

@@ -222,7 +222,15 @@ export const listInvoices = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(100);
 
-    if (data.status && data.status !== "ALL") query = query.eq("status", data.status);
+    if (data.status && data.status !== "ALL") {
+      if (data.status === "CANCELLED") {
+        query = query.eq("status", "EXPIRED").eq("paid_via", "CANCELLED");
+      } else if (data.status === "EXPIRED") {
+        query = query.eq("status", "EXPIRED").or("paid_via.is.null,paid_via.neq.CANCELLED");
+      } else {
+        query = query.eq("status", data.status);
+      }
+    }
 
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);
@@ -234,7 +242,7 @@ export const listInvoices = createServerFn({ method: "GET" })
       customerName: row.customer_name,
       amountBase: row.amount_base,
       amountFinal: row.amount_final,
-      status: row.status,
+      status: row.paid_via === "CANCELLED" ? "CANCELLED" : row.status,
       paidAt: row.paid_at,
       paidVia: row.paid_via,
       expiresAt: row.expires_at,
