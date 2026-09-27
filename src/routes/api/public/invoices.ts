@@ -143,21 +143,30 @@ export const Route = createFileRoute("/api/public/invoices")({
           return Response.json({ error: "Invoice tidak ditemukan." }, { status: 404 });
         }
 
-        return Response.json({
-          invoice_id: invoice.invoice_ref,
-          invoice_ref: invoice.invoice_ref,
-          external_id: invoice.external_id,
-          amount: invoice.amount_base,
-          fee: invoice.unique_code,
-          total: invoice.amount_final,
-          status: invoice.status.toLowerCase(),
-          paid_at: invoice.paid_at,
-          paid_via: invoice.paid_via,
-          qris_image: `${origin}/pay/${invoice.invoice_ref}`,
-          pay_url: `${origin}/pay/${invoice.invoice_ref}`,
-          expired_at: invoice.expires_at,
-          created_at: invoice.created_at,
-        });
+        return Response.json(
+          {
+            invoice_id: invoice.invoice_ref,
+            invoice_ref: invoice.invoice_ref,
+            external_id: invoice.external_id,
+            amount: invoice.amount_base,
+            fee: invoice.unique_code,
+            total: invoice.amount_final,
+            status: invoice.status.toLowerCase(),
+            paid_at: invoice.paid_at,
+            paid_via: invoice.paid_via,
+            qris_image: `${origin}/pay/${invoice.invoice_ref}`,
+            pay_url: `${origin}/pay/${invoice.invoice_ref}`,
+            expired_at: invoice.expires_at,
+            created_at: invoice.created_at,
+          },
+          {
+            headers: {
+              "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
+              "Pragma": "no-cache",
+              "Expires": "0",
+            },
+          },
+        );
       },
     },
   },

@@ -69,19 +69,58 @@ const SUPPORTED_CHANNELS = [
   { name: "LinkAja", type: "E-Wallet" },
 ];
 
+import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+
 function PayPage() {
   const { invoiceRef } = Route.useParams();
   const fetchInvoice = useServerFn(getPublicInvoice);
   const [now, setNow] = useState(() => Date.now());
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [isCheckingManual, setIsCheckingManual] = useState(false);
   const audioPlayedRef = useRef(false);
 
   const { data, isPending, refetch } = useQuery({
     queryKey: ["public-invoice", invoiceRef],
     queryFn: () => fetchInvoice({ data: { ref: invoiceRef } }),
     refetchInterval: (query) =>
-      query.state.data && query.state.data.status === "PENDING" ? 2500 : false,
+      query.state.data && query.state.data.status === "PENDING" ? 1200 : false,
   });
+
+  // Supabase Realtime for instant sub-second status change detection
+  useEffect(() => {
+    if (!invoiceRef || data?.status !== "PENDING") return;
+    const channel = supabase
+      .channel(`invoice-status-${invoiceRef}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "invoices",
+          filter: `invoice_ref=eq.${invoiceRef}`,
+        },
+        () => {
+          void refetch();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [invoiceRef, data?.status, refetch]);
+
+  async function handleManualCheck() {
+    setIsCheckingManual(true);
+    const res = await refetch();
+    setIsCheckingManual(false);
+    if (res.data?.status === "PAID") {
+      toast.success("Pembayaran berhasil diverifikasi!");
+    } else {
+      toast.info("Pembayaran belum terdeteksi. Silakan transfer sesuai nominal yang tertera.");
+    }
+  }
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -380,6 +419,17 @@ function PayPage() {
                     Salin Nominal Pas
                   </Button>
                 </div>
+
+                {/* Instant Manual Check Button */}
+                <Button
+                  onClick={handleManualCheck}
+                  disabled={isCheckingManual}
+                  variant="outline"
+                  className="w-full neo-btn py-5.5 font-black text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border-3 border-slate-950 shadow-[3px_3px_0px_0px_#000]"
+                >
+                  <RefreshCw className={cn("size-4 mr-2 stroke-[2.5]", isCheckingManual && "animate-spin text-emerald-600")} />
+                  {isCheckingManual ? "Sedang Memeriksa Mutasi..." : "Sudah Bayar? Cek Status Sekarang"}
+                </Button>
 
                 {/* Important Notice Callout */}
                 <div className="flex items-start gap-3 rounded-xl border-2 border-slate-950 bg-amber-100 dark:bg-amber-950/40 p-3.5 shadow-[3px_3px_0px_0px_#000] text-slate-950 dark:text-amber-200 text-xs font-bold leading-relaxed">
