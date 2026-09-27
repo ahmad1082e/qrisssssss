@@ -226,66 +226,6 @@ const COMPARISON = [
   },
 ];
 
-const PRICING_TIERS = [
-  {
-    name: "Starter UMKM",
-    price: "Rp 0",
-    period: "/ selamanya gratis",
-    desc: "Sangat ideal untuk toko online pemula, UMKM, dan perorangan yang ingin otomatisasi QRIS tanpa modal.",
-    badge: "Paling Populer",
-    popular: true,
-    features: [
-      "0% Potongan Biaya Transaksi (Rp 0 MDR)",
-      "Settlement Langsung ke Rekening Pribadi",
-      "Unlimited Transaksi QRIS Dinamis",
-      "1 Perangkat Android Forwarder Aktif",
-      "REST API & Webhook HMAC-SHA256",
-      "Halaman Virtual Checkout Snap",
-      "Dukungan Komunitas & Update Gratis",
-    ],
-    ctaText: "Mulai Gratis Sekarang",
-    ctaLink: "/auth",
-  },
-  {
-    name: "Pro Developer & Bisnis",
-    price: "Rp 49.000",
-    period: "/ bulan (atau gratis)",
-    desc: "Untuk bisnis yang membutuhkan multi-device forwarder, prioritas antrean webhook, dan integrasi multi-toko.",
-    badge: "Skala Besar",
-    popular: false,
-    features: [
-      "Semua fitur di paket Starter UMKM",
-      "Multi-Device Android Forwarder (Hingga 5 HP)",
-      "Prioritas Webhook Dispatch (< 1 Detik)",
-      "Multi-Tenant QRIS Statis (Banyak Toko)",
-      "Sandbox Simulator Tanpa Batas",
-      "Riwayat Log Transaksi 1 Tahun & Export CSV",
-      "Dukungan Teknis Prioritas via WhatsApp",
-    ],
-    ctaText: "Pilih Paket Pro",
-    ctaLink: "/auth",
-  },
-  {
-    name: "Enterprise & Platform",
-    price: "Custom",
-    period: "/ kebutuhan khusus",
-    desc: "Dirancang untuk platform SaaS, franchise, marketplace, atau payment integrator dengan volume tinggi.",
-    badge: "Custom SLA",
-    popular: false,
-    features: [
-      "Semua fitur di paket Pro Developer",
-      "Unlimited Multi-Device Forwarder",
-      "Dedicated High-Performance Server Instance",
-      "Garansi SLA Uptime 99.99%",
-      "Custom Webhook Formatting & Signature",
-      "Whitelabel Halaman Checkout",
-      "Dedicated Account Manager 24/7",
-    ],
-    ctaText: "Hubungi Tim Sales",
-    ctaLink: "/auth",
-  },
-];
-
 const USE_CASES = [
   {
     icon: ShoppingBag,
@@ -515,7 +455,6 @@ function LandingPage() {
               { href: "#produk", label: "Produk" },
               { href: "#cara-kerja", label: "Cara Kerja" },
               { href: "#kalkulator", label: "Kalkulator Hemat" },
-              { href: "#pricing", label: "Tarif" },
               { href: "#perbandingan", label: "Keunggulan" },
               { href: "/docs", label: "Docs API" },
               { href: "#faq", label: "FAQ" },
@@ -954,74 +893,6 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* ===== PRICING PLANS SECTION ===== */}
-      <section id="pricing" className="relative z-10 border-t border-border py-24">
-        <div className="mx-auto max-w-6xl px-4">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="neo-badge mb-3">Tarif Transparan</div>
-            <h2 className="font-display text-3xl font-bold md:text-4xl">Pilihan Paket Sederhana &amp; Jujur</h2>
-            <p className="mt-3 text-muted-foreground">
-              Mulai gratis selamanya untuk UMKM, upgrade jika membutuhkan skala enterprise dan multi-device.
-            </p>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            {PRICING_TIERS.map((tier) => (
-              <div
-                key={tier.name}
-                className={`rounded-2xl border p-6 flex flex-col justify-between transition-all ${
-                  tier.popular
-                    ? "border-emerald-500/50 bg-card shadow-[0_8px_40px_-12px_oklch(0.52_0.14_168/0.25)] relative ring-2 ring-emerald-500/20"
-                    : "border-border bg-card/60 shadow-card"
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground">
-                      {tier.name}
-                    </span>
-                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                      tier.popular
-                        ? "bg-emerald-500/10 text-emerald-600 border border-emerald-500/25 dark:text-emerald-400"
-                        : "bg-muted text-muted-foreground border border-border"
-                    }`}>
-                      {tier.badge}
-                    </span>
-                  </div>
-
-                  <div className="mb-4">
-                    <span className="font-display text-3xl font-black text-foreground">{tier.price}</span>
-                    <span className="text-xs text-muted-foreground ml-1">{tier.period}</span>
-                  </div>
-
-                  <p className="text-xs text-muted-foreground leading-relaxed mb-6 pb-6 border-b border-border">
-                    {tier.desc}
-                  </p>
-
-                  <ul className="space-y-2.5 mb-8">
-                    {tier.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-2.5 text-xs text-foreground font-medium">
-                        <Check className="size-4 shrink-0 text-emerald-500 stroke-[3] mt-0.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Button
-                  asChild
-                  className={`w-full rounded-xl py-3 text-sm ${
-                    tier.popular ? "neo-btn-emerald" : "btn-secondary"
-                  }`}
-                >
-                  <Link to={tier.ctaLink}>{tier.ctaText}</Link>
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ===== USE CASES ===== */}
       <section className="relative z-10 border-t border-border bg-muted/20 py-24">
         <div className="mx-auto max-w-6xl px-4">
@@ -1267,7 +1138,6 @@ function LandingPage() {
                   { href: "#produk", label: "Forwarder Engine 2.0" },
                   { href: "#produk", label: "Webhook Dispatcher" },
                   { href: "#kalkulator", label: "Kalkulator Penghematan" },
-                  { href: "#pricing", label: "Paket & Tarif" },
                   { href: "/android", label: "Aplikasi APK Android" },
                 ].map(({ href, label }) => (
                   <li key={label}>
