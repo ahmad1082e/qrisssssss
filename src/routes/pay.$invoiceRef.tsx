@@ -85,7 +85,8 @@ function PayPage() {
     queryKey: ["public-invoice", invoiceRef],
     queryFn: () => fetchInvoice({ data: { ref: invoiceRef } }),
     refetchInterval: (query) =>
-      query.state.data && query.state.data.status === "PENDING" ? 1200 : false,
+      query.state.data && query.state.data.status === "PENDING" ? 800 : false,
+    refetchOnWindowFocus: true,
   });
 
   // Supabase Realtime for instant sub-second status change detection

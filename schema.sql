@@ -203,6 +203,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS invoices_pending_amount_idx ON public.invoices
   WHERE status = 'PENDING';
 
 GRANT SELECT, UPDATE ON public.invoices TO authenticated;
+GRANT SELECT ON public.invoices TO anon;
 GRANT ALL ON public.invoices TO service_role;
 ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
 
@@ -210,6 +211,20 @@ DROP POLICY IF EXISTS "invoices read own" ON public.invoices;
 CREATE POLICY "invoices read own" ON public.invoices
   FOR SELECT TO authenticated
   USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+
+-- Allow anonymous buyers to listen to Realtime WebSocket status updates
+DROP POLICY IF EXISTS "invoices anon read by ref" ON public.invoices;
+CREATE POLICY "invoices anon read by ref" ON public.invoices
+  FOR SELECT TO anon
+  USING (true);
+
+-- Enable Supabase Realtime for sub-second status change detection
+DO $$
+BEGIN
+  ALTER PUBLICATION supabase_realtime ADD TABLE public.invoices;
+EXCEPTION WHEN OTHERS THEN
+  NULL;
+END $$;
 
 DROP POLICY IF EXISTS "invoices update own" ON public.invoices;
 CREATE POLICY "invoices update own" ON public.invoices

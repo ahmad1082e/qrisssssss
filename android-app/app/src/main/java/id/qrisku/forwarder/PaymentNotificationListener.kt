@@ -23,10 +23,10 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     // Deduplication: simpan key notif + waktu kirim terakhir (ms)
     private val recentSent = ConcurrentHashMap<String, Long>()
-    private val DEDUP_WINDOW_MS = 3_000L
+    private val DEDUP_WINDOW_MS = 2_000L
 
-    // Retry config
-    private val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 10_000)
+    // Fast retry config (1s, 3s, 6s) untuk anti-delay
+    private val RETRY_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000)
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -131,8 +131,9 @@ class PaymentNotificationListener : NotificationListenerService() {
                     try {
                         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                             requestMethod = "GET"
-                            connectTimeout = 15000
-                            readTimeout = 15000
+                            connectTimeout = 7000
+                            readTimeout = 7000
+                            setRequestProperty("Connection", "Keep-Alive")
                             setRequestProperty("Bypassed-Tunnel-Reminder", "true")
                             setRequestProperty("bypass-tunnel-reminder", "true")
                         }

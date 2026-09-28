@@ -159,7 +159,10 @@ export async function markInvoicePaid(
   const invoice = data as InvoiceRow;
   const merchant = await getMerchantById(invoice.merchant_id);
 
-  await deliverInvoiceWebhook(invoice.merchant_id, invoice);
+  // Dispatch webhook in background asynchronously so response is instant (<100ms)
+  void deliverInvoiceWebhook(invoice.merchant_id, invoice).catch((err) => {
+    console.error("Webhook delivery background error:", err);
+  });
   return invoice;
 }
 

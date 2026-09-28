@@ -57,18 +57,54 @@ export async function createApiKeyForMerchant(
   return { key, prefix };
 }
 
+type KeyCacheItem = {
+  merchantId: string;
+  apiKeyId: string;
+  cachedAt: number;
+  lastUsedUpdated: number;
+};
+
+const keyCache = new Map<string, KeyCacheItem>();
+const CACHE_TTL_MS = 60_000; // 60 seconds TTL
+const LAST_USED_THROTTLE_MS = 60_000; // write to DB at most once per minute
+
 export async function resolveMerchantByLicenseKey(
   keyHash: string,
 ): Promise<{ merchantId: string; apiKeyId: string } | null> {
+  const now = Date.now();
+  const cached = keyCache.get(keyHash);
+
+  if (cached && now - cached.cachedAt < CACHE_TTL_MS) {
+    if (now - cached.lastUsedUpdated > LAST_USED_THROTTLE_MS) {
+      cached.lastUsedUpdated = now;
+      void supabaseAdmin
+        .from("api_keys")
+        .update({ last_used_at: new Date().toISOString() })
+        .eq("id", cached.apiKeyId);
+    }
+    return { merchantId: cached.merchantId, apiKeyId: cached.apiKeyId };
+  }
+
   const { data } = await supabaseAdmin
     .from("api_keys")
     .select("id, merchant_id, is_active")
     .eq("key_hash", keyHash)
     .maybeSingle();
 
-  if (!data || !data.is_active) return null;
+  if (!data || !data.is_active) {
+    keyCache.delete(keyHash);
+    return null;
+  }
 
-  await supabaseAdmin
+  keyCache.set(keyHash, {
+    merchantId: data.merchant_id,
+    apiKeyId: data.id,
+    cachedAt: now,
+    lastUsedUpdated: now,
+  });
+
+  // Non-blocking fire-and-forget update to eliminate delay
+  void supabaseAdmin
     .from("api_keys")
     .update({ last_used_at: new Date().toISOString() })
     .eq("id", data.id);
