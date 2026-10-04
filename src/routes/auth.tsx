@@ -12,12 +12,12 @@ export const Route = createFileRoute("/auth")({
       {
         name: "description",
         content:
-          "Masuk dengan Google atau email, daftar akun merchant Factqris Gateway, dan atur ulang password untuk mengelola QRIS dinamis serta license key.",
+          "Masuk atau daftar akun merchant Factqris Gateway untuk mengelola QRIS dinamis, integrasi webhook, dan license key.",
       },
       { property: "og:title", content: "Masuk Merchant — Factqris Gateway" },
       {
         property: "og:description",
-        content: "Login Google atau email, reset password, kelola invoice QRIS dan license key.",
+        content: "Masuk akun merchant, reset password, kelola invoice QRIS dan license key.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -34,7 +34,6 @@ function AuthPage() {
   const [active, setActive] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -93,23 +92,6 @@ function AuthPage() {
     window.setTimeout(() => {
       animatingRef.current = false;
     }, 900);
-  }
-
-  async function handleGoogle() {
-    setGoogleLoading(true);
-    setLoginError(null);
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
-      });
-      if (error) throw error;
-    } catch (error) {
-      setGoogleLoading(false);
-      const msg = formatAuthError(error);
-      setLoginError(msg);
-      toast.error(msg);
-    }
   }
 
   async function handleReset(event: React.FormEvent) {
@@ -325,27 +307,6 @@ function AuthPage() {
               >
                 <span className="btn-text">{loading ? "Memproses…" : "Masuk"}</span>
               </button>
-
-              <div className="social-divider field--stagger" style={{ "--i": 4 } as React.CSSProperties}>
-                <span>atau lanjut dengan</span>
-              </div>
-
-              <div className="social-row field--stagger" style={{ "--i": 5 } as React.CSSProperties}>
-                <button
-                  type="button"
-                  className="btn btn--social"
-                  aria-label="Masuk dengan Google"
-                  onClick={handleGoogle}
-                  disabled={googleLoading}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      d="M12 11v2.4h3.7c-.2 1.6-1.8 4.6-5.1 4.6-3.1 0-5.6-2.5-5.6-5.6S7.5 6.8 10.6 6.8c1.8 0 3 .8 3.7 1.4l2.5-2.4C15.2 4.6 13.1 3.6 10.6 3.6 5.9 3.6 2 7.5 2 12.2s3.9 8.6 8.6 8.6c5 0 8.3-3.5 8.3-8.5 0-.6-.1-1-.1-1.2H12z"
-                      fill="currentColor"
-                    />
-                  </svg>
-                </button>
-              </div>
             </form>
           )}
         </section>

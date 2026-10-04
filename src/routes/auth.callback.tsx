@@ -9,9 +9,9 @@ export const Route = createFileRoute("/auth/callback")({
   head: () => ({
     meta: [
       { title: "Menyelesaikan login — Factqris Gateway" },
-      { name: "description", content: "Memverifikasi sesi login Google untuk dashboard merchant Factqris Gateway." },
+      { name: "description", content: "Memverifikasi sesi login untuk dashboard merchant Factqris Gateway." },
       { property: "og:title", content: "Menyelesaikan login — Factqris Gateway" },
-      { property: "og:description", content: "Memverifikasi sesi login Google Factqris Gateway." },
+      { property: "og:description", content: "Memverifikasi sesi login Factqris Gateway." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -29,7 +29,7 @@ function AuthCallbackPage() {
       done = true;
       if (session) void navigate({ to: "/dashboard" });
       else {
-        toast.error("Login Google gagal. Coba lagi.");
+        toast.error("Verifikasi login gagal. Silakan coba masuk kembali.");
         void navigate({ to: "/auth" });
       }
     };
