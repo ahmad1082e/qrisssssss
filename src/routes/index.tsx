@@ -1,7 +1,6 @@
-import { useId, useState, useEffect } from "react";
+import { useId, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  Activity,
   ArrowRight,
   BadgeCheck,
   Bot,
@@ -12,37 +11,20 @@ import {
   Code2,
   Coins,
   Copy,
-  Cpu,
   CreditCard,
-  Database,
   ExternalLink,
-  Eye,
-  FileCode2,
-  Globe,
-  HelpCircle,
-  KeyRound,
-  Layers,
   Lock,
   Play,
   QrCode,
-  Radio,
-  Receipt,
   RefreshCw,
   Repeat,
-  Server,
-  Shield,
   ShieldCheck,
   ShoppingBag,
   Sliders,
   Smartphone,
-  Sparkles,
   Store,
   Terminal,
-  TrendingUp,
-  Users,
-  Volume2,
   Webhook,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -58,17 +40,17 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Factqris Gateway — Infrastruktur Payment Gateway QRIS Dinamis Otomatis Indonesia" },
+      { title: "Factqris Gateway — Payment Gateway QRIS Dinamis Otomatis" },
       {
         name: "description",
         content:
-          "Infrastruktur payment gateway QRIS dinamis developer-first di Indonesia. 0% Fee MDR, settlement instan langsung ke rekening, auto verifikasi via Android Forwarder, dan Webhook HMAC-SHA256 tanpa syarat KTP/KYC.",
+          "Payment gateway QRIS dinamis otomatis untuk bisnis dan pengembang. 0% komisi transaksi, dana langsung ke rekening pribadi, verifikasi mutasi via Android Forwarder dan Webhook HMAC-SHA256.",
       },
       { property: "og:title", content: "Factqris Gateway — Payment Gateway QRIS Dinamis Otomatis" },
       {
         property: "og:description",
         content:
-          "Tanpa potongan komisi gateway. Dana 100% langsung masuk rekening bank/e-wallet Anda. Konfirmasi otomatis dalam hitungan detik.",
+          "Tanpa potongan komisi gateway. Dana 100% langsung masuk ke rekening bank Anda. Verifikasi otomatis secara real-time.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -80,47 +62,43 @@ export const Route = createFileRoute("/")({
 const STEPS = [
   {
     icon: QrCode,
-    title: "1. Pasang QRIS Statis Toko",
-    body: "Masukkan string payload QRIS toko Anda dari BCA, DANA, GoPay, OVO, atau ShopeePay. Sistem membaca nama toko & NMID secara otomatis.",
+    title: "1. Hubungkan QRIS Toko",
+    body: "Masukkan kode payload QRIS statis toko Anda dari BCA, DANA, GoPay, OVO, atau ShopeePay. Sistem membaca nama toko dan NMID secara otomatis.",
     step: "01",
-    tag: "30 Detik",
   },
   {
     icon: Repeat,
-    title: "2. Generate QRIS Dinamis",
-    body: "Setiap transaksi otomatis diberi kode verifikasi unik (misal Rp 150.482). Tagihan terkunci di QR sehingga pembeli terhindar dari salah transfer.",
+    title: "2. Pembuatan Tagihan Otomatis",
+    body: "Setiap transaksi otomatis diberi kode verifikasi unik. Tagihan langsung terkunci di QR code sehingga pembeli tidak perlu mengetik nominal secara manual.",
     step: "02",
-    tag: "Otomatis",
   },
   {
     icon: Smartphone,
-    title: "3. Forwarder Notifikasi Pintar",
-    body: "Aplikasi Android Factqris Forwarder membaca notifikasi mutasi masuk di smartphone kasir/toko Anda dan memvalidasi ke server dalam < 1.8 detik.",
+    title: "3. Deteksi Notifikasi Masuk",
+    body: "Aplikasi Android Forwarder membaca notifikasi mutasi masuk di smartphone toko Anda secara lokal dan memverifikasi data transaksi ke server.",
     step: "03",
-    tag: "< 1.8s Sync",
   },
   {
     icon: Webhook,
-    title: "4. Webhook HMAC Real-Time",
-    body: "Website atau bot toko Anda menerima HTTP POST Callback dengan signature HMAC-SHA256. Status pesanan di database langsung lunas otomatis.",
+    title: "4. Webhook Callback Real-Time",
+    body: "Website, aplikasi kasir, atau bot toko Anda menerima HTTP POST Callback dengan signature HMAC-SHA256 untuk memproses pesanan secara instan.",
     step: "04",
-    tag: "Bank-Grade",
   },
 ];
 
 const SUPPORTED_APPS = [
-  { name: "BCA Mobile", category: "Bank", initials: "BCA", hue: "blue", speed: "< 1.2s" },
-  { name: "DANA", category: "E-Wallet", initials: "DNA", hue: "sky", speed: "< 1.4s" },
-  { name: "GoPay", category: "E-Wallet", initials: "GoPay", hue: "green", speed: "< 1.0s" },
-  { name: "OVO", category: "E-Wallet", initials: "OVO", hue: "purple", speed: "< 1.5s" },
-  { name: "ShopeePay", category: "E-Wallet", initials: "SPay", hue: "orange", speed: "< 1.8s" },
-  { name: "Mandiri Livin", category: "Bank", initials: "MDR", hue: "yellow", speed: "< 1.3s" },
-  { name: "BRImo", category: "Bank", initials: "BRI", hue: "cyan", speed: "< 1.6s" },
-  { name: "BNI Mobile", category: "Bank", initials: "BNI", hue: "red", speed: "< 1.5s" },
-  { name: "BSI Mobile", category: "Bank Syariah", initials: "BSI", hue: "green", speed: "< 1.7s" },
-  { name: "CIMB Octo", category: "Bank", initials: "CIMB", hue: "red", speed: "< 1.9s" },
-  { name: "LinkAja", category: "E-Wallet", initials: "Link", hue: "red", speed: "< 1.4s" },
-  { name: "Seabank", category: "Digital Bank", initials: "SEA", hue: "orange", speed: "< 1.1s" },
+  { name: "BCA Mobile", category: "Bank", initials: "BCA", hue: "blue" },
+  { name: "DANA", category: "E-Wallet", initials: "DNA", hue: "sky" },
+  { name: "GoPay", category: "E-Wallet", initials: "GoPay", hue: "green" },
+  { name: "OVO", category: "E-Wallet", initials: "OVO", hue: "purple" },
+  { name: "ShopeePay", category: "E-Wallet", initials: "SPay", hue: "orange" },
+  { name: "Mandiri Livin", category: "Bank", initials: "MDR", hue: "yellow" },
+  { name: "BRImo", category: "Bank", initials: "BRI", hue: "cyan" },
+  { name: "BNI Mobile", category: "Bank", initials: "BNI", hue: "red" },
+  { name: "BSI Mobile", category: "Bank Syariah", initials: "BSI", hue: "green" },
+  { name: "CIMB Octo", category: "Bank", initials: "CIMB", hue: "red" },
+  { name: "LinkAja", category: "E-Wallet", initials: "Link", hue: "red" },
+  { name: "Seabank", category: "Digital Bank", initials: "SEA", hue: "orange" },
 ];
 
 const HUE_MAP: Record<string, string> = {
@@ -136,39 +114,39 @@ const HUE_MAP: Record<string, string> = {
 
 const COMPARISON = [
   {
-    feature: "Biaya Potongan Transaksi (MDR)",
-    factqris: "Rp 0 — 0% Fee Direct",
+    feature: "Biaya Transaksi (MDR)",
+    factqris: "Rp 0 (Tanpa potongan)",
     traditional: "0.7% – 1.5% per transaksi",
   },
   {
-    feature: "Pencairan Uang (Settlement)",
-    factqris: "Instan — Langsung masuk rekening kamu",
-    traditional: "H+1 s/d H+3 (Ditahan penyedia gateway)",
+    feature: "Pencairan Dana (Settlement)",
+    factqris: "Langsung masuk rekening Anda",
+    traditional: "H+1 hingga H+3 (Ditahan gateway)",
   },
   {
-    feature: "Syarat Onboarding Merchant",
-    factqris: "Tanpa KTP & Tanpa KYC berbelit",
-    traditional: "KTP, NPWP, Akta PT/CV, Legalitas",
+    feature: "Persyaratan Pendaftaran",
+    factqris: "Cukup email & QRIS toko",
+    traditional: "KTP, NPWP, Akta Usaha, Verifikasi Panjang",
   },
   {
-    feature: "Minimum Penarikan & Saldo Tertahan",
-    factqris: "Rp 0 (Tanpa saldo mengendap)",
-    traditional: "Min Rp 50.000 – Rp 100.000 + Biaya TF",
+    feature: "Batas Saldo Mengendap",
+    factqris: "Rp 0 (Dana langsung di rekening)",
+    traditional: "Min penarikan Rp 50.000 + biaya transfer",
   },
   {
-    feature: "Kecepatan Verifikasi Webhook",
-    factqris: "Real-time < 1.8 detik via Forwarder",
+    feature: "Waktu Verifikasi Notifikasi",
+    factqris: "Real-time (Rata-rata < 2 detik)",
     traditional: "Batch delay 1 – 15 menit",
   },
   {
-    feature: "Verifikasi Keamanan Webhook",
+    feature: "Keamanan Callback Webhook",
     factqris: "Signature HMAC-SHA256 Bawaan",
-    traditional: "Seringkali hanya IP Whitelist biasa",
+    traditional: "Sebagian hanya IP Whitelist biasa",
   },
   {
-    feature: "Simulator Sandbox & Testing",
-    factqris: "Tersedia Gratis + Webhook Tester",
-    traditional: "Harus verifikasi akun sandbox terpisah",
+    feature: "Lingkungan Uji Coba (Sandbox)",
+    factqris: "Tersedia langsung di dashboard",
+    traditional: "Harus mengajukan akun sandbox terpisah",
   },
 ];
 
@@ -176,30 +154,30 @@ const USE_CASES = [
   {
     icon: ShoppingBag,
     title: "Toko Online & E-Commerce",
-    desc: "Otomatisasi pembayaran checkout di website toko Anda. Begitu pembeli scan QRIS, pesanan langsung 'Lunas & Diproses' tanpa upload bukti transfer.",
+    desc: "Otomatisasi pembayaran di website checkout Anda. Begitu pembeli scan QRIS, status pesanan langsung berubah lunas tanpa perlu unggah bukti transfer.",
     badge: "E-Commerce",
-    stat: "100% Otomatis",
+    stat: "Verifikasi Otomatis",
   },
   {
     icon: Bot,
     title: "Bot WhatsApp & Telegram",
-    desc: "Integrasikan ke bot WhatsApp (Baileys/Fonnte) atau Telegram bot untuk jualan voucher game, pulsa, PPOB, atau membership digital 24 jam nonstop.",
-    badge: "Bot Automation",
-    stat: "< 2s Response",
+    desc: "Integrasikan ke bot WhatsApp atau Telegram untuk penjualan voucher game, pulsa, produk digital, atau membership secara otomatis 24 jam.",
+    badge: "Bot Otomasi",
+    stat: "Respons Cepat",
   },
   {
     icon: Store,
-    title: "Kasir POS & Toko Offline",
-    desc: "Tampilkan QR dinamis di layar monitor kasir atau tablet toko. Kasir tidak perlu membuka HP pribadi untuk cek mutasi atau konfirmasi manual.",
-    badge: "Retail & POS",
+    title: "Kasir Toko & Retail Offline",
+    desc: "Tampilkan QR dinamis di layar tablet atau monitor kasir. Kasir tidak perlu membuka rekening secara manual untuk memastikan dana sudah masuk.",
+    badge: "Kasir & Retail",
     stat: "Bebas Cek Manual",
   },
   {
     icon: Coins,
-    title: "Donasi, Masjid, & Komunitas",
-    desc: "Terima donasi dan pembayaran iuran komunitas dengan nominal fleksibel dan verifikasi otomatis tanpa repot konfirmasi admin via WhatsApp.",
-    badge: "Community & NGO",
-    stat: "Transparan & Rapi",
+    title: "Donasi & Komunitas",
+    desc: "Terima donasi atau iuran komunitas dengan nominal fleksibel dan rekapitulasi data pembayaran otomatis yang transparan.",
+    badge: "Komunitas",
+    stat: "Rekap Transparan",
   },
 ];
 
@@ -209,7 +187,7 @@ const CODE_EXAMPLES = {
   -H "Content-Type: application/json" \\
   -d '{
     "amount": 150000,
-    "description": "Order #FQ-88219",
+    "description": "Pesanan #FQ-88219",
     "customerName": "Budi Santoso"
   }'`,
   javascript: `// Node.js / Express / Next.js
@@ -221,7 +199,7 @@ const response = await fetch("https://your-domain.com/api/public/invoices", {
   },
   body: JSON.stringify({
     amount: 150000,
-    description: "Order #FQ-88219",
+    description: "Pesanan #FQ-88219",
     customerName: "Budi Santoso"
   })
 });
@@ -231,14 +209,14 @@ console.log("Invoice URL:", pay_url);`,
 // PHP / Laravel Integration
 $payload = [
     "amount" => 150000,
-    "description" => "Order #FQ-88219",
+    "description" => "Pesanan #FQ-88219",
     "customerName" => "Budi Santoso"
 ];
 
 $ch = curl_init("https://your-domain.com/api/public/invoices");
 curl_setopt($ch, CURLOPT_HTTPHEADER, [
     "Authorization: Bearer QRSK-factqris-live-key",
-    "Content-Type: application/json"
+    "Content-Type": "application/json"
 ]);
 curl_setopt($ch, CURLOPT_POST, 1);
 curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
@@ -257,7 +235,7 @@ headers = {
 }
 data = {
     "amount": 150000,
-    "description": "Order #FQ-88219",
+    "description": "Pesanan #FQ-88219",
     "customerName": "Budi Santoso"
 }
 
@@ -271,41 +249,41 @@ const { pay_url, qr_payload } = await createFactqrisInvoice({
   customerName: "Siti Rahma"
 });
 
-// Kirim QR langsung ke chat customer
+// Kirim gambar QR langsung ke chat customer
 await sock.sendMessage(senderJid, {
   image: { url: pay_url + "/qr-image" },
-  caption: \`Scan QRIS di atas untuk membayar Rp 50.482. Pembayaran terverifikasi otomatis dlm 2 detik!\`
+  caption: "Silakan scan kode QRIS untuk menyelesaikan pembayaran Rp 50.482."
 });`,
 };
 
 const FAQS = [
   {
-    q: "Apakah Factqris Gateway membutuhkan syarat KTP, NPWP, atau KYC manual?",
-    a: "Sama sekali tidak. Factqris mengusung prinsip developer-first & UMKM-friendly tanpa syarat KTP, NPWP, atau proses KYC manual yang memperlambat Anda. Cukup mendaftar dengan email, buat invoice, dan Anda langsung mendapatkan API Key serta Webhook Secret untuk mulai menerima pembayaran hari ini juga.",
+    q: "Apakah Factqris Gateway memerlukan dokumen KTP atau proses KYC manual?",
+    a: "Tidak. Factqris dirancang agar mudah digunakan oleh UMKM dan pengembang tanpa syarat verifikasi dokumen KTP atau NPWP yang rumit. Anda cukup mendaftar dengan email, menambahkan kode QRIS toko yang sudah dimiliki, dan langsung dapat membuat tagihan.",
   },
   {
-    q: "Bagaimana cara kerja 0% Fee tanpa potongan MDR?",
-    a: "Factqris menghubungkan QRIS toko yang sudah Anda miliki (misal dari BCA, Mandiri, DANA, GoPay, OVO, ShopeePay) langsung dengan sistem verifikasi otomatis. Uang transfer dari pembeli 100% masuk langsung ke rekening bank atau e-wallet Anda tanpa mampir atau ditahan di perantara penampung.",
+    q: "Bagaimana cara kerja tanpa potongan komisi (0% MDR)?",
+    a: "Factqris berfungsi sebagai jembatan otomatisasi antara QRIS yang sudah Anda miliki (seperti dari BCA, Mandiri, DANA, GoPay, atau OVO) dengan sistem kasir Anda. Pembeli mentransfer langsung ke rekening Anda, sehingga 100% uang masuk ke rekening pribadi tanpa pemotongan dari kami.",
   },
   {
-    q: "Apakah aman bagi akun bank dan e-wallet saya?",
-    a: "Sangat aman. Aplikasi Android Factqris Forwarder sama sekali TIDAK MEMINTA username, password, atau PIN m-banking Anda. Forwarder hanya membaca notifikasi mutasi masuk publik melalui izin resmi sistem Android (NotificationListenerService) dan mengirimkan data nominal ke server Anda yang terenkripsi SSL/TLS.",
+    q: "Apakah aplikasi Android Forwarder aman untuk rekening saya?",
+    a: "Aman. Aplikasi Android Factqris Forwarder tidak pernah meminta username, password, atau PIN perbankan Anda. Aplikasi hanya membaca notifikasi mutasi masuk yang muncul di bar notifikasi sistem Android melalui izin resmi NotificationListenerService.",
   },
   {
-    q: "Bagaimana sistem membedakan pembayaran jika ada nominal yang sama?",
-    a: "Factqris menggunakan algoritma Biaya Admin Dinamis (Dynamic Unique Admin Fee, misal +Rp 1 s/d +Rp 999). Nilai kode unik ini dimasukkan langsung ke dalam QRIS Dinamis sehingga pembeli scan dengan nominal pas. Ketika mutasi dengan nominal pas tersebut masuk, sistem mencocokkan invoice secara presisi 100%.",
+    q: "Bagaimana sistem mengenali pesanan jika ada pembeli yang mentransfer nominal yang sama?",
+    a: "Sistem mengalokasikan kode verifikasi unik (misal nominal dasar Rp 50.000 menjadi Rp 50.482). Kode ini langsung terpasang pada QR dinamis. Saat mutasi masuk dengan nominal yang cocok, tagihan akan langsung diverifikasi secara tepat.",
   },
   {
     q: "Bagaimana cara kerja Webhook Callback ke website toko saya?",
-    a: "Ketika pembayaran terkonfirmasi, server Factqris akan mengirimkan HTTP POST request ke URL Webhook Anda dengan payload JSON lengkap dan header signature HMAC-SHA256 (X-Factqris-Signature). Anda dapat memvalidasi signature tersebut untuk memastikan request benar-benar berasal dari server Factqris yang sah.",
+    a: "Saat mutasi masuk terkonfirmasi, server Factqris akan mengirimkan HTTP POST request ke URL webhook website Anda berisi data pesanan lengkap serta header signature HMAC-SHA256 untuk memverifikasi keabsahan request.",
   },
   {
-    q: "Bisakah Factqris diintegrasikan ke Bot WhatsApp, Telegram, atau WooCommerce?",
-    a: "Bisa! Factqris menyediakan REST API sederhana yang bisa dipanggil dari bahasa pemrograman apapun (PHP, Node.js, Python, Go) serta siap dihubungkan ke bot WhatsApp (Baileys), bot Telegram, plugin kasir POS, atau sistem e-commerce custom Anda.",
+    q: "Bisakah diintegrasikan ke bot WhatsApp atau sistem kasir custom?",
+    a: "Bisa. Factqris menyediakan REST API JSON standar yang dapat dipanggil dari berbagai bahasa pemrograman seperti PHP, Node.js, Python, atau Go, serta mudah disambungkan ke bot WhatsApp, Telegram, maupun software POS.",
   },
   {
-    q: "Apakah Factqris menyediakan simulator testing sebelum go-live?",
-    a: "Ya! Dashboard Factqris memiliki fitur Simulator Pembayaran Sandbox dan Webhook Tester lengkap. Anda dapat membuat invoice uji coba, menekan tombol simulasi bayar, dan melihat pengiriman callback webhook secara instan beserta laporan latensi koneksinya.",
+    q: "Apakah tersedia simulator untuk mencoba alur pembayaran sebelum live?",
+    a: "Ya. Di dashboard tersedia fitur simulator pembayaran dan pengujian webhook, sehingga Anda dapat mencoba alur checkout dan menerima callback simulasi sebelum menggunakannya di toko riil.",
   },
 ];
 
@@ -323,15 +301,15 @@ function playPaymentChime() {
     const gainNode = ctx.createGain();
 
     osc1.type = "sine";
-    osc1.frequency.setValueAtTime(659.25, now); // E5
-    osc1.frequency.exponentialRampToValueAtTime(1046.5, now + 0.15); // C6
+    osc1.frequency.setValueAtTime(659.25, now);
+    osc1.frequency.exponentialRampToValueAtTime(1046.5, now + 0.15);
 
     osc2.type = "triangle";
-    osc2.frequency.setValueAtTime(1318.5, now + 0.15); // E6
+    osc2.frequency.setValueAtTime(1318.5, now + 0.15);
 
     gainNode.gain.setValueAtTime(0.01, now);
-    gainNode.gain.linearRampToValueAtTime(0.3, now + 0.05);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+    gainNode.gain.linearRampToValueAtTime(0.25, now + 0.05);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
 
     osc1.connect(gainNode);
     osc2.connect(gainNode);
@@ -339,10 +317,10 @@ function playPaymentChime() {
 
     osc1.start(now);
     osc2.start(now + 0.15);
-    osc1.stop(now + 0.7);
-    osc2.stop(now + 0.7);
+    osc1.stop(now + 0.6);
+    osc2.stop(now + 0.6);
   } catch {
-    // Audio context may be restricted by browser policy
+    // Audio optional
   }
 }
 
@@ -370,9 +348,9 @@ function LandingPage() {
   function handleSimulatePayment() {
     playPaymentChime();
     setSimulatedPaid(true);
-    setSimulatedLatency(Math.floor(Math.random() * 250) + 280);
-    toast.success(`🎉 Mutasi ${selectedProvider} Diterima!`, {
-      description: `Tagihan Rp ${totalNominal.toLocaleString("id-ID")} terverifikasi lunas dalam < 1.2 detik. Webhook terkirim!`,
+    setSimulatedLatency(Math.floor(Math.random() * 200) + 250);
+    toast.success(`Mutasi ${selectedProvider} Diterima`, {
+      description: `Tagihan Rp ${totalNominal.toLocaleString("id-ID")} terverifikasi lunas. Webhook callback berhasil dikirim.`,
     });
   }
 
@@ -398,159 +376,139 @@ function LandingPage() {
             pay_url: `https://qrisgateway.vercel.app/pay/FQ-99214`,
             expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
             status_code: 200,
-            server_latency_ms: 124,
+            latency_ms: 118,
           },
           null,
           2
         )
       );
-      toast.success("API Response 200 OK diterima!");
-    }, 700);
+      toast.success("Response HTTP 200 OK diterima");
+    }, 600);
   }
 
   return (
     <main className="min-h-screen bg-background text-foreground overflow-x-hidden relative selection:bg-emerald-500/20 selection:text-emerald-400">
       {/* Background Ambience & Grid */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute inset-0 bg-dot-pattern opacity-30" />
-        <div className="absolute -top-48 left-1/2 -translate-x-1/2 w-[1100px] h-[650px] rounded-full bg-gradient-to-b from-emerald-500/15 via-teal-500/5 to-transparent blur-[160px]" />
-        <div className="absolute top-[40%] -right-48 w-[600px] h-[600px] rounded-full bg-emerald-500/5 blur-[140px]" />
-        <div className="absolute bottom-10 -left-48 w-[600px] h-[600px] rounded-full bg-teal-500/5 blur-[140px]" />
+        <div className="absolute inset-0 bg-dot-pattern opacity-25" />
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[900px] h-[500px] rounded-full bg-emerald-500/10 blur-[150px]" />
       </div>
 
-      {/* ── TOPBAR LIVE TICKER ── */}
-      <div className="relative z-50 border-b border-border/70 bg-card/70 backdrop-blur-md px-4 py-2 text-xs text-muted-foreground">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400 text-[11px]">
-              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Engine v2.5 Online • 99.98% SLA
-            </span>
-            <span className="hidden sm:inline text-border">|</span>
-            <span className="hidden md:inline text-muted-foreground text-[11px]">
-              Verifikasi Mutasi Rata-rata: <strong className="text-foreground font-mono">&lt; 1.2 detik</strong>
-            </span>
+      {/* ── TOPBAR TICKER (Desktop only, minimal & tidy) ── */}
+      <div className="hidden sm:block border-b border-border/70 bg-card/60 px-4 py-2 text-xs text-muted-foreground">
+        <div className="mx-auto flex max-w-6xl items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="size-1.5 rounded-full bg-emerald-500" />
+            <span className="text-[11px] font-medium text-foreground">Sistem Operasional Normal</span>
+            <span className="text-border">|</span>
+            <span className="text-[11px] text-muted-foreground">Verifikasi mutasi rata-rata &lt; 2 detik</span>
           </div>
-
-          <div className="flex items-center gap-3 text-[11px] sm:text-xs">
-            <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold">
-              <BadgeCheck className="size-3.5" />
-              0% Fee MDR Seumur Hidup
-            </span>
-            <span className="text-border hidden xs:inline">|</span>
-            <Link to="/docs" className="hover:text-foreground transition-colors font-medium hidden xs:inline">
+          <div className="flex items-center gap-3 text-[11px]">
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">0% Komisi Transaksi</span>
+            <span className="text-border">|</span>
+            <Link to="/docs" className="hover:text-foreground transition-colors font-medium">
               Dokumentasi API →
             </Link>
           </div>
         </div>
       </div>
 
-      {/* ── NAVBAR ── */}
-      <header className="sticky top-0 z-50 border-b border-border/80 bg-background/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:py-3.5">
-          <Link to="/" className="flex items-center gap-3 group shrink-0">
-            <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-sm transition-transform group-hover:scale-105">
-              <QrCode className="size-5 stroke-[2.2]" />
+      {/* ── NAVBAR (Clean & Proportional) ── */}
+      <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+          <Link to="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="grid size-8 place-items-center rounded-lg bg-emerald-600 text-white shadow-sm">
+              <QrCode className="size-4.5 stroke-[2.2]" />
             </div>
-            <div className="flex flex-col">
-              <span className="font-display text-base sm:text-lg font-extrabold tracking-tight text-foreground leading-none">
-                Factqris<span className="text-emerald-600 dark:text-emerald-400">Gateway</span>
-              </span>
-              <span className="text-[9px] text-muted-foreground font-mono font-semibold tracking-wider hidden sm:block mt-0.5">
-                INSTANT QRIS INFRASTRUCTURE
-              </span>
-            </div>
+            <span className="font-display text-base font-bold tracking-tight text-foreground">
+              Factqris<span className="text-emerald-600 dark:text-emerald-400">Gateway</span>
+            </span>
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm font-medium text-muted-foreground lg:flex">
+          <nav className="hidden items-center gap-5 text-xs font-semibold text-muted-foreground lg:flex">
             {[
-              { href: "#fitur", label: "Fitur Unggulan" },
+              { href: "#fitur", label: "Fitur" },
               { href: "#cara-kerja", label: "Cara Kerja" },
-              { href: "#simulasi", label: "Live Simulator" },
+              { href: "#simulasi", label: "Simulator" },
               { href: "#kalkulator", label: "Kalkulator Hemat" },
               { href: "#perbandingan", label: "Keunggulan" },
-              { href: "/docs", label: "API Docs" },
+              { href: "/docs", label: "Dokumentasi" },
               { href: "#faq", label: "FAQ" },
             ].map(({ href, label }) => (
               <a
                 key={label}
                 href={href}
-                className="transition-colors hover:text-foreground relative py-1 text-xs font-semibold"
+                className="transition-colors hover:text-foreground py-1"
               >
                 {label}
               </a>
             ))}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <Button asChild variant="ghost" size="sm" className="px-3 text-xs font-semibold h-9 rounded-lg hover:bg-muted">
+          <div className="flex items-center gap-2 shrink-0">
+            <Button asChild variant="ghost" size="sm" className="px-2.5 text-xs font-medium h-8 hover:bg-muted">
               <Link to="/auth">Masuk</Link>
             </Button>
-            <Button asChild size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 h-9 text-xs font-semibold shadow-sm hover:shadow-emerald-500/25 transition-all">
+            <Button asChild size="sm" className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 h-8 text-xs font-medium shadow-sm transition-all">
               <Link to="/auth">
-                <span>Mulai Gratis</span>
-                <ArrowRight className="size-3.5 ml-1.5" />
+                <span>Daftar Akun</span>
               </Link>
             </Button>
           </div>
         </div>
       </header>
 
-      {/* ── HERO SECTION ── */}
-      <section className="relative z-10 pt-12 pb-20 md:pt-20 md:pb-28">
-        <div className="mx-auto grid max-w-6xl gap-12 px-4 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+      {/* ── HERO SECTION (Natural, Clean, Non-AI Aesthetic) ── */}
+      <section className="relative z-10 pt-10 pb-16 md:pt-16 md:pb-24">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           <div>
-            {/* Shimmer Announcement Pill */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-6 shadow-2xs hover:bg-emerald-500/15 transition-colors cursor-pointer">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-              </span>
-              <span>⚡ Factqris v2.5: Zero-Delay Instant QRIS Settlement</span>
-              <ChevronRight className="size-3.5" />
+            {/* Clean Eyebrow Pill */}
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 mb-5">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              <span>Platform Pembayaran QRIS Dinamis Otomatis</span>
             </div>
 
-            {/* High-Impact Headline */}
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.18]">
-              Infrastruktur Payment Gateway QRIS Dinamis,{" "}
-              <span className="bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 bg-clip-text text-transparent">
-                0% Potongan MDR
-              </span>.{" "}
-              Dana Langsung ke Rekening Anda.
+            {/* Headline */}
+            <h1 className="font-display text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-foreground leading-[1.2]">
+              Terima Pembayaran QRIS Otomatis{" "}
+              <span className="text-emerald-600 dark:text-emerald-400">
+                Tanpa Potongan Komisi
+              </span>
+              . Dana Langsung ke Rekening Anda.
             </h1>
 
-            <p className="mt-5 max-w-xl text-base text-muted-foreground leading-relaxed">
-              Ubah QRIS statis toko Anda menjadi sistem payment gateway otomatis berkecepatan tinggi. Notifikasi mutasi masuk ditangkap seketika via aplikasi Android Forwarder dan diteruskan ke sistem Anda melalui Webhook HMAC-SHA256 — tanpa biaya MDR dan tanpa syarat KTP/KYC.
+            <p className="mt-4 max-w-xl text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Hubungkan QRIS statis toko Anda menjadi sistem pembayaran otomatis. Mutasi transaksi diverifikasi secara real-time melalui aplikasi Android Forwarder dan diteruskan ke sistem Anda melalui webhook.
             </p>
 
             {/* Action Buttons */}
-            <div className="mt-8 flex flex-wrap gap-3.5">
-              <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-7 py-3.5 text-sm font-semibold shadow-md hover:shadow-emerald-500/25 transition-all">
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-6 h-11 text-sm font-semibold shadow-sm transition-all">
                 <Link to="/auth">
-                  Buka Akun Gratis Sekarang <ArrowRight className="size-4 ml-2" />
+                  Mulai Sekarang Gratis
+                  <ArrowRight className="size-4 ml-1.5" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-xl border-border bg-card/60 hover:bg-accent px-5 py-3.5 text-sm font-semibold transition-all">
+              <Button asChild size="lg" variant="outline" className="rounded-xl border-border bg-background hover:bg-muted px-5 h-11 text-sm font-semibold transition-all">
                 <a href="#simulasi">
-                  <Play className="size-3.5 mr-2 text-emerald-600 dark:text-emerald-400 fill-current" />
-                  Coba Simulator Live
+                  Coba Simulator
                 </a>
               </Button>
             </div>
 
-            {/* Trust Badges */}
-            <ul className="mt-8 grid gap-2.5 text-xs text-muted-foreground sm:grid-cols-2">
+            {/* Feature Bullets */}
+            <ul className="mt-7 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2">
               {[
-                "100% Direct Settlement (0% MDR)",
-                "Tanpa Syarat KTP / KYC Manual",
-                "Verifikasi Mutasi Otomatis < 1.8s",
-                "Enkripsi Webhook HMAC-SHA256",
+                "Penyelesaian langsung ke rekening bank",
+                "Tanpa potongan komisi MDR per transaksi",
+                "Verifikasi mutasi otomatis real-time",
+                "Dukungan Webhook HMAC-SHA256",
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2">
-                  <span className="flex size-4.5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                    <Check className="size-3 stroke-[3]" />
+                  <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    <Check className="size-2.5 stroke-[3]" />
                   </span>
-                  <span className="font-semibold text-foreground">{item}</span>
+                  <span className="font-medium text-foreground">{item}</span>
                 </li>
               ))}
             </ul>
@@ -558,10 +516,10 @@ function LandingPage() {
 
           {/* ── DUAL-PANE INTERACTIVE TERMINAL SIMULATOR ── */}
           <div id="simulasi">
-            <div className="relative rounded-2xl border border-border/90 bg-card shadow-lg overflow-hidden transition-all">
+            <div className="relative rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
               {/* Header with dual tabs */}
-              <div className="flex items-center justify-between border-b border-border px-4 py-3 bg-muted/40 backdrop-blur-sm">
-                <div className="flex items-center gap-2.5">
+              <div className="flex items-center justify-between border-b border-border px-4 py-2.5 bg-muted/40">
+                <div className="flex items-center gap-2">
                   <div className="flex gap-1.5">
                     <div className="size-2.5 rounded-full bg-red-400/80" />
                     <div className="size-2.5 rounded-full bg-yellow-400/80" />
@@ -570,61 +528,61 @@ function LandingPage() {
                   <div className="flex bg-background p-0.5 rounded-lg border border-border text-[11px] font-medium ml-2">
                     <button
                       onClick={() => setTerminalView("checkout")}
-                      className={`px-2.5 py-1 rounded-md transition-all ${
+                      className={`px-2.5 py-0.5 rounded-md transition-all ${
                         terminalView === "checkout"
-                          ? "bg-muted text-foreground font-bold shadow-2xs"
+                          ? "bg-muted text-foreground font-semibold shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      Snap Checkout Demo
+                      Simulasi Kasir
                     </button>
                     <button
                       onClick={() => setTerminalView("webhook")}
-                      className={`px-2.5 py-1 rounded-md transition-all flex items-center gap-1 ${
+                      className={`px-2.5 py-0.5 rounded-md transition-all flex items-center gap-1 ${
                         terminalView === "webhook"
-                          ? "bg-muted text-foreground font-bold shadow-2xs"
+                          ? "bg-muted text-foreground font-semibold shadow-2xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Code2 className="size-3" /> Webhook Stream
+                      <Code2 className="size-3" /> Webhook
                     </button>
                   </div>
                 </div>
 
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Live Interaktif
+                  <span className="size-1.5 rounded-full bg-emerald-500" />
+                  Simulasi Interaktif
                 </span>
               </div>
 
               {terminalView === "checkout" ? (
-                <div className="space-y-4 p-5">
+                <div className="space-y-3.5 p-4 sm:p-5">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         <Store className="size-4" />
                       </span>
                       <div>
-                        <p className="font-mono text-xs font-bold text-foreground">Kedai Kopi Digital</p>
-                        <p className="text-[11px] text-muted-foreground">Invoice #FQ-99214 • Terverifikasi</p>
+                        <p className="font-mono text-xs font-semibold text-foreground">Kedai Kopi Digital</p>
+                        <p className="text-[11px] text-muted-foreground">Invoice #FQ-99214</p>
                       </div>
                     </div>
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold border transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
                         simulatedPaid
                           ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                           : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
                       }`}
                     >
-                      <span className={`size-1.5 rounded-full ${simulatedPaid ? "bg-emerald-500" : "bg-amber-500 animate-pulse"}`} />
-                      {simulatedPaid ? "LUNAS (PAID)" : "MENUNGGU BAYAR"}
+                      <span className={`size-1.5 rounded-full ${simulatedPaid ? "bg-emerald-500" : "bg-amber-500"}`} />
+                      {simulatedPaid ? "LUNAS" : "MENUNGGU BAYAR"}
                     </span>
                   </div>
 
                   {/* Quick Amount presets */}
                   <div className="space-y-1.5">
                     <div className="flex justify-between items-center">
-                      <label htmlFor={amountInputId} className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                      <label htmlFor={amountInputId} className="text-[11px] font-semibold text-muted-foreground">
                         Nominal Tagihan:
                       </label>
                       <div className="flex gap-1">
@@ -638,7 +596,7 @@ function LandingPage() {
                             }}
                             className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-all ${
                               baseAmount === preset
-                                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold"
+                                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-semibold"
                                 : "bg-muted/40 border-border text-muted-foreground hover:text-foreground"
                             }`}
                           >
@@ -659,73 +617,73 @@ function LandingPage() {
                             setBaseAmount(Number(e.target.value) || 10000);
                             setSimulatedPaid(false);
                           }}
-                          className="w-full rounded-xl border border-border bg-background py-2 pl-9 pr-3 font-mono text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          className="w-full rounded-xl border border-border bg-background py-1.5 pl-9 pr-3 font-mono text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         />
                       </div>
-                      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-center shrink-0">
-                        <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold block uppercase">Kode Unik</span>
+                      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-center shrink-0">
+                        <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold block uppercase">Kode Unik</span>
                         <span className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">+{uniqueCode}</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* QRIS Laser Scan Render Box */}
-                  <div className="relative flex flex-col items-center justify-center rounded-2xl border border-border bg-white p-3 shadow-inner text-slate-950 overflow-hidden">
-                    <div className="w-full flex items-center justify-between border-b border-slate-200 pb-1.5 mb-1.5 px-1">
+                  {/* QRIS Render Box */}
+                  <div className="relative flex flex-col items-center justify-center rounded-xl border border-border bg-white p-3 text-slate-950 overflow-hidden">
+                    <div className="w-full flex items-center justify-between border-b border-slate-200 pb-1 mb-1 px-1">
                       <div className="flex items-center gap-1 font-bold text-xs">
-                        <span className="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[9px] font-black uppercase">
+                        <span className="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase">
                           QRIS
                         </span>
-                        <span className="text-[8px] text-slate-600 font-bold uppercase">
-                          Dinamis
+                        <span className="text-[8px] text-slate-600 font-semibold uppercase">
+                          Pembayaran
                         </span>
                       </div>
-                      <span className="text-[7px] font-black uppercase bg-slate-900 text-white px-1 py-0.5 rounded">
+                      <span className="text-[7px] font-bold uppercase bg-slate-900 text-white px-1 py-0.5 rounded">
                         GPN
                       </span>
                     </div>
 
-                    <div className="relative py-1 overflow-hidden rounded-xl">
-                      <QrisImage payload={sampleQrPayload} size={150} />
+                    <div className="relative py-1 overflow-hidden rounded-lg">
+                      <QrisImage payload={sampleQrPayload} size={140} />
                       {!simulatedPaid && <div className="laser-line" />}
                     </div>
 
                     {simulatedPaid && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/95 backdrop-blur-xs p-4 text-center z-10 animate-fade-in">
-                        <div className="flex size-12 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md mb-2">
-                          <Check className="size-6 stroke-[3]" />
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/95 p-4 text-center z-10 animate-fade-in">
+                        <div className="flex size-10 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm mb-1.5">
+                          <Check className="size-5 stroke-[3]" />
                         </div>
-                        <p className="font-display font-extrabold text-sm text-slate-900">Pembayaran Berhasil!</p>
-                        <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Rp {totalNominal.toLocaleString("id-ID")} Lunas Terkonfirmasi</p>
-                        <p className="text-[9px] text-slate-500 font-mono mt-1">Webhook Dispatch: 200 OK ({simulatedLatency}ms)</p>
+                        <p className="font-display font-bold text-sm text-slate-900">Pembayaran Diterima</p>
+                        <p className="text-[11px] text-emerald-600 font-semibold">Rp {totalNominal.toLocaleString("id-ID")}</p>
+                        <p className="text-[9px] text-slate-500 font-mono mt-0.5">Webhook terkirim ({simulatedLatency}ms)</p>
                       </div>
                     )}
                   </div>
 
                   {/* Total Amount Box */}
-                  <div className="rounded-xl bg-muted/50 border border-border p-3">
+                  <div className="rounded-xl bg-muted/40 border border-border p-3">
                     <div className="flex justify-between items-center text-xs text-muted-foreground mb-0.5">
-                      <span>Total Transfer Pas:</span>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">Auto Matching</span>
+                      <span>Total Nominal Transfer:</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">Nominal Pas</span>
                     </div>
-                    <p className="font-display text-xl font-extrabold text-foreground">
+                    <p className="font-display text-lg font-bold text-foreground">
                       Rp {totalNominal.toLocaleString("id-ID")}
                     </p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Simulasi mutasi via: <strong className="text-foreground">{selectedProvider}</strong></p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">Simulasi via: {selectedProvider}</p>
                   </div>
 
                   {/* Provider Selector Buttons */}
-                  <div className="space-y-1.5">
-                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">Pilih Saluran Simulasi:</span>
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Pilih Sumber Rekening:</span>
                     <div className="flex flex-wrap gap-1.5">
                       {["BCA Mobile", "DANA", "GoPay", "OVO", "ShopeePay"].map((prov) => (
                         <button
                           key={prov}
                           type="button"
                           onClick={() => setSelectedProvider(prov)}
-                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all border ${
+                          className={`rounded-lg px-2 py-1 text-xs transition-all border ${
                             selectedProvider === prov
-                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-bold"
+                              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-semibold"
                               : "bg-background text-muted-foreground border-border hover:text-foreground"
                           }`}
                         >
@@ -740,27 +698,26 @@ function LandingPage() {
                     {!simulatedPaid ? (
                       <Button
                         onClick={handleSimulatePayment}
-                        className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-5 shadow-sm transition-all"
+                        className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-4.5 shadow-sm transition-all"
                       >
-                        <Zap className="size-3.5 mr-1.5 fill-current" />
-                        Trigger Mutasi Masuk ({selectedProvider})
+                        Simulasikan Pembayaran Masuk
                       </Button>
                     ) : (
                       <div className="flex gap-2">
                         <Button
                           onClick={() => setSimulatedPaid(false)}
                           variant="outline"
-                          className="flex-1 rounded-xl border-border text-xs font-semibold py-5"
+                          className="flex-1 rounded-xl border-border text-xs font-semibold py-4.5"
                         >
                           <RefreshCw className="size-3.5 mr-1.5" />
-                          Ulangi Simulasi
+                          Ulangi
                         </Button>
                         <Button
                           onClick={() => setTerminalView("webhook")}
-                          className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-5"
+                          className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-4.5"
                         >
                           <Code2 className="size-3.5 mr-1.5" />
-                          Lihat Webhook
+                          Cek Webhook
                         </Button>
                       </div>
                     )}
@@ -768,24 +725,24 @@ function LandingPage() {
                 </div>
               ) : (
                 /* WEBHOOK INSPECTOR VIEW */
-                <div className="p-5 space-y-4">
-                  <div className="rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs text-slate-300 space-y-3 shadow-inner">
+                <div className="p-4 sm:p-5 space-y-3.5">
+                  <div className="rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs text-slate-300 space-y-3">
                     <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                      <span className="text-emerald-400 font-bold">POST /api/factqris-webhook</span>
-                      <span className="text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded text-[10px] font-bold">
+                      <span className="text-emerald-400 font-semibold">POST /api/factqris-webhook</span>
+                      <span className="text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded text-[10px] font-semibold">
                         200 OK ({simulatedLatency}ms)
                       </span>
                     </div>
 
                     <div className="space-y-1 text-[11px]">
-                      <p className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">Headers:</p>
+                      <p className="text-slate-400 font-semibold uppercase text-[10px]">Headers:</p>
                       <p><span className="text-amber-300">X-Factqris-Signature:</span> sha256=9b82f10d4c82...</p>
                       <p><span className="text-amber-300">X-Factqris-Event:</span> invoice.paid</p>
                       <p><span className="text-amber-300">Content-Type:</span> application/json</p>
                     </div>
 
                     <div className="space-y-1 text-[11px] pt-2 border-t border-white/10">
-                      <p className="text-slate-400 font-bold uppercase tracking-wider text-[10px]">JSON Payload:</p>
+                      <p className="text-slate-400 font-semibold uppercase text-[10px]">JSON Payload:</p>
                       <pre className="text-emerald-300 overflow-x-auto text-[11px] leading-relaxed">
 {`{
   "event": "invoice.paid",
@@ -801,9 +758,9 @@ function LandingPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 flex items-center gap-2.5 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
+                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300">
                     <ShieldCheck className="size-4 shrink-0 text-emerald-500" />
-                    <span>Signature HMAC-SHA256 menjamin integritas webhook anti-tamper.</span>
+                    <span>Signature HMAC-SHA256 menjamin keaslian data callback pengirim.</span>
                   </div>
 
                   <Button
@@ -811,7 +768,7 @@ function LandingPage() {
                     variant="outline"
                     className="w-full rounded-xl border-border text-xs font-semibold py-4"
                   >
-                    Kembali ke Snap Checkout
+                    Kembali ke Simulasi Kasir
                   </Button>
                 </div>
               )}
@@ -821,24 +778,24 @@ function LandingPage() {
       </section>
 
       {/* ── 4 KPI STATS BANNER ── */}
-      <section className="relative z-10 border-y border-border bg-card/40 py-8 backdrop-blur-sm">
+      <section className="relative z-10 border-y border-border bg-card/40 py-8">
         <div className="mx-auto max-w-6xl px-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
             <div className="space-y-1 border-r border-border/60 last:border-none">
-              <p className="font-display text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">Rp 0 MDR</p>
-              <p className="text-xs text-muted-foreground font-semibold">Potongan Biaya Gateway</p>
+              <p className="font-display text-2xl font-bold text-emerald-600 dark:text-emerald-400">Rp 0 MDR</p>
+              <p className="text-xs text-muted-foreground">Komisi Transaksi</p>
             </div>
             <div className="space-y-1 border-r border-border/60 last:border-none">
-              <p className="font-display text-2xl sm:text-3xl font-black text-foreground">&lt; 1.8 Detik</p>
-              <p className="text-xs text-muted-foreground font-semibold">Kecepatan Verifikasi Mutasi</p>
+              <p className="font-display text-2xl font-bold text-foreground">&lt; 2 Detik</p>
+              <p className="text-xs text-muted-foreground">Rata-rata Verifikasi</p>
             </div>
             <div className="space-y-1 border-r border-border/60 last:border-none">
-              <p className="font-display text-2xl sm:text-3xl font-black text-foreground">99.98%</p>
-              <p className="text-xs text-muted-foreground font-semibold">Reliabilitas SLA Engine</p>
+              <p className="font-display text-2xl font-bold text-foreground">99.9%</p>
+              <p className="text-xs text-muted-foreground">Uptime Sistem</p>
             </div>
             <div className="space-y-1">
-              <p className="font-display text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">100% Direct</p>
-              <p className="text-xs text-muted-foreground font-semibold">Settlement ke Rekening Toko</p>
+              <p className="font-display text-2xl font-bold text-emerald-600 dark:text-emerald-400">Langsung</p>
+              <p className="text-xs text-muted-foreground">Ke Rekening Pribadi</p>
             </div>
           </div>
         </div>
@@ -847,175 +804,172 @@ function LandingPage() {
       {/* ── SUPPORTED CHANNELS BAR ── */}
       <section className="relative z-10 py-12">
         <div className="mx-auto max-w-6xl px-4 text-center">
-          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-6">
-            Kompatibel Dengan Notifikasi Masuk Dari 12 Bank &amp; E-Wallet Nasional
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-5">
+            Mendukung Notifikasi Bank &amp; Dompet Digital di Indonesia
           </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
             {SUPPORTED_APPS.map((app) => (
               <div
                 key={app.name}
-                className="rounded-2xl border border-border bg-card/80 p-3.5 flex flex-col items-center gap-1.5 shadow-2xs hover:border-emerald-500/40 hover:-translate-y-0.5 transition-all"
+                className="rounded-xl border border-border bg-card p-3 flex flex-col items-center gap-1 shadow-2xs hover:border-emerald-500/30 transition-all"
               >
-                <div className={`size-9 rounded-xl border flex items-center justify-center text-xs font-bold ${HUE_MAP[app.hue]}`}>
+                <div className={`size-8 rounded-lg border flex items-center justify-center text-xs font-bold ${HUE_MAP[app.hue]}`}>
                   {app.initials}
                 </div>
-                <span className="text-xs font-bold text-foreground mt-0.5">{app.name}</span>
-                <span className="text-[9px] text-muted-foreground uppercase font-semibold">{app.category}</span>
-                <span className="text-[9px] font-mono font-medium text-emerald-600 dark:text-emerald-400">
-                  {app.speed}
-                </span>
+                <span className="text-xs font-semibold text-foreground mt-0.5">{app.name}</span>
+                <span className="text-[10px] text-muted-foreground">{app.category}</span>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── BENTO GRID MODERN FEATURES SECTION ── */}
-      <section id="fitur" className="relative z-10 py-20 border-t border-border bg-muted/20">
+      {/* ── FEATURES BENTO GRID (Natural Copy) ── */}
+      <section id="fitur" className="relative z-10 py-16 border-t border-border bg-muted/20">
         <div className="mx-auto max-w-6xl px-4">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
-              ARSITEKTUR &amp; FITUR UNGGULAN
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
+              FITUR UTAMA
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">
-              Teknologi Payment Gateway Generasi Baru
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+              Fitur Lengkap untuk Otomatisasi Pembayaran
             </h2>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              Arsitektur terdistribusi tanpa perantara: dari dynamic QR injector hingga background notification service 24/7.
+              Solusi praktis dari pembuatan tagihan, penerusan notifikasi mutasi, hingga integrasi API ke sistem Anda.
             </p>
           </div>
 
           {/* Bento Grid */}
-          <div className="grid gap-5 md:grid-cols-3">
-            {/* Bento Card 1 (Span 2 cols): Dynamic QRIS Injection */}
-            <div className="md:col-span-2 rounded-3xl border border-border bg-card p-6 md:p-8 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all relative overflow-hidden group">
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    <QrCode className="size-6 stroke-[2.2]" />
+          <div className="grid gap-4 md:grid-cols-3">
+            {/* Bento Card 1: Dynamic QRIS */}
+            <div className="md:col-span-2 rounded-2xl border border-border bg-card p-5 sm:p-7 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
+              <div>
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <QrCode className="size-5 stroke-[2.2]" />
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase">
-                    Core Algorithm
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    Fitur Inti
                   </span>
                 </div>
-                <h3 className="font-display text-xl font-bold text-foreground mb-2">
-                  Dynamic QRIS Injection Engine
+                <h3 className="font-display text-lg font-bold text-foreground mb-1.5">
+                  Pembuat QRIS Dinamis Otomatis
                 </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
-                  Mengubah 1 payload QRIS statis dari bank/e-wallet Anda menjadi triliunan QR code dinamis yang langsung mengunci nominal pembayaran. Pembeli tidak perlu mengetik nominal secara manual, mencegah kesalahan input hingga 100%.
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  Mengubah QRIS statis toko Anda menjadi kode pembayaran yang otomatis mengunci nominal per pesanan. Pelanggan cukup scan tanpa perlu memasukkan nominal secara manual, sehingga terhindar dari salah transfer.
                 </p>
 
                 {/* Flow Graphic */}
-                <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-border/80">
-                  <div className="rounded-xl border border-border bg-muted/40 p-3 text-center">
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase">Input</p>
-                    <p className="text-xs font-bold text-foreground mt-0.5">1x QRIS Statis Toko</p>
+                <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3.5 border-t border-border">
+                  <div className="rounded-lg border border-border bg-muted/40 p-2.5 text-center">
+                    <p className="text-[10px] text-muted-foreground font-semibold">Langkah 1</p>
+                    <p className="text-xs font-semibold text-foreground mt-0.5">QRIS Statis Toko</p>
                   </div>
-                  <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-center">
-                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase">Proses</p>
-                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">+ Kode Unik Tag</p>
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-center">
+                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Langkah 2</p>
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-0.5">+ Kode Verifikasi</p>
                   </div>
-                  <div className="rounded-xl border border-border bg-muted/40 p-3 text-center">
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase">Output</p>
-                    <p className="text-xs font-bold text-foreground mt-0.5">QR Dinamis Terkunci</p>
+                  <div className="rounded-lg border border-border bg-muted/40 p-2.5 text-center">
+                    <p className="text-[10px] text-muted-foreground font-semibold">Langkah 3</p>
+                    <p className="text-xs font-semibold text-foreground mt-0.5">QR Dinamis Terkunci</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Bento Card 2 (Span 1 col): Android Forwarder Engine */}
-            <div className="rounded-3xl border border-border bg-card p-6 md:p-8 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
+            {/* Bento Card 2: Android Forwarder */}
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-7 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                    <Smartphone className="size-6 stroke-[2.2]" />
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                    <Smartphone className="size-5 stroke-[2.2]" />
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 uppercase">
-                    Zero Root
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                    Tanpa Root
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-bold text-foreground mb-2">
-                  Android Forwarder 2.0
+                <h3 className="font-display text-base font-bold text-foreground mb-1.5">
+                  Aplikasi Notifikasi Android
                 </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Aplikasi Android super ringan yang berjalan di background 24/7. Membaca notifikasi mutasi masuk bank tanpa butuh akses root dan hemat baterai (&lt; 2% per hari).
+                  Aplikasi ringan yang berjalan di smartphone toko Anda untuk memantau notifikasi mutasi masuk secara lokal tanpa membutuhkan akses root dan hemat daya.
                 </p>
               </div>
-              <div className="pt-4 border-t border-border mt-4 flex items-center justify-between text-xs text-blue-600 dark:text-blue-400 font-bold">
-                <span>Background Worker 24/7</span>
-                <CheckCircle2 className="size-4" />
+              <div className="pt-3.5 border-t border-border mt-3.5 flex items-center justify-between text-xs text-blue-600 dark:text-blue-400 font-semibold">
+                <span>Berjalan di Background</span>
+                <CheckCircle2 className="size-3.5" />
               </div>
             </div>
 
-            {/* Bento Card 3 (Span 1 col): HMAC Cryptographic Webhook */}
-            <div className="rounded-3xl border border-border bg-card p-6 md:p-8 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
+            {/* Bento Card 3: HMAC Security */}
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-7 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                    <ShieldCheck className="size-6 stroke-[2.2]" />
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    <ShieldCheck className="size-5 stroke-[2.2]" />
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 uppercase">
-                    Bank-Grade
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    Terproteksi
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-bold text-foreground mb-2">
-                  HMAC-SHA256 Security
+                <h3 className="font-display text-base font-bold text-foreground mb-1.5">
+                  Keamanan Webhook HMAC
                 </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Tiap event webhook callback diproteksi dengan cryptographic signature HMAC-SHA256 untuk mencegah serangan manipulasi data atau replay attack.
+                  Setiap data callback pembayaran dikirim dengan signature HMAC-SHA256 untuk memastikan data tidak dapat dimanipulasi oleh pihak ketiga.
                 </p>
               </div>
-              <div className="pt-4 border-t border-border mt-4 flex items-center justify-between text-xs text-amber-600 dark:text-amber-400 font-bold">
-                <span>Anti-Tamper Signature</span>
-                <Lock className="size-4" />
+              <div className="pt-3.5 border-t border-border mt-3.5 flex items-center justify-between text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                <span>Signature Valid</span>
+                <Lock className="size-3.5" />
               </div>
             </div>
 
-            {/* Bento Card 4 (Span 1 col): Collision-Free Admin Fee */}
-            <div className="rounded-3xl border border-border bg-card p-6 md:p-8 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
+            {/* Bento Card 4: Anti Collision */}
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-7 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                    <Sliders className="size-6 stroke-[2.2]" />
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                    <Sliders className="size-5 stroke-[2.2]" />
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 uppercase">
-                    Smart Allocator
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                    Otomatis
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-bold text-foreground mb-2">
-                  Anti-Collision Tagging
+                <h3 className="font-display text-base font-bold text-foreground mb-1.5">
+                  Pencegahan Transaksi Ganda
                 </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Algoritma alokasi kode unik pintar mencegah tabrakan nominal saat banyak pesanan masuk bersamaan di jam sibuk flash sale.
+                  Sistem kode verifikasi unik cerdas memastikan pesanan dengan nominal yang sama tetap dapat dibedakan secara akurat pada saat jam sibuk.
                 </p>
               </div>
-              <div className="pt-4 border-t border-border mt-4 flex items-center justify-between text-xs text-purple-600 dark:text-purple-400 font-bold">
-                <span>Zero Double Matching</span>
-                <CheckCircle2 className="size-4" />
+              <div className="pt-3.5 border-t border-border mt-3.5 flex items-center justify-between text-xs text-purple-600 dark:text-purple-400 font-semibold">
+                <span>Pencocokan Presisi</span>
+                <CheckCircle2 className="size-3.5" />
               </div>
             </div>
 
-            {/* Bento Card 5 (Span 1 col): 100% Direct Settlement */}
-            <div className="rounded-3xl border border-border bg-card p-6 md:p-8 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
+            {/* Bento Card 5: Direct Settlement */}
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-7 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    <CreditCard className="size-6 stroke-[2.2]" />
+                <div className="flex items-center justify-between mb-3.5">
+                  <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <CreditCard className="size-5 stroke-[2.2]" />
                   </span>
-                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 uppercase">
-                    Langsung Cair
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    Instan
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-bold text-foreground mb-2">
-                  Direct Settlement Instan
+                <h3 className="font-display text-base font-bold text-foreground mb-1.5">
+                  Penyelesaian Langsung
                 </h3>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Uang tidak mengendap di pihak ketiga. Dana 100% langsung cair ke rekening bank Anda tanpa batas penarikan minimum atau penundaan H+3.
+                  Dana pembeli langsung masuk ke rekening bank atau akun e-wallet Anda sendiri. Tidak ada saldo yang ditampung atau ditahan oleh pihak ketiga.
                 </p>
               </div>
-              <div className="pt-4 border-t border-border mt-4 flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-                <span>Rp 0 Biaya Penarikan</span>
-                <CheckCircle2 className="size-4" />
+              <div className="pt-3.5 border-t border-border mt-3.5 flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span>Dana Tetap Milik Anda</span>
+                <CheckCircle2 className="size-3.5" />
               </div>
             </div>
           </div>
@@ -1023,36 +977,31 @@ function LandingPage() {
       </section>
 
       {/* ── STEPS PROGRESSION SECTION ── */}
-      <section id="cara-kerja" className="relative z-10 border-t border-border py-20">
+      <section id="cara-kerja" className="relative z-10 border-t border-border py-16">
         <div className="mx-auto max-w-6xl px-4">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
-              ALUR KERJA MUDAH
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
+              CARA KERJA
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">
-              4 Langkah Cepat Menuju Otomatisasi
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+              4 Langkah Mudah Menuju Otomatisasi
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Mulai otomatisasi tanpa butuh izin payment gateway rumit atau sewa mesin EDC bulanan.
+              Mulai menerima pembayaran QRIS otomatis tanpa proses pendaftaran yang rumit.
             </p>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((step) => (
-              <div key={step.title} className="rounded-3xl border border-border bg-card p-6 relative overflow-hidden shadow-2xs hover:border-emerald-500/30 transition-all group">
-                <span className="absolute -top-3 -right-1 font-display text-6xl font-black text-muted/20 select-none pointer-events-none group-hover:text-emerald-500/10 transition-colors">
+              <div key={step.title} className="rounded-2xl border border-border bg-card p-5 relative overflow-hidden shadow-2xs hover:border-emerald-500/30 transition-all">
+                <span className="absolute -top-3 -right-1 font-display text-5xl font-bold text-muted/20 select-none pointer-events-none">
                   {step.step}
                 </span>
                 <div className="relative">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <step.icon className="size-5 stroke-[2.2]" />
-                    </span>
-                    <span className="rounded-full bg-muted border border-border px-2 py-0.5 text-[9px] font-mono font-bold text-muted-foreground">
-                      {step.tag}
-                    </span>
-                  </div>
-                  <h3 className="font-display text-sm font-bold text-foreground mb-1.5">{step.title}</h3>
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mb-3.5">
+                    <step.icon className="size-4.5 stroke-[2.2]" />
+                  </span>
+                  <h3 className="font-display text-sm font-bold text-foreground mb-1">{step.title}</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">{step.body}</p>
                 </div>
               </div>
@@ -1061,42 +1010,42 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* ── CALCULATOR SECTION (MDR SAVINGS) ── */}
-      <section id="kalkulator" className="relative z-10 border-t border-border bg-muted/20 py-20">
+      {/* ── CALCULATOR SECTION ── */}
+      <section id="kalkulator" className="relative z-10 border-t border-border bg-muted/20 py-16">
         <div className="mx-auto max-w-4xl px-4">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
-              KALKULATOR PENGHEMATAN
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
+              SIMULASI PENGHEMATAN
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">
-              Berapa Uang yang Bisa Anda Hemat Tiap Bulan?
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+              Berapa Biaya yang Bisa Anda Hemat?
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Gateway konvensional memotong 0.7% MDR per transaksi ditambah biaya penarikan. Bandingkan perbedaannya dengan Factqris.
+              Gateway konvensional memotong 0.7% MDR per transaksi ditambah biaya penarikan. Bandingkan selisihnya dengan Factqris.
             </p>
           </div>
 
-          <div className="rounded-3xl border border-border bg-card p-6 md:p-8 shadow-sm">
-            <div className="space-y-6">
+          <div className="rounded-2xl border border-border bg-card p-5 sm:p-7 shadow-xs">
+            <div className="space-y-5">
               <div>
                 <div className="flex justify-between items-center mb-2">
-                  <label htmlFor="revenue-range" className="text-xs font-bold text-foreground">
-                    Estimasi Omzet Transaksi QRIS Toko per Bulan:
+                  <label htmlFor="revenue-range" className="text-xs font-semibold text-foreground">
+                    Estimasi Omzet Transaksi QRIS per Bulan:
                   </label>
-                  <span className="font-display text-xl font-black text-emerald-600 dark:text-emerald-400">
+                  <span className="font-display text-lg font-bold text-emerald-600 dark:text-emerald-400">
                     Rp {monthlyRevenue.toLocaleString("id-ID")}
                   </span>
                 </div>
 
-                <div className="flex gap-1.5 mb-3">
+                <div className="flex gap-1.5 mb-3 overflow-x-auto pb-1">
                   {[5000000, 25000000, 50000000, 100000000].map((preset) => (
                     <button
                       key={preset}
                       type="button"
                       onClick={() => setMonthlyRevenue(preset)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
                         monthlyRevenue === preset
-                          ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold"
+                          ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-semibold"
                           : "bg-muted/40 border-border text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -1122,29 +1071,29 @@ function LandingPage() {
                 </div>
               </div>
 
-              <div className="grid gap-3.5 sm:grid-cols-3 pt-4 border-t border-border">
-                <div className="rounded-2xl border border-border bg-muted/30 p-4">
-                  <p className="text-xs text-muted-foreground font-semibold">Gateway Lain (0.7% MDR)</p>
-                  <p className="font-display text-lg font-bold text-rose-600 dark:text-rose-400 mt-1">
+              <div className="grid gap-3 sm:grid-cols-3 pt-3.5 border-t border-border">
+                <div className="rounded-xl border border-border bg-muted/30 p-3.5">
+                  <p className="text-xs text-muted-foreground">Gateway Lain (0.7% MDR)</p>
+                  <p className="font-display text-base font-bold text-rose-600 dark:text-rose-400 mt-1">
                     -Rp {traditionalMdrFee.toLocaleString("id-ID")}/bln
                   </p>
                   <p className="text-[10px] text-muted-foreground mt-0.5">+ Biaya Penarikan Bank</p>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">Factqris Gateway (0% MDR)</p>
-                  <p className="font-display text-lg font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">
-                    Rp 0 (100% Gratis)
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Factqris Gateway (0% MDR)</p>
+                  <p className="font-display text-base font-bold text-emerald-700 dark:text-emerald-300 mt-1">
+                    Rp 0 (Tanpa Potongan)
                   </p>
                   <p className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">Langsung ke rekening Anda</p>
                 </div>
 
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-                  <p className="text-xs text-foreground font-bold">Hemat per Tahun</p>
-                  <p className="font-display text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+                  <p className="text-xs text-foreground font-semibold">Penghematan per Tahun</p>
+                  <p className="font-display text-base font-bold text-emerald-600 dark:text-emerald-400 mt-1">
                     Rp {estimatedAnnualSavings.toLocaleString("id-ID")}
                   </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">100% keuntungan tetap milik Anda</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">Keuntungan tetap di rekening Anda</p>
                 </div>
               </div>
             </div>
@@ -1153,38 +1102,38 @@ function LandingPage() {
       </section>
 
       {/* ── USE CASES ── */}
-      <section className="relative z-10 border-t border-border py-20">
+      <section className="relative z-10 border-t border-border py-16">
         <div className="mx-auto max-w-6xl px-4">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
-              FLEKSIBILITAS INTEGRASI
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
+              PENGGUNAAN
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">
-              Cocok untuk Berbagai Model Bisnis
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+              Dapat Digunakan untuk Berbagai Kebutuhan
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Dirancang untuk developer, pemilik toko online, bot automation, hingga kasir UMKM offline.
+              Mulai dari website toko online, bot otomatis, hingga kasir toko fisik.
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {USE_CASES.map((uc) => (
-              <div key={uc.title} className="rounded-3xl border border-border bg-card p-6 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
+              <div key={uc.title} className="rounded-2xl border border-border bg-card p-5 flex flex-col justify-between shadow-2xs hover:border-emerald-500/30 transition-all">
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <uc.icon className="size-5 stroke-[2.2]" />
+                  <div className="flex items-center justify-between mb-3.5">
+                    <span className="flex size-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      <uc.icon className="size-4.5 stroke-[2.2]" />
                     </span>
                     <span className="inline-flex items-center rounded-full bg-muted border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
                       {uc.badge}
                     </span>
                   </div>
-                  <h3 className="font-display text-sm font-bold text-foreground mb-1.5">{uc.title}</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed mb-4">{uc.desc}</p>
+                  <h3 className="font-display text-sm font-bold text-foreground mb-1">{uc.title}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed mb-3">{uc.desc}</p>
                 </div>
                 <div className="pt-3 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground font-medium">
                   <span>Hasil:</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">{uc.stat}</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{uc.stat}</span>
                 </div>
               </div>
             ))}
@@ -1193,40 +1142,40 @@ function LandingPage() {
       </section>
 
       {/* ── COMPARISON MATRIX TABLE ── */}
-      <section id="perbandingan" className="relative z-10 border-t border-border bg-muted/20 py-20">
+      <section id="perbandingan" className="relative z-10 border-t border-border bg-muted/20 py-16">
         <div className="mx-auto max-w-6xl px-4">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
               PERBANDINGAN
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
               Factqris vs Gateway Tradisional
             </h2>
-            <p className="mt-2 text-sm text-muted-foreground">Lihat alasan mengapa ribuan merchant beralih ke Factqris Gateway.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Perbedaan utama antara Factqris Gateway dengan gateway pembayaran biasa.</p>
           </div>
 
-          <div className="overflow-x-auto rounded-3xl border border-border bg-card shadow-sm">
-            <table className="w-full text-left border-collapse min-w-[620px] text-xs">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
+            <table className="w-full text-left border-collapse min-w-[580px] text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/40">
-                  <th className="py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider">Fitur Layanan</th>
-                  <th className="py-4 px-6 font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider bg-emerald-500/5">
-                    ⚡ Factqris Gateway
+                  <th className="py-3.5 px-5 font-semibold text-muted-foreground uppercase">Fitur Layanan</th>
+                  <th className="py-3.5 px-5 font-semibold text-emerald-600 dark:text-emerald-400 uppercase bg-emerald-500/5">
+                    Factqris Gateway
                   </th>
-                  <th className="py-4 px-6 font-bold text-muted-foreground uppercase tracking-wider">Gateway Biasa</th>
+                  <th className="py-3.5 px-5 font-semibold text-muted-foreground uppercase">Gateway Konvensional</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {COMPARISON.map((row) => (
                   <tr key={row.feature} className="hover:bg-muted/30 transition-colors">
-                    <td className="py-4 px-6 font-semibold text-foreground">{row.feature}</td>
-                    <td className="py-4 px-6 font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/4">
-                      <span className="flex items-center gap-2">
+                    <td className="py-3 px-5 font-medium text-foreground">{row.feature}</td>
+                    <td className="py-3 px-5 font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/4">
+                      <span className="flex items-center gap-1.5">
                         <Check className="size-3.5 shrink-0 stroke-[3] text-emerald-500" />
                         {row.factqris}
                       </span>
                     </td>
-                    <td className="py-4 px-6 text-muted-foreground">{row.traditional}</td>
+                    <td className="py-3 px-5 text-muted-foreground">{row.traditional}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1235,43 +1184,43 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* ── DEVELOPER API & SDK SECTION WITH TEST RUNNER ── */}
-      <section id="api" className="relative z-10 border-t border-border py-20">
-        <div className="mx-auto grid max-w-6xl gap-12 px-4 lg:grid-cols-2 lg:items-center">
+      {/* ── DEVELOPER API & SDK SECTION ── */}
+      <section id="api" className="relative z-10 border-t border-border py-16">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-2 lg:items-center">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
-              DEVELOPER FIRST
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
+              DOKUMENTASI DEVELOPER
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">
-              Integrasi API Cepat dalam 1 Endpoint
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
+              Integrasi API Sederhana
             </h2>
             <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-              Buat charge invoice baru melalui REST API JSON sederhana. Dapatkan URL pembayaran otomatis dan tangkap mutasi lunas secara instan via Webhook HMAC-SHA256.
+              Buat tagihan invoice baru melalui REST API JSON standar dan tangkap konfirmasi pelunasan secara instan melalui Webhook HMAC-SHA256.
             </p>
 
-            <div className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/6 p-4 flex items-start gap-3">
+            <div className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/6 p-4 flex items-start gap-3">
               <ShieldCheck className="size-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-bold text-foreground">Keamanan Berlapis Standar Fintech</p>
+                <p className="text-xs font-semibold text-foreground">Keamanan Data Terstandar</p>
                 <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                  HMAC-SHA256 signature verification • TLS 1.3 Encryption • Rate limiting sliding window • API Key Auth
+                  Verifikasi signature HMAC-SHA256, enkripsi TLS 1.3, dan otentikasi Bearer API Key.
                 </p>
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 text-xs font-semibold shadow-sm transition-all">
-                <Link to="/auth">Dapatkan API Key Gratis <ArrowRight className="size-3.5 ml-1.5" /></Link>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 h-10 text-xs font-semibold shadow-sm transition-all">
+                <Link to="/auth">Dapatkan API Key Gratis <ArrowRight className="size-3.5 ml-1" /></Link>
               </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-xl border-border hover:bg-accent px-5 py-3 text-xs font-semibold">
+              <Button asChild size="lg" variant="outline" className="rounded-xl border-border hover:bg-accent px-5 h-10 text-xs font-semibold">
                 <Link to="/docs">Baca Dokumentasi Lengkap</Link>
               </Button>
             </div>
           </div>
 
           {/* Interactive Code Editor & Test Playground */}
-          <div className="overflow-hidden rounded-3xl border border-border bg-slate-950 shadow-md">
-            <div className="flex items-center justify-between border-b border-white/10 bg-white/5 px-4 py-3">
+          <div className="overflow-hidden rounded-2xl border border-border bg-slate-950 shadow-sm">
+            <div className="flex items-center justify-between border-b border-white/10 bg-white/5 px-4 py-2.5">
               <div className="flex items-center gap-2">
                 <div className="flex gap-1.5">
                   <div className="size-2.5 rounded-full bg-red-500/80" />
@@ -1285,7 +1234,7 @@ function LandingPage() {
                   <button
                     key={tab}
                     onClick={() => setCodeTab(tab)}
-                    className={`rounded-md px-2 py-1 text-[11px] font-mono uppercase font-semibold transition-all ${
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-mono uppercase font-medium transition-all ${
                       codeTab === tab
                         ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30"
                         : "text-slate-400 hover:text-slate-200"
@@ -1296,30 +1245,30 @@ function LandingPage() {
                 ))}
                 <button
                   onClick={handleCopyCode}
-                  className="ml-1.5 flex items-center gap-1 rounded-md bg-white/10 border border-white/15 px-2 py-1 text-[11px] font-mono text-slate-300 hover:bg-white/20 transition-all"
+                  className="ml-1 flex items-center gap-1 rounded-md bg-white/10 border border-white/15 px-2 py-0.5 text-[11px] font-mono text-slate-300 hover:bg-white/20 transition-all"
                 >
                   {copied ? <Check className="size-3 text-emerald-400 stroke-[3]" /> : <Copy className="size-3" />}
-                  {copied ? "Copied!" : "Copy"}
+                  {copied ? "Tersalin" : "Salin"}
                 </button>
               </div>
             </div>
 
-            <pre className="overflow-x-auto p-5 font-mono text-xs leading-relaxed text-emerald-300">
+            <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-emerald-300">
               <code>{CODE_EXAMPLES[codeTab]}</code>
             </pre>
 
-            {/* Test Run Terminal Bar */}
+            {/* Test Run Bar */}
             <div className="border-t border-white/10 bg-white/3 p-3 flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono text-slate-400">Sandbox Playground</span>
+                <span className="text-[10px] font-mono text-slate-400">Pengujian Sandbox</span>
                 <Button
                   onClick={handleRunApiTest}
                   disabled={apiTestRunning}
                   size="sm"
-                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold h-7 px-3"
+                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium h-7 px-3"
                 >
                   {apiTestRunning ? <RefreshCw className="size-3 mr-1 animate-spin" /> : <Play className="size-3 mr-1 fill-current" />}
-                  {apiTestRunning ? "Mengirim..." : "Jalankan Test API"}
+                  {apiTestRunning ? "Mengirim..." : "Jalankan Tes API"}
                 </Button>
               </div>
 
@@ -1327,7 +1276,7 @@ function LandingPage() {
                 <div className="rounded-xl border border-white/10 bg-black/60 p-3 mt-1 font-mono text-[10px] text-emerald-300 overflow-x-auto">
                   <div className="flex justify-between text-slate-400 mb-1 border-b border-white/10 pb-1">
                     <span>HTTP/1.1 200 OK</span>
-                    <span className="text-emerald-400 font-bold">Latency: 124ms</span>
+                    <span className="text-emerald-400 font-bold">Latency: 118ms</span>
                   </div>
                   <pre>{apiTestResponse}</pre>
                 </div>
@@ -1338,67 +1287,67 @@ function LandingPage() {
       </section>
 
       {/* ── FAQ SECTION ── */}
-      <section id="faq" className="relative z-10 border-t border-border bg-card/40 py-20">
+      <section id="faq" className="relative z-10 border-t border-border bg-card/40 py-16">
         <div className="mx-auto max-w-3xl px-4">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
               TANYA JAWAB
             </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground">Pertanyaan Umum (FAQ)</h2>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">Pertanyaan Umum (FAQ)</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Semua yang perlu Anda ketahui tentang aktivasi, keamanan, dan integrasi Factqris Gateway.
+              Informasi mengenai aktivasi, keamanan, dan integrasi Factqris Gateway.
             </p>
           </div>
 
-          <Accordion type="single" collapsible className="w-full space-y-2.5">
+          <Accordion type="single" collapsible className="w-full space-y-2">
             {FAQS.map((faq, index) => (
               <AccordionItem
                 key={faq.q}
                 value={`item-${index}`}
-                className="rounded-2xl border border-border bg-card px-5 shadow-2xs hover:border-emerald-500/30 transition-all"
+                className="rounded-xl border border-border bg-card px-4 shadow-2xs hover:border-emerald-500/30 transition-all"
               >
-                <AccordionTrigger className="text-left font-display text-xs sm:text-sm font-bold text-foreground hover:no-underline py-4">
+                <AccordionTrigger className="text-left font-display text-xs sm:text-sm font-semibold text-foreground hover:no-underline py-3.5">
                   {faq.q}
                 </AccordionTrigger>
-                <AccordionContent className="text-xs sm:text-sm text-muted-foreground leading-relaxed pb-4 pt-0.5">
+                <AccordionContent className="text-xs sm:text-sm text-muted-foreground leading-relaxed pb-3.5 pt-0.5">
                   {faq.a}
                 </AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
 
-          <div className="mt-10 text-center rounded-3xl border border-border bg-card p-6 shadow-2xs">
-            <p className="text-sm font-bold text-foreground">Masih punya pertanyaan teknis lainnya?</p>
-            <p className="text-xs text-muted-foreground mt-1 mb-4">
-              Tim kami siap membantu kendala integrasi atau setup APK Forwarder toko Anda.
+          <div className="mt-8 text-center rounded-2xl border border-border bg-card p-5 shadow-2xs">
+            <p className="text-sm font-semibold text-foreground">Punya pertanyaan lainnya?</p>
+            <p className="text-xs text-muted-foreground mt-0.5 mb-3">
+              Tim support kami siap membantu kebutuhan integrasi sistem toko Anda.
             </p>
-            <Button asChild size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2">
-              <Link to="/auth">Buat Akun &amp; Hubungi Support</Link>
+            <Button asChild size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-4 py-1.5">
+              <Link to="/auth">Hubungi Dukungan Teknis</Link>
             </Button>
           </div>
         </div>
       </section>
 
-      {/* ── HIGH-CONVERTING CTA BANNER ── */}
-      <section className="relative z-10 border-t border-border py-16">
+      {/* ── CTA BANNER ── */}
+      <section className="relative z-10 border-t border-border py-14">
         <div className="mx-auto max-w-4xl px-4 text-center">
-          <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/15 via-card to-teal-500/10 p-8 sm:p-14 shadow-lg relative overflow-hidden">
+          <div className="rounded-2xl border border-border bg-card p-7 sm:p-10 shadow-xs relative overflow-hidden">
             <div className="relative">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-3.5 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
                 MULAI SEKARANG
               </span>
-              <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground mb-3">
-                Siap Menerima Pembayaran QRIS Otomatis Tanpa Potongan?
+              <h2 className="font-display text-xl sm:text-2xl md:text-3xl font-bold text-foreground mb-2.5">
+                Mulai Otomasi Pembayaran QRIS Toko Anda
               </h2>
-              <p className="text-sm text-muted-foreground mb-8 max-w-lg mx-auto leading-relaxed">
-                Bergabung dengan ribuan merchant dan developer yang menikmati settlement instan 0% MDR. Mulai sekarang tanpa syarat KTP/KYC manual.
+              <p className="text-sm text-muted-foreground mb-6 max-w-lg mx-auto leading-relaxed">
+                Gunakan Factqris untuk memproses transaksi secara otomatis langsung ke rekening Anda tanpa potongan komisi.
               </p>
-              <div className="flex flex-wrap justify-center gap-3.5">
-                <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3.5 text-sm font-semibold shadow-md hover:shadow-emerald-500/25 transition-all">
-                  <Link to="/auth">Daftar Merchant Gratis <ArrowRight className="size-4 ml-1.5" /></Link>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-6 h-10 text-xs font-semibold shadow-sm transition-all">
+                  <Link to="/auth">Daftar Akun Gratis <ArrowRight className="size-3.5 ml-1" /></Link>
                 </Button>
-                <Button asChild size="lg" variant="outline" className="rounded-xl border-border bg-card hover:bg-accent px-6 py-3.5 text-sm font-semibold">
-                  <Link to="/android">Unduh Forwarder APK</Link>
+                <Button asChild size="lg" variant="outline" className="rounded-xl border-border bg-background hover:bg-muted px-5 h-10 text-xs font-semibold">
+                  <Link to="/android">Unduh Aplikasi Forwarder</Link>
                 </Button>
               </div>
             </div>
@@ -1406,37 +1355,37 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* ── MULTI-COLUMN MODERN FOOTER ── */}
-      <footer className="relative z-10 border-t border-border py-14 bg-card">
+      {/* ── FOOTER ── */}
+      <footer className="relative z-10 border-t border-border py-12 bg-card">
         <div className="mx-auto max-w-6xl px-4">
           <div className="grid gap-8 md:grid-cols-[2fr_1fr_1fr_1fr]">
             {/* Brand column */}
             <div>
-              <Link to="/" className="flex items-center gap-2.5 mb-3">
-                <div className="grid size-8 place-items-center rounded-xl bg-emerald-500 text-white shadow-2xs">
-                  <QrCode className="size-4 stroke-[2.2]" />
+              <Link to="/" className="flex items-center gap-2 mb-2.5">
+                <div className="grid size-7 place-items-center rounded-lg bg-emerald-600 text-white shadow-2xs">
+                  <QrCode className="size-3.5 stroke-[2.2]" />
                 </div>
-                <span className="font-display font-bold text-foreground">Factqris Gateway</span>
+                <span className="font-display font-bold text-foreground text-sm">Factqris Gateway</span>
               </Link>
-              <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mb-4">
-                Infrastruktur payment gateway QRIS dinamis otomatis developer-first di Indonesia. 0% Fee MDR, settlement instan, dan webhook HMAC-SHA256 tanpa syarat KTP/KYC.
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mb-3.5">
+                Platform pembayaran QRIS dinamis otomatis untuk merchant dan pengembang di Indonesia. 0% komisi transaksi, dana langsung ke rekening pribadi.
               </p>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Sistem Operasional 99.98% SLA
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                <span className="size-1.5 rounded-full bg-emerald-500" />
+                Sistem Operasional 99.9%
               </span>
             </div>
 
             {/* Products column */}
             <div>
-              <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">Produk</p>
-              <ul className="space-y-2">
+              <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-2.5">Produk</p>
+              <ul className="space-y-1.5">
                 {[
-                  { href: "#fitur", label: "Dynamic QRIS Injector" },
-                  { href: "#fitur", label: "Android Forwarder 2.0" },
-                  { href: "#fitur", label: "HMAC Webhook Dispatcher" },
+                  { href: "#fitur", label: "QRIS Dinamis" },
+                  { href: "#fitur", label: "Android Forwarder" },
+                  { href: "#fitur", label: "Webhook Callback" },
                   { href: "#kalkulator", label: "Kalkulator Penghematan" },
-                  { href: "/android", label: "Aplikasi APK Android" },
+                  { href: "/android", label: "Aplikasi Android APK" },
                 ].map(({ href, label }) => (
                   <li key={label}>
                     <a href={href} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
@@ -1449,15 +1398,15 @@ function LandingPage() {
 
             {/* Developer column */}
             <div>
-              <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">Developer</p>
-              <ul className="space-y-2">
+              <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-2.5">Developer</p>
+              <ul className="space-y-1.5">
                 {[
                   { href: "#api", label: "REST API JSON" },
-                  { href: "#api", label: "HMAC-SHA256 Signature" },
-                  { href: "#api", label: "Node.js / Express SDK" },
-                  { href: "#api", label: "PHP / Laravel SDK" },
-                  { href: "#api", label: "WhatsApp Bot (Baileys)" },
-                  { href: "#simulasi", label: "Sandbox Simulator" },
+                  { href: "#api", label: "Signature HMAC-SHA256" },
+                  { href: "#api", label: "SDK JavaScript" },
+                  { href: "#api", label: "SDK PHP / Laravel" },
+                  { href: "#api", label: "WhatsApp Bot" },
+                  { href: "#simulasi", label: "Pengujian Sandbox" },
                 ].map(({ href, label }) => (
                   <li key={label}>
                     <a href={href} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
@@ -1470,12 +1419,12 @@ function LandingPage() {
 
             {/* Account & Company column */}
             <div>
-              <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">Akun &amp; Bantuan</p>
-              <ul className="space-y-2">
+              <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-2.5">Akun &amp; Bantuan</p>
+              <ul className="space-y-1.5">
                 {[
-                  { to: "/auth", label: "Masuk Dashboard Merchant" },
-                  { to: "/auth", label: "Daftar Akun Baru (Free)" },
-                  { to: "/android", label: "Download Forwarder APK" },
+                  { to: "/auth", label: "Masuk Dashboard" },
+                  { to: "/auth", label: "Daftar Akun Baru" },
+                  { to: "/android", label: "Unduh APK Forwarder" },
                   { to: "/docs", label: "Dokumentasi API" },
                   { to: "#faq", label: "Pusat Bantuan & FAQ" },
                 ].map(({ to, label }) => (
@@ -1489,17 +1438,17 @@ function LandingPage() {
             </div>
           </div>
 
-          <div className="mt-10 pt-6 border-t border-border flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
-            <p>© {new Date().getFullYear()} Factqris Gateway. Developer-First Payment Infrastructure Indonesia.</p>
-            <div className="flex items-center gap-3 text-[11px]">
+          <div className="mt-8 pt-5 border-t border-border flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
+            <p>© {new Date().getFullYear()} Factqris Gateway. Platform Pembayaran QRIS Otomatis.</p>
+            <div className="flex items-center gap-2.5 text-[11px]">
               <span className="flex items-center gap-1">
                 <Lock className="size-3 text-emerald-500" />
-                TLS 1.3 Bank-Grade
+                TLS 1.3
               </span>
               <span>•</span>
-              <span>HMAC-SHA256 Signature</span>
+              <span>HMAC-SHA256</span>
               <span>•</span>
-              <span>DDoS Shield Protected</span>
+              <span>Protected</span>
             </div>
           </div>
         </div>
