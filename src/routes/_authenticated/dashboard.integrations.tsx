@@ -28,7 +28,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   getWorkspace,
   rotateLicenseKey,
@@ -151,13 +150,21 @@ function IntegrationsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-black text-slate-950 dark:text-white tracking-tight">
-          Integrasi &amp; Developer API
-        </h1>
-        <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
-          Standar Gateway Indonesia — License key, Webhook Callback, Sandbox Simulator, dan SDK Dokumentasi.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+            Integrasi &amp; Developer API
+          </h1>
+          <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
+            Standar Gateway Indonesia — License key, Webhook Callback, dan Sandbox Simulator.
+          </p>
+        </div>
+        <Button asChild variant="outline" className="neo-btn shrink-0" size="sm">
+          <Link to="/docs">
+            <Code2 className="size-4 stroke-[2.5]" />
+            Buka Dokumentasi API
+          </Link>
+        </Button>
       </div>
 
       {/* Grid: License Key & Forwarder App */}
@@ -386,242 +393,7 @@ function IntegrationsPage() {
         </CardContent>
       </Card>
 
-      {/* Interactive Code Documentation Tabs ala Midtrans / Tripay */}
-      <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-        <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 pb-4">
-          <CardTitle className="flex items-center gap-2 font-display text-xl font-black text-slate-950 dark:text-white">
-            <Code2 className="size-5 stroke-[2.5]" /> Dokumentasi API &amp; SDK Multi-Bahasa
-          </CardTitle>
-          <CardDescription className="font-bold text-slate-600 dark:text-slate-400">
-            Contoh kode siap salin untuk membuat invoice dan menangani callback webhook di aplikasi Anda.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-5 space-y-4">
-          <Tabs defaultValue="php" className="w-full">
-            <TabsList className="border-2 border-slate-950 bg-slate-100 dark:bg-slate-900 p-1 mb-4 flex flex-wrap h-auto gap-1">
-              <TabsTrigger value="php" className="font-black text-xs data-[state=active]:bg-emerald-400 data-[state=active]:text-slate-950">
-                PHP / Laravel
-              </TabsTrigger>
-              <TabsTrigger value="node" className="font-black text-xs data-[state=active]:bg-emerald-400 data-[state=active]:text-slate-950">
-                Node.js / Express
-              </TabsTrigger>
-              <TabsTrigger value="python" className="font-black text-xs data-[state=active]:bg-emerald-400 data-[state=active]:text-slate-950">
-                Python
-              </TabsTrigger>
-              <TabsTrigger value="whatsapp" className="font-black text-xs data-[state=active]:bg-emerald-400 data-[state=active]:text-slate-950">
-                Bot WhatsApp (Baileys)
-              </TabsTrigger>
-              <TabsTrigger value="curl" className="font-black text-xs data-[state=active]:bg-emerald-400 data-[state=active]:text-slate-950">
-                cURL CLI
-              </TabsTrigger>
-            </TabsList>
 
-            {/* PHP TAB */}
-            <TabsContent value="php" className="space-y-3">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                1. Membuat Invoice QRIS Dinamis (PHP):
-              </p>
-              <pre className="overflow-x-auto rounded-xl border-3 border-slate-950 bg-slate-950 p-4 font-mono text-xs font-bold leading-relaxed text-emerald-400 shadow-[4px_4px_0px_0px_#000]">
-{`<?php
-$apiKey = "YOUR_LICENSE_KEY";
-$url = "${origin}/api/public/invoices";
-
-$data = [
-    "amount" => 75000,
-    "description" => "Order Toko #1024",
-    "customerName" => "Budi Santoso",
-    "externalId" => "ORDER-1024"
-];
-
-$ch = curl_init($url);
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_POST, true);
-curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
-curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    "Authorization: Bearer " . $apiKey,
-    "Content-Type: application/json"
-]);
-
-$response = curl_exec($ch);
-$result = json_decode($response, true);
-curl_close($ch);
-
-// Output URL bayar & QRIS Payload
-echo "Link Pembayaran: " . $result["pay_url"] . PHP_EOL;
-echo "Total Bayar: Rp " . number_format($result["amount_final"], 0, ",", ".");`}
-              </pre>
-
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300 pt-2">
-                2. Menangani Webhook Callback dengan Validasi Signature (PHP):
-              </p>
-              <pre className="overflow-x-auto rounded-xl border-3 border-slate-950 bg-slate-950 p-4 font-mono text-xs font-bold leading-relaxed text-emerald-400 shadow-[4px_4px_0px_0px_#000]">
-{`<?php
-$webhookSecret = "YOUR_WEBHOOK_SECRET";
-$rawBody = file_get_contents("php://input");
-$signature = $_SERVER["HTTP_X_FACTQRIS_SIGNATURE"] ?? "";
-
-// Validasi Signature HMAC SHA-256
-$expectedSignature = hash_hmac("sha256", $rawBody, $webhookSecret);
-if (!hash_equals($expectedSignature, $signature)) {
-    http_response_code(401);
-    exit("Invalid Signature");
-}
-
-$payload = json_decode($rawBody, true);
-if ($payload["event"] === "invoice.paid" && $payload["status"] === "PAID") {
-    $ref = $payload["invoice_ref"];
-    $amount = $payload["amount"];
-    
-    // Update status pesanan di database Anda menjadi LUNAS
-    // kirimProdukKeUser($ref);
-}
-
-http_response_code(200);
-echo json_encode(["status" => "ok"]);`}
-              </pre>
-            </TabsContent>
-
-            {/* NODE.JS TAB */}
-            <TabsContent value="node" className="space-y-3">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                1. Membuat Invoice QRIS (Node.js / Express):
-              </p>
-              <pre className="overflow-x-auto rounded-xl border-3 border-slate-950 bg-slate-950 p-4 font-mono text-xs font-bold leading-relaxed text-emerald-400 shadow-[4px_4px_0px_0px_#000]">
-{`import fetch from "node-fetch";
-
-async function createInvoice() {
-  const response = await fetch("${origin}/api/public/invoices", {
-    method: "POST",
-    headers: {
-      "Authorization": "Bearer YOUR_LICENSE_KEY",
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      amount: 100000,
-      description: "Langganan Premium 1 Bulan",
-      customerName: "Ahmad",
-      externalId: "SUB-881"
-    })
-  });
-
-  const data = await response.json();
-  console.log("Pay URL:", data.pay_url);
-  console.log("Nominal Pas:", data.amount_final);
-  console.log("QR Payload:", data.qr_payload);
-}`}
-              </pre>
-
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300 pt-2">
-                2. Endpoint Handler Callback (Express.js):
-              </p>
-              <pre className="overflow-x-auto rounded-xl border-3 border-slate-950 bg-slate-950 p-4 font-mono text-xs font-bold leading-relaxed text-emerald-400 shadow-[4px_4px_0px_0px_#000]">
-{`import crypto from "crypto";
-import express from "express";
-
-const app = express();
-app.use(express.json());
-
-app.post("/api/payment-callback", (req, res) => {
-  const secret = "YOUR_WEBHOOK_SECRET";
-  const signature = req.headers["x-factqris-signature"];
-  const rawBody = JSON.stringify(req.body);
-
-  const hash = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
-  if (hash !== signature) {
-    return res.status(401).json({ error: "Invalid signature" });
-  }
-
-  const { event, status, invoice_ref, amount } = req.body;
-  if (event === "invoice.paid" && status === "PAID") {
-    console.log(\`Pesanan \${invoice_ref} Lunas sejumlah Rp \${amount}\`);
-    // Lakukan aktivasi akun atau pengiriman barang disini
-  }
-
-  res.json({ received: true });
-});`}
-              </pre>
-            </TabsContent>
-
-            {/* PYTHON TAB */}
-            <TabsContent value="python" className="space-y-3">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Membuat Invoice &amp; Menerima Callback (Python):
-              </p>
-              <pre className="overflow-x-auto rounded-xl border-3 border-slate-950 bg-slate-950 p-4 font-mono text-xs font-bold leading-relaxed text-emerald-400 shadow-[4px_4px_0px_0px_#000]">
-{`import requests
-import hmac
-import hashlib
-
-# 1. Buat Invoice
-res = requests.post(
-    "${origin}/api/public/invoices",
-    headers={"Authorization": "Bearer YOUR_LICENSE_KEY"},
-    json={
-        "amount": 50000,
-        "description": "Order #9921",
-        "customerName": "Rian"
-    }
-)
-data = res.json()
-print("Link Pembayaran:", data.get("pay_url"))
-print("Total Bayar:", data.get("amount_final"))
-
-# 2. Verifikasi Webhook Signature
-def verify_signature(raw_body: bytes, signature: str, secret: str) -> bool:
-    expected = hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature)`}
-              </pre>
-            </TabsContent>
-
-            {/* WHATSAPP BOT TAB */}
-            <TabsContent value="whatsapp" className="space-y-3">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Integrasi Bot WhatsApp (Baileys / Node.js) Otomatis Kirim QRIS:
-              </p>
-              <pre className="overflow-x-auto rounded-xl border-3 border-slate-950 bg-slate-950 p-4 font-mono text-xs font-bold leading-relaxed text-emerald-400 shadow-[4px_4px_0px_0px_#000]">
-{`// Dipanggil saat customer ketik .order atau checkout di WhatsApp
-const response = await fetch("${origin}/api/public/invoices", {
-  method: "POST",
-  headers: {
-    "Authorization": "Bearer YOUR_LICENSE_KEY",
-    "Content-Type": "application/json"
-  },
-  body: JSON.stringify({
-    amount: 50000,
-    description: "Topup Koin #WA-001",
-    customerName: senderJid.split("@")[0]
-  })
-});
-
-const data = await response.json();
-
-// Kirim gambar QRIS langsung ke chat WhatsApp pengguna:
-await sock.sendMessage(senderJid, {
-  image: { url: \`https://api.qrserver.com/v1/create-qr-code/?data=\${encodeURIComponent(data.qr_payload)}&size=400x400\` },
-  caption: \`*PEMBAYARAN QRIS OTOMATIS*\\n\\nSilakan transfer *TEPAT*: *Rp \${data.amount_final.toLocaleString("id-ID")}*\\n\\nLink Bayar: \${data.pay_url}\\n\\n_Status akan otomatis lunas dalam hitungan detik setelah Anda transfer._\`
-});`}
-              </pre>
-            </TabsContent>
-
-            {/* CURL TAB */}
-            <TabsContent value="curl" className="space-y-3">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Panggil API via Terminal (cURL):
-              </p>
-              <pre className="overflow-x-auto rounded-xl border-3 border-slate-950 bg-slate-950 p-4 font-mono text-xs font-bold leading-relaxed text-emerald-400 shadow-[4px_4px_0px_0px_#000]">
-{`curl -X POST "${origin}/api/public/invoices" \\
-  -H "Authorization: Bearer YOUR_LICENSE_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "amount": 25000,
-    "description": "Donasi Proyek #01",
-    "customerName": "Anonim"
-  }'`}
-              </pre>
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
     </div>
   );
 }
