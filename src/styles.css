@@ -719,23 +719,19 @@
   animation: fq-pulse-status 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* Subtle scanline — used in terminal demo */
-@keyframes fq-scanline {
-  0%   { transform: translateY(-100%); opacity: 0.6; }
-  100% { transform: translateY(2000%); opacity: 0.6; }
+@keyframes fq-laser-scan {
+  0%   { top: 0%; opacity: 0.8; }
+  50%  { top: 96%; opacity: 1; }
+  100% { top: 0%; opacity: 0.8; }
 }
-@utility neo-scanline {
-  position: relative;
-  overflow: hidden;
-  &::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 20%;
-    background: linear-gradient(180deg, transparent 0%, oklch(0.52 0.14 168 / 0.04) 50%, transparent 100%);
-    pointer-events: none;
-    animation: fq-scanline 10s linear infinite;
-  }
+@utility laser-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #10b981, #34d399, #10b981, transparent);
+  box-shadow: 0 0 12px 2px rgba(16, 185, 129, 0.7);
+  animation: fq-laser-scan 2.6s ease-in-out infinite;
+  pointer-events: none;
 }
+

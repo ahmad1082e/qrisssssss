@@ -580,13 +580,14 @@ function PayPage() {
                     </span>
                   </div>
 
-                  {/* QR Image Render */}
-                  <div className="flex justify-center py-1">
+                  {/* QR Image Render with High-Tech Laser Scan */}
+                  <div className="relative flex justify-center py-2 overflow-hidden rounded-xl bg-white">
                     <QrisImage
                       payload={data.qrPayload}
                       size={240}
                       onImageReady={(url) => setQrDataUrl(url)}
                     />
+                    <div className="laser-line" />
                   </div>
 
                   {/* Footer Card Info */}
