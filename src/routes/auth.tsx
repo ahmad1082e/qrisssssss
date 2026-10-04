@@ -56,7 +56,7 @@ function AuthPage() {
     if (error instanceof Error) {
       const msg = error.message;
       if (msg.includes("provider is not enabled") || msg.includes("Unsupported provider")) {
-        return "Login Google belum diaktifkan di Supabase Dashboard. Aktifkan Google Provider di menu Auth -> Providers pada dashboard Supabase Anda.";
+        return "Metode login ini belum diaktifkan di sistem.";
       }
       if (msg.includes("Failed to fetch") || msg.includes("fetch failed")) {
         return "Gagal terhubung ke server Supabase. Pastikan URL Supabase di file .env atau Vercel sudah diisi dengan benar dan proyek Supabase Anda aktif.";
