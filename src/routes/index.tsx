@@ -10,11 +10,9 @@ import {
   ChevronRight,
   Code2,
   Coins,
-  Copy,
   CreditCard,
   ExternalLink,
   Lock,
-  Play,
   QrCode,
   RefreshCw,
   Repeat,
@@ -181,80 +179,6 @@ const USE_CASES = [
   },
 ];
 
-const CODE_EXAMPLES = {
-  curl: `curl -X POST https://your-domain.com/api/public/invoices \\
-  -H "Authorization: Bearer QRSK-factqris-live-key" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "amount": 150000,
-    "description": "Pesanan #FQ-88219",
-    "customerName": "Budi Santoso"
-  }'`,
-  javascript: `// Node.js / Express / Next.js
-const response = await fetch("https://your-domain.com/api/public/invoices", {
-  method: "POST",
-  headers: {
-    "Authorization": "Bearer QRSK-factqris-live-key",
-    "Content-Type": "application/json"
-  },
-  body: JSON.stringify({
-    amount: 150000,
-    description: "Pesanan #FQ-88219",
-    customerName: "Budi Santoso"
-  })
-});
-const { pay_url, qr_payload, invoice_ref } = await response.json();
-console.log("Invoice URL:", pay_url);`,
-  php: `<?php
-// PHP / Laravel Integration
-$payload = [
-    "amount" => 150000,
-    "description" => "Pesanan #FQ-88219",
-    "customerName" => "Budi Santoso"
-];
-
-$ch = curl_init("https://your-domain.com/api/public/invoices");
-curl_setopt($ch, CURLOPT_HTTPHEADER, [
-    "Authorization: Bearer QRSK-factqris-live-key",
-    "Content-Type": "application/json"
-]);
-curl_setopt($ch, CURLOPT_POST, 1);
-curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-$result = json_decode(curl_exec($ch), true);
-curl_close($ch);
-
-header("Location: " . $result["pay_url"]);
-exit;`,
-  python: `import requests
-# Python / FastAPI / Django
-url = "https://your-domain.com/api/public/invoices"
-headers = {
-    "Authorization": "Bearer QRSK-factqris-live-key",
-    "Content-Type": "application/json"
-}
-data = {
-    "amount": 150000,
-    "description": "Pesanan #FQ-88219",
-    "customerName": "Budi Santoso"
-}
-
-resp = requests.post(url, json=data, headers=headers)
-invoice = resp.json()
-print("Invoice Pay URL:", invoice.get("pay_url"))`,
-  whatsapp: `// WhatsApp Bot (Baileys / Node.js)
-const { pay_url, qr_payload } = await createFactqrisInvoice({
-  amount: 50000,
-  description: "Topup Saldo #1029",
-  customerName: "Siti Rahma"
-});
-
-// Kirim gambar QR langsung ke chat customer
-await sock.sendMessage(senderJid, {
-  image: { url: pay_url + "/qr-image" },
-  caption: "Silakan scan kode QRIS untuk menyelesaikan pembayaran Rp 50.482."
-});`,
-};
 
 const FAQS = [
   {
@@ -330,12 +254,8 @@ function LandingPage() {
   const [uniqueCode] = useState(482);
   const [simulatedPaid, setSimulatedPaid] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState("BCA Mobile");
-  const [codeTab, setCodeTab] = useState<"curl" | "javascript" | "php" | "python" | "whatsapp">("curl");
   const [terminalView, setTerminalView] = useState<"checkout" | "webhook">("checkout");
-  const [copied, setCopied] = useState(false);
   const [simulatedLatency, setSimulatedLatency] = useState(380);
-  const [apiTestRunning, setApiTestRunning] = useState(false);
-  const [apiTestResponse, setApiTestResponse] = useState<string | null>(null);
 
   // MDR Calculator state
   const [monthlyRevenue, setMonthlyRevenue] = useState(25000000);
@@ -352,38 +272,6 @@ function LandingPage() {
     toast.success(`Mutasi ${selectedProvider} Diterima`, {
       description: `Tagihan Rp ${totalNominal.toLocaleString("id-ID")} terverifikasi lunas. Webhook callback berhasil dikirim.`,
     });
-  }
-
-  function handleCopyCode() {
-    void navigator.clipboard.writeText(CODE_EXAMPLES[codeTab]);
-    setCopied(true);
-    toast.success("Kode integrasi disalin ke clipboard!");
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  function handleRunApiTest() {
-    setApiTestRunning(true);
-    setApiTestResponse(null);
-    setTimeout(() => {
-      setApiTestRunning(false);
-      setApiTestResponse(
-        JSON.stringify(
-          {
-            status: "success",
-            invoice_ref: `FQ-${Math.floor(100000 + Math.random() * 900000)}`,
-            amount_base: 150000,
-            amount_final: 150482,
-            pay_url: `https://qrisgateway.vercel.app/pay/FQ-99214`,
-            expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
-            status_code: 200,
-            latency_ms: 118,
-          },
-          null,
-          2
-        )
-      );
-      toast.success("Response HTTP 200 OK diterima");
-    }, 600);
   }
 
   return (
@@ -1184,107 +1072,7 @@ function LandingPage() {
         </div>
       </section>
 
-      {/* ── DEVELOPER API & SDK SECTION ── */}
-      <section id="api" className="relative z-10 border-t border-border py-16">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-2 lg:items-center">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2.5">
-              DOKUMENTASI DEVELOPER
-            </span>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
-              Integrasi API Sederhana
-            </h2>
-            <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-              Buat tagihan invoice baru melalui REST API JSON standar dan tangkap konfirmasi pelunasan secara instan melalui Webhook HMAC-SHA256.
-            </p>
 
-            <div className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/6 p-4 flex items-start gap-3">
-              <ShieldCheck className="size-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs font-semibold text-foreground">Keamanan Data Terstandar</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                  Verifikasi signature HMAC-SHA256, enkripsi TLS 1.3, dan otentikasi Bearer API Key.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 h-10 text-xs font-semibold shadow-sm transition-all">
-                <Link to="/auth">Dapatkan API Key Gratis <ArrowRight className="size-3.5 ml-1" /></Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="rounded-xl border-border hover:bg-accent px-5 h-10 text-xs font-semibold">
-                <Link to="/docs">Baca Dokumentasi Lengkap</Link>
-              </Button>
-            </div>
-          </div>
-
-          {/* Interactive Code Editor & Test Playground */}
-          <div className="overflow-hidden rounded-2xl border border-border bg-slate-950 shadow-sm">
-            <div className="flex items-center justify-between border-b border-white/10 bg-white/5 px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <div className="flex gap-1.5">
-                  <div className="size-2.5 rounded-full bg-red-500/80" />
-                  <div className="size-2.5 rounded-full bg-yellow-500/80" />
-                  <div className="size-2.5 rounded-full bg-green-500/80" />
-                </div>
-                <span className="font-mono text-xs text-slate-400 ml-1">REST API &amp; SDK</span>
-              </div>
-              <div className="flex items-center gap-1 overflow-x-auto">
-                {(["curl", "javascript", "php", "python", "whatsapp"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    onClick={() => setCodeTab(tab)}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-mono uppercase font-medium transition-all ${
-                      codeTab === tab
-                        ? "bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/30"
-                        : "text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    {tab === "whatsapp" ? "WhatsApp Bot" : tab}
-                  </button>
-                ))}
-                <button
-                  onClick={handleCopyCode}
-                  className="ml-1 flex items-center gap-1 rounded-md bg-white/10 border border-white/15 px-2 py-0.5 text-[11px] font-mono text-slate-300 hover:bg-white/20 transition-all"
-                >
-                  {copied ? <Check className="size-3 text-emerald-400 stroke-[3]" /> : <Copy className="size-3" />}
-                  {copied ? "Tersalin" : "Salin"}
-                </button>
-              </div>
-            </div>
-
-            <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed text-emerald-300">
-              <code>{CODE_EXAMPLES[codeTab]}</code>
-            </pre>
-
-            {/* Test Run Bar */}
-            <div className="border-t border-white/10 bg-white/3 p-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono text-slate-400">Pengujian Sandbox</span>
-                <Button
-                  onClick={handleRunApiTest}
-                  disabled={apiTestRunning}
-                  size="sm"
-                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-medium h-7 px-3"
-                >
-                  {apiTestRunning ? <RefreshCw className="size-3 mr-1 animate-spin" /> : <Play className="size-3 mr-1 fill-current" />}
-                  {apiTestRunning ? "Mengirim..." : "Jalankan Tes API"}
-                </Button>
-              </div>
-
-              {apiTestResponse && (
-                <div className="rounded-xl border border-white/10 bg-black/60 p-3 mt-1 font-mono text-[10px] text-emerald-300 overflow-x-auto">
-                  <div className="flex justify-between text-slate-400 mb-1 border-b border-white/10 pb-1">
-                    <span>HTTP/1.1 200 OK</span>
-                    <span className="text-emerald-400 font-bold">Latency: 118ms</span>
-                  </div>
-                  <pre>{apiTestResponse}</pre>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* ── FAQ SECTION ── */}
       <section id="faq" className="relative z-10 border-t border-border bg-card/40 py-16">
@@ -1401,17 +1189,22 @@ function LandingPage() {
               <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-2.5">Developer</p>
               <ul className="space-y-1.5">
                 {[
-                  { href: "#api", label: "REST API JSON" },
-                  { href: "#api", label: "Signature HMAC-SHA256" },
-                  { href: "#api", label: "SDK JavaScript" },
-                  { href: "#api", label: "SDK PHP / Laravel" },
-                  { href: "#api", label: "WhatsApp Bot" },
-                  { href: "#simulasi", label: "Pengujian Sandbox" },
+                  { href: "/docs", label: "REST API JSON" },
+                  { href: "/docs", label: "Signature HMAC-SHA256" },
+                  { href: "/docs", label: "Dokumentasi Webhook" },
+                  { href: "/docs", label: "Integrasi Bot WhatsApp" },
+                  { href: "#simulasi", label: "Simulator Checkout" },
                 ].map(({ href, label }) => (
                   <li key={label}>
-                    <a href={href} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-                      {label}
-                    </a>
+                    {href.startsWith("/") ? (
+                      <Link to={href} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+                        {label}
+                      </Link>
+                    ) : (
+                      <a href={href} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+                        {label}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
