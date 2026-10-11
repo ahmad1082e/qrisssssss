@@ -40,8 +40,8 @@ const steps = [
   },
   {
     icon: Key,
-    title: "3. Login dengan Akun Merchant",
-    body: "Buka aplikasi Factqris Forwarder, isi Email & Password akun merchant Factqris Gateway Anda, lalu tap Login. License Key akan dibuat dan dihubungkan secara otomatis.",
+    title: "3. Hubungkan ke Akun Gateway",
+    body: "Buka aplikasi Factqris Forwarder. Anda dapat langsung menempelkan Kunci Gateway (Instan 1-klik tanpa password), memindai QR Pairing dari Dashboard, atau Login memakai Email & Password akun merchant Anda.",
   },
   {
     icon: ShieldCheck,

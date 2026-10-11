@@ -12,7 +12,13 @@ export type WorkspaceSummary = {
     uniqueCodeEnabled: boolean;
     qrTtlMinutes: number;
   };
-  apiKey: { id: string; label: string; prefix: string; webhookUrl: string | null } | null;
+  apiKey: {
+    id: string;
+    label: string;
+    prefix: string;
+    webhookUrl: string | null;
+    lastUsedAt: string | null;
+  } | null;
   webhookSecret: string | null;
   stats: {
     paidToday: number;
@@ -36,7 +42,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
 
     const { data: key } = await supabaseAdmin
       .from("api_keys")
-      .select("id, label, key_prefix, webhook_url, webhook_secret")
+      .select("id, label, key_prefix, webhook_url, webhook_secret, last_used_at")
       .eq("merchant_id", merchant.id)
       .eq("is_active", true)
       .order("created_at", { ascending: true })
@@ -67,7 +73,13 @@ export const getWorkspace = createServerFn({ method: "GET" })
         qrTtlMinutes: merchant.qr_ttl_minutes,
       },
       apiKey: key
-        ? { id: key.id, label: key.label, prefix: key.key_prefix, webhookUrl: key.webhook_url }
+        ? {
+            id: key.id,
+            label: key.label,
+            prefix: key.key_prefix,
+            webhookUrl: key.webhook_url,
+            lastUsedAt: key.last_used_at,
+          }
         : null,
       webhookSecret: key?.webhook_secret ?? null,
       stats: {

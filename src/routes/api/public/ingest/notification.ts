@@ -47,6 +47,26 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         if (!owner) {
           return Response.json({ error: "License key tidak valid." }, { status: 401, headers: secHeaders });
         }
+        if (source?.toUpperCase() === "HEARTBEAT") {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: mData } = await supabaseAdmin
+            .from("merchants")
+            .select("store_name")
+            .eq("id", owner.merchantId)
+            .maybeSingle();
+
+          return Response.json(
+            {
+              ok: true,
+              status: "alive",
+              store_name: mData?.store_name ?? "Toko Saya",
+              merchant_id: owner.merchantId,
+              timestamp: new Date().toISOString(),
+            },
+            { headers: secHeaders },
+          );
+        }
+
         if (text.length < 3 || text.length > 2000) {
           return Response.json({ error: "Parameter text tidak valid." }, { status: 400, headers: secHeaders });
         }
@@ -100,6 +120,26 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           parsed = bodySchema.parse(await request.json());
         } catch {
           return Response.json({ error: "Body harus berisi field text." }, { status: 400, headers: secHeaders });
+        }
+
+        if (parsed.source?.toUpperCase() === "HEARTBEAT") {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: mData } = await supabaseAdmin
+            .from("merchants")
+            .select("store_name")
+            .eq("id", owner.merchantId)
+            .maybeSingle();
+
+          return Response.json(
+            {
+              ok: true,
+              status: "alive",
+              store_name: mData?.store_name ?? "Toko Saya",
+              merchant_id: owner.merchantId,
+              timestamp: new Date().toISOString(),
+            },
+            { headers: secHeaders },
+          );
         }
 
         const result = await ingestNotification(owner.merchantId, parsed.text, parsed.source);

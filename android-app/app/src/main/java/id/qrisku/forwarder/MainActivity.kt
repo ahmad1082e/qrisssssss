@@ -1,9 +1,12 @@
 package id.qrisku.forwarder
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.widget.Button
@@ -18,7 +21,11 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.concurrent.thread
 
-/** Layar utama pengoperasian Factqris Forwarder setelah login merchant. */
+/**
+ * Layar utama pengoperasian Factqris Forwarder.
+ * Memantau kesehatan izin sistem Android, status baterai anti-sleep,
+ * dan log transmisi mutasi secara langsung.
+ */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var urlInput: EditText
@@ -28,6 +35,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var logScrollView: android.widget.ScrollView
     private lateinit var versionView: TextView
     private lateinit var accountView: TextView
+    private lateinit var accountSubView: TextView
+    private lateinit var permStatusText: TextView
+    private lateinit var batteryStatusText: TextView
+    private lateinit var permButton: Button
+    private lateinit var batteryButton: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +58,11 @@ class MainActivity : AppCompatActivity() {
         logScrollView = findViewById(R.id.logScrollView)
         versionView = findViewById(R.id.versionView)
         accountView = findViewById(R.id.accountView)
+        accountSubView = findViewById(R.id.accountSubView)
+        permStatusText = findViewById(R.id.permStatusText)
+        batteryStatusText = findViewById(R.id.batteryStatusText)
+        permButton = findViewById(R.id.permButton)
+        batteryButton = findViewById(R.id.batteryButton)
 
         urlInput.setText(Prefs.getBaseUrl(this))
         licenseInput.setText(Prefs.getLicense(this))
@@ -53,7 +70,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.logoutButton).setOnClickListener {
             Prefs.clearAccount(this)
-            toast("Telah keluar dari akun.")
+            toast("Telah memutuskan hubungan dari akun.")
             goToLogin()
         }
 
@@ -61,21 +78,22 @@ class MainActivity : AppCompatActivity() {
             val url = urlInput.text.toString().trim()
             val license = licenseInput.text.toString().trim()
             if (license.isBlank()) {
-                toast("License Key / API Key tidak boleh kosong.")
+                toast("License Key / Kunci Gateway tidak boleh kosong.")
                 return@setOnClickListener
             }
             Prefs.setBaseUrl(this, url)
             Prefs.setLicense(this, license)
             Prefs.setPackages(this, pkgInput.text.toString())
-            toast("Pengaturan & API Key berhasil disimpan.")
+            toast("Pengaturan berhasil disimpan.")
+            ensureServiceRunning()
         }
 
-        findViewById<Button>(R.id.permButton).setOnClickListener {
+        permButton.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
-        findViewById<Button>(R.id.batteryButton).setOnClickListener {
-            openBatteryAndAutostartSettings()
+        batteryButton.setOnClickListener {
+            requestIgnoreBatteryOptimizations()
         }
 
         findViewById<Button>(R.id.testButton).setOnClickListener { sendTest() }
@@ -94,7 +112,7 @@ class MainActivity : AppCompatActivity() {
             Prefs.setKeepScreenOn(this, checked)
             applyKeepScreen(checked)
             if (checked) {
-                toast("Mode Siaga Kasir Aktif: Layar akan tetap terjaga.")
+                toast("Mode Siaga Kasir Aktif: Layar akan tetap menyala.")
             } else {
                 toast("Mode Siaga Kasir Nonaktif.")
             }
@@ -102,6 +120,7 @@ class MainActivity : AppCompatActivity() {
 
         ensureServiceRunning()
         renderAccount()
+        renderSystemHealth()
         renderLog()
         checkVersion()
     }
@@ -114,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         }
         applyKeepScreen(Prefs.isKeepScreenOn(this))
         ensureServiceRunning()
+        renderSystemHealth()
         renderLog()
     }
 
@@ -122,6 +142,81 @@ class MainActivity : AppCompatActivity() {
             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun isNotificationListenerEnabled(): Boolean {
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        return flat != null && flat.contains(packageName)
+    }
+
+    private fun isBatteryOptimizationIgnored(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            return pm?.isIgnoringBatteryOptimizations(packageName) ?: true
+        }
+        return true
+    }
+
+    private fun renderSystemHealth() {
+        val permOk = isNotificationListenerEnabled()
+        if (permOk) {
+            permStatusText.text = "Aktif & Memantau Notifikasi"
+            permStatusText.setTextColor(getColor(R.color.accent_emerald))
+            permButton.text = "Izin Aktif"
+        } else {
+            permStatusText.text = "Belum Aktif (Wajib Diizinkan)"
+            permStatusText.setTextColor(0xFFEF4444.toInt())
+            permButton.text = "Buka Izin"
+        }
+
+        val batteryOk = isBatteryOptimizationIgnored()
+        if (batteryOk) {
+            batteryStatusText.text = "Tidak Dibatasi (Optimal 24/7)"
+            batteryStatusText.setTextColor(getColor(R.color.accent_emerald))
+            batteryButton.text = "Optimal"
+        } else {
+            batteryStatusText.text = "Dibatasi (Notifikasi tertunda saat tidur)"
+            batteryStatusText.setTextColor(0xFFF59E0B.toInt())
+            batteryButton.text = "Atur Baterai"
+        }
+    }
+
+    private fun requestIgnoreBatteryOptimizations() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            } catch (_: Exception) {}
+        }
+        openManufacturerAutostartSettings()
+    }
+
+    private fun openManufacturerAutostartSettings() {
+        val autostartIntents = listOf(
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"))
+        )
+        for (intent in autostartIntents) {
+            try {
+                startActivity(intent)
+                toast("Aktifkan izin Mulai Otomatis (Autostart) untuk Factqris")
+                return
+            } catch (_: Exception) {}
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (_: Exception) {
+            toast("Buka Pengaturan HP > Aplikasi > Factqris > Baterai > Pilih Tidak Dibatasi")
         }
     }
 
@@ -141,44 +236,6 @@ class MainActivity : AppCompatActivity() {
                 startService(intent)
             }
         } catch (_: Exception) {}
-    }
-
-    private fun openBatteryAndAutostartSettings() {
-        var opened = false
-        // Coba buka pengaturan Autostart (Xiaomi / Oppo / Vivo / Huawei / Samsung)
-        val autostartIntents = listOf(
-            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
-            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
-            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
-            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
-            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
-            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"))
-        )
-        for (intent in autostartIntents) {
-            try {
-                startActivity(intent)
-                opened = true
-                toast("Aktifkan izin Mulai Otomatis (Autostart) untuk Factqris")
-                break
-            } catch (_: Exception) {}
-        }
-
-        if (!opened) {
-            try {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = android.net.Uri.parse("package:$packageName")
-                }
-                startActivity(intent)
-            } catch (_: Exception) {
-                try {
-                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                } catch (_: Exception) {
-                    toast("Buka Pengaturan HP > Aplikasi > Factqris > Baterai > Pilih Tidak Dibatasi")
-                }
-            }
-        }
     }
 
     private fun goToLogin() {
@@ -201,15 +258,19 @@ class MainActivity : AppCompatActivity() {
     private fun renderAccount() {
         val email = Prefs.getEmail(this)
         val store = Prefs.getStoreName(this)
-        accountView.text = if (email.isNotBlank())
-            "● AKTIF ONLINE | $email ($store)"
+        accountView.text = if (store.isNotBlank())
+            "Status: Siaga 24/7 | $store"
+        else if (email.isNotBlank())
+            "Status: Siaga 24/7 | $email"
         else
-            "● AKTIF ONLINE"
+            "Status: Siaga 24/7 Aktif"
+
+        accountSubView.text = "Layanan aktif di latar belakang dan siap meneruskan mutasi QRIS."
     }
 
     private fun renderLog() {
         val log = Prefs.getLog(this)
-        logView.text = if (log.isBlank()) "=== [SYSTEM LOG KOSONG] ===" else log
+        logView.text = if (log.isBlank()) "=== [LOG AKTIVITAS KOSONG] ===" else log
         logScrollView.post { logScrollView.fullScroll(android.widget.ScrollView.FOCUS_UP) }
     }
 
@@ -224,12 +285,14 @@ class MainActivity : AppCompatActivity() {
                     requestMethod = "GET"
                     connectTimeout = 12000
                     readTimeout = 12000
+                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
+                    setRequestProperty("bypass-tunnel-reminder", "true")
                 }
                 val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
                 conn.disconnect()
                 val server = JSONObject(body).optString("version", "?")
-                if (server == local) "Versi APK v$local (Sinkron Server ✅)"
-                else "Versi APK v$local (Server v$server ⚠)"
+                if (server == local) "Versi APK v$local (Sinkron Server)"
+                else "Versi APK v$local (Server v$server)"
             } catch (_: Exception) {
                 "Versi APK v$local"
             }
@@ -240,7 +303,7 @@ class MainActivity : AppCompatActivity() {
     private fun sendTest() {
         val license = Prefs.getLicense(this)
         if (license.isBlank()) {
-            toast("License Key / API Key kosong. Masukkan API Key terlebih dahulu.")
+            toast("License Key / Kunci Gateway kosong. Masukkan kunci terlebih dahulu.")
             return
         }
         val base = baseUrl()
@@ -260,6 +323,8 @@ class MainActivity : AppCompatActivity() {
                     requestMethod = "GET"
                     connectTimeout = 15000
                     readTimeout = 15000
+                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
+                    setRequestProperty("bypass-tunnel-reminder", "true")
                 }
                 val code = conn.responseCode
                 val body = try {

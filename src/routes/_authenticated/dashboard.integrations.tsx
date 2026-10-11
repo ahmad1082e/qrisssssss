@@ -4,12 +4,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
+  BatteryCharging,
   CheckCircle2,
   Code2,
   Copy,
   FlaskConical,
   KeyRound,
   Play,
+  QrCode,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -54,6 +56,8 @@ function IntegrationsPage() {
   const [origin, setOrigin] = useState("");
   const [simInvoiceRef, setSimInvoiceRef] = useState("");
   const [simChannel, setSimChannel] = useState("BCA QRIS");
+  const [showPairingQr, setShowPairingQr] = useState(false);
+  const [pairingQrUrl, setPairingQrUrl] = useState<string | null>(null);
   const [pingResult, setPingResult] = useState<{
     ok: boolean;
     latencyMs: number;
@@ -62,6 +66,28 @@ function IntegrationsPage() {
   } | null>(null);
 
   useEffect(() => setOrigin(window.location.origin), []);
+
+  useEffect(() => {
+    if (!origin || !workspace.data) return;
+    const keyToUse = freshKey || workspace.data.apiKey?.prefix || "";
+    const payload = JSON.stringify({
+      url: origin,
+      key: keyToUse,
+    });
+    void (async () => {
+      try {
+        const QRCode = (await import("qrcode")).default;
+        const dataUrl = await QRCode.toDataURL(payload, {
+          width: 280,
+          margin: 1,
+          color: { dark: "#090d16", light: "#ffffff" },
+        });
+        setPairingQrUrl(dataUrl);
+      } catch {
+        // ignore
+      }
+    })();
+  }, [origin, freshKey, workspace.data]);
   useEffect(() => {
     if (workspace.data?.apiKey?.webhookUrl) setWebhookUrl(workspace.data.apiKey.webhookUrl);
   }, [workspace.data?.apiKey?.webhookUrl]);
@@ -226,10 +252,36 @@ function IntegrationsPage() {
               </Badge>
             </div>
             <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
-              Aplikasi Android lokal untuk meneruskan notifikasi mutasi ke gateway server.
+              Aplikasi Android lokal 24/7 siaga untuk mendeteksi notifikasi mutasi QRIS tanpa delay.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-5">
+            {/* Device Live Status Pill */}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-border bg-background/50">
+              <div className="flex items-center gap-2">
+                <span className="relative flex h-2.5 w-2.5">
+                  {data.apiKey?.lastUsedAt && Date.now() - new Date(data.apiKey.lastUsedAt).getTime() < 10 * 60 * 1000 ? (
+                    <>
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    </>
+                  ) : (
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-muted-foreground/40" />
+                  )}
+                </span>
+                <span className="text-xs font-medium text-foreground">
+                  {data.apiKey?.lastUsedAt && Date.now() - new Date(data.apiKey.lastUsedAt).getTime() < 10 * 60 * 1000
+                    ? "Perangkat Terhubung & Siaga Online"
+                    : "Perangkat Standby / Menunggu Ping"}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                {data.apiKey?.lastUsedAt
+                  ? `Aktif ${Math.max(1, Math.round((Date.now() - new Date(data.apiKey.lastUsedAt).getTime()) / 60000))} mnt lalu`
+                  : "Belum ada koneksi"}
+              </span>
+            </div>
+
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">URL Server Gateway</Label>
               <div className="flex flex-wrap items-center gap-2">
@@ -244,8 +296,42 @@ function IntegrationsPage() {
                 </Button>
               </div>
             </div>
+
+            {/* Quick Pairing Section */}
+            <div className="space-y-2 pt-1 border-t border-border/50">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
+                  <QrCode className="size-3.5 text-emerald-500" /> Pairing Cepat ke APK
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-xs h-7 text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 hover:bg-emerald-500/10"
+                  onClick={() => setShowPairingQr(!showPairingQr)}
+                >
+                  {showPairingQr ? "Sembunyikan QR" : "Tampilkan QR Pairing"}
+                </Button>
+              </div>
+
+              {showPairingQr && pairingQrUrl && (
+                <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 flex flex-col sm:flex-row items-center gap-4 animate-in fade-in duration-200">
+                  <img
+                    src={pairingQrUrl}
+                    alt="QR Pairing Factqris APK"
+                    className="size-32 rounded-lg bg-white p-2 shadow-xs shrink-0"
+                  />
+                  <div className="space-y-1.5 text-center sm:text-left">
+                    <p className="text-xs font-semibold text-foreground">Pindai dari Factqris Forwarder</p>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      Buka aplikasi di ponsel, arahkan kamera ke QR ini atau salin Kunci Gateway Anda di atas untuk login instan tanpa mengetik email/password.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Login di aplikasi Android menggunakan email &amp; password akun merchant Anda untuk sinkronisasi otomatis.
+              Login otomatis menggunakan Kunci Gateway atau Email. Pastikan mode baterai diatur ke <b>Tidak Dibatasi (Unrestricted)</b> di HP agar pembayaran terdeteksi instan meski layar mati.
             </p>
           </CardContent>
         </Card>
