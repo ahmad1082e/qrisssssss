@@ -46,4 +46,8 @@ object Prefs {
         sp(c).edit().putString(KEY_LOG, next).apply()
     }
     fun clearLog(c: Context) = sp(c).edit().remove(KEY_LOG).apply()
+
+    private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    fun isKeepScreenOn(c: Context): Boolean = sp(c).getBoolean(KEY_KEEP_SCREEN_ON, true)
+    fun setKeepScreenOn(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_KEEP_SCREEN_ON, v).apply()
 }

@@ -86,6 +86,20 @@ class MainActivity : AppCompatActivity() {
             toast("Log aktivitas dibersihkan.")
         }
 
+        val keepScreenSwitch = findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.keepScreenSwitch)
+        val isKeepOn = Prefs.isKeepScreenOn(this)
+        keepScreenSwitch.isChecked = isKeepOn
+        applyKeepScreen(isKeepOn)
+        keepScreenSwitch.setOnCheckedChangeListener { _, checked ->
+            Prefs.setKeepScreenOn(this, checked)
+            applyKeepScreen(checked)
+            if (checked) {
+                toast("Mode Siaga Kasir Aktif: Layar akan tetap terjaga.")
+            } else {
+                toast("Mode Siaga Kasir Nonaktif.")
+            }
+        }
+
         ensureServiceRunning()
         renderAccount()
         renderLog()
@@ -98,8 +112,17 @@ class MainActivity : AppCompatActivity() {
             goToLogin()
             return
         }
+        applyKeepScreen(Prefs.isKeepScreenOn(this))
         ensureServiceRunning()
         renderLog()
+    }
+
+    private fun applyKeepScreen(on: Boolean) {
+        if (on) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     private fun ensureServiceRunning() {
