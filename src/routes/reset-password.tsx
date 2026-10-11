@@ -65,15 +65,15 @@ function ResetPasswordPage() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-12 font-sans antialiased">
-      <Card className="w-full max-w-md neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-        <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 pb-4">
-          <CardTitle className="flex items-center gap-2.5 font-display text-xl font-black text-slate-950 dark:text-white">
-            <span className="grid size-9 place-items-center rounded-xl bg-amber-400 text-slate-950 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
-              <KeyRound className="size-5 stroke-[2.5]" />
+      <Card className="w-full max-w-md rounded-2xl border border-border bg-card shadow-sm">
+        <CardHeader className="border-b border-border/60 pb-5">
+          <CardTitle className="flex items-center gap-2.5 text-xl font-bold text-foreground">
+            <span className="grid size-9 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <KeyRound className="size-4.5" />
             </span>
             Password baru
           </CardTitle>
-          <CardDescription className="font-bold text-slate-600 dark:text-slate-400 mt-1">
+          <CardDescription className="text-sm text-muted-foreground mt-1">
             {ready
               ? "Masukkan password baru untuk akun kamu."
               : "Buka halaman ini dari link reset di email kamu."}
@@ -81,8 +81,8 @@ function ResetPasswordPage() {
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="new-password" className="font-black text-xs uppercase text-slate-950 dark:text-slate-200">Password baru</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="new-password" className="text-xs font-medium text-foreground">Password baru</Label>
               <Input
                 id="new-password"
                 type="password"
@@ -92,11 +92,11 @@ function ResetPasswordPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Minimal 6 karakter"
-                className="neo-input font-bold"
+                className="h-10 rounded-xl"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirm-password" className="font-black text-xs uppercase text-slate-950 dark:text-slate-200">Ulangi password</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="confirm-password" className="text-xs font-medium text-foreground">Ulangi password</Label>
               <Input
                 id="confirm-password"
                 type="password"
@@ -106,14 +106,14 @@ function ResetPasswordPage() {
                 value={confirm}
                 onChange={(event) => setConfirm(event.target.value)}
                 placeholder="••••••••"
-                className="neo-input font-bold"
+                className="h-10 rounded-xl"
               />
             </div>
-            <Button type="submit" className="neo-btn-emerald w-full h-11 text-sm" disabled={loading || !ready}>
+            <Button type="submit" className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition-colors shadow-xs" disabled={loading || !ready}>
               {loading ? "Menyimpan…" : "Simpan password baru"}
             </Button>
           </form>
-          <Button variant="outline" className="neo-btn w-full h-10 text-xs" asChild>
+          <Button variant="outline" className="w-full h-10 rounded-xl border border-border text-xs font-medium" asChild>
             <Link to="/auth">← Kembali ke login</Link>
           </Button>
         </CardContent>

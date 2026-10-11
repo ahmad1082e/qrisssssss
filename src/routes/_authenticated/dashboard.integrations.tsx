@@ -152,16 +152,16 @@ function IntegrationsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
             Integrasi &amp; Developer API
           </h1>
-          <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
-            Standar Gateway Indonesia — License key, Webhook Callback, dan Sandbox Simulator.
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+            Kredensial API, aplikasi penerus notifikasi, dan simulator pengujian.
           </p>
         </div>
-        <Button asChild variant="outline" className="neo-btn shrink-0" size="sm">
+        <Button asChild variant="outline" className="rounded-xl border border-border text-xs font-medium shrink-0 h-9" size="sm">
           <Link to="/docs">
-            <Code2 className="size-4 stroke-[2.5]" />
+            <Code2 className="size-4 mr-1.5" />
             Buka Dokumentasi API
           </Link>
         </Button>
@@ -170,98 +170,106 @@ function IntegrationsPage() {
       {/* Grid: License Key & Forwarder App */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* License Key Card */}
-        <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-          <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 pb-4">
-            <CardTitle className="flex items-center gap-2 font-display text-lg font-black text-slate-950 dark:text-white">
-              <KeyRound className="size-5 stroke-[2.5]" /> License Key (API Key)
+        <Card className="rounded-2xl border border-border bg-card shadow-xs">
+          <CardHeader className="border-b border-border/60 pb-5">
+            <CardTitle className="flex items-center gap-2 text-base sm:text-lg font-bold text-foreground">
+              <KeyRound className="size-4.5 text-emerald-600 dark:text-emerald-400" /> License Key (API Key)
             </CardTitle>
-            <CardDescription className="font-bold text-slate-600 dark:text-slate-400">
+            <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
               Gunakan sebagai header <code>Authorization: Bearer &lt;key&gt;</code> saat memanggil API.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-5">
             <div className="flex flex-wrap items-center gap-3">
-              <code className="rounded-xl border-2 border-slate-950 dark:border-slate-700 bg-background px-4 py-2 font-mono text-sm font-black shadow-[3px_3px_0px_0px_#000]">
+              <code className="rounded-xl border border-border bg-background px-4 py-2 font-mono text-sm font-semibold">
                 {data.apiKey ? `${data.apiKey.prefix}••••••••` : "Belum ada key"}
               </code>
               <Button
                 variant="outline"
                 size="sm"
-                className="neo-btn"
+                className="rounded-xl text-xs font-medium h-9"
                 onClick={() => rotateMutation.mutate()}
                 disabled={rotateMutation.isPending}
               >
-                <RefreshCw className="size-3.5 stroke-[2.5]" />
+                <RefreshCw className="size-3.5 mr-1" />
                 {data.apiKey ? "Buat key baru" : "Buat key"}
               </Button>
             </div>
             {freshKey && (
-              <Alert className="border-3 border-slate-950 bg-amber-300 text-slate-950 shadow-[4px_4px_0px_0px_#000]">
-                <AlertTitle className="font-black uppercase text-xs">Simpan Key Kamu Sekarang!</AlertTitle>
-                <AlertDescription className="space-y-2 pt-1 font-bold">
-                  <code className="block break-all font-mono text-xs bg-slate-950 text-emerald-400 p-2.5 rounded-xl border-2 border-slate-950">
+              <Alert className="rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+                <AlertTitle className="font-semibold text-xs">Simpan Key Baru Anda Sekarang</AlertTitle>
+                <AlertDescription className="space-y-2 pt-1">
+                  <code className="block break-all font-mono text-xs bg-background/80 text-foreground p-2.5 rounded-xl border border-border">
                     {freshKey}
                   </code>
-                  <Button size="sm" variant="outline" className="neo-btn bg-white text-slate-950" onClick={() => copy(freshKey, "License key")}>
-                    <Copy className="size-3.5 stroke-[2.5]" /> Salin Key
+                  <Button size="sm" variant="outline" className="rounded-lg text-xs font-medium h-8 bg-background" onClick={() => copy(freshKey, "License key")}>
+                    <Copy className="size-3.5 mr-1" /> Salin Key
                   </Button>
                 </AlertDescription>
               </Alert>
             )}
-            <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 leading-relaxed">
-              Key ini mengautentikasi seluruh request pembuatan invoice maupun ingest notifikasi. Jaga kerahasiaan key ini dari publik.
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Kunci ini mengautentikasi seluruh request API gateway Anda. Jaga kerahasiaan key ini.
             </p>
           </CardContent>
         </Card>
 
         {/* Factqris Forwarder Android Card */}
-        <Card className="neo-card border-3 border-slate-950 bg-emerald-400 text-slate-950 shadow-[6px_6px_0px_0px_#000000]">
-          <CardHeader className="border-b-3 border-slate-950 pb-4">
-            <CardTitle className="flex items-center gap-2 font-display text-lg font-black">
-              <Smartphone className="size-5 stroke-[3]" /> Aplikasi HP Forwarder
-            </CardTitle>
-            <CardDescription className="font-bold text-slate-900">
-              Penerus notifikasi mutasi otomatis dari HP Android kamu ke gateway server.
+        <Card className="rounded-2xl border border-border bg-card shadow-xs">
+          <CardHeader className="border-b border-border/60 pb-5">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base sm:text-lg font-bold text-foreground">
+                <Smartphone className="size-4.5 text-emerald-600 dark:text-emerald-400" /> Factqris Forwarder APK
+              </CardTitle>
+              <Badge variant="outline" className="text-xs font-mono rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                v{APP_VERSION}
+              </Badge>
+            </div>
+            <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
+              Aplikasi Android lokal untuk meneruskan notifikasi mutasi ke gateway server.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 pt-5 text-xs font-extrabold text-slate-950">
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="break-all rounded-xl bg-slate-950 px-3 py-1.5 font-mono text-[11px] font-bold text-emerald-400 border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
-                {origin}
-              </code>
-              <Button size="sm" variant="outline" className="neo-btn bg-white text-slate-950 h-8" onClick={() => copy(origin, "Server URL")}>
-                <Copy className="size-3.5 stroke-[2.5]" /> Salin URL
-              </Button>
-              <Button size="sm" variant="secondary" className="neo-btn bg-amber-300 text-slate-950 hover:bg-amber-400 h-8" asChild>
-                <Link to="/android">Unduh APK</Link>
-              </Button>
+          <CardContent className="space-y-4 pt-5">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">URL Server Gateway</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="break-all rounded-xl bg-muted/60 px-3.5 py-2 font-mono text-xs text-foreground border border-border flex-1">
+                  {origin}
+                </code>
+                <Button size="sm" variant="outline" className="rounded-xl text-xs font-medium h-9" onClick={() => copy(origin, "Server URL")}>
+                  <Copy className="size-3.5 mr-1" /> Salin URL
+                </Button>
+                <Button size="sm" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-9 transition-colors shadow-xs" asChild>
+                  <Link to="/android">Panduan &amp; Unduh APK</Link>
+                </Button>
+              </div>
             </div>
-            <p className="text-slate-900 leading-relaxed font-bold">
-              Versi sistem: <b className="font-mono bg-slate-950 text-amber-300 px-1 py-0.5 rounded">v{APP_VERSION}</b>. Login di aplikasi menggunakan email &amp; password yang sama dengan akun ini untuk sinkronisasi otomatis.
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Login di aplikasi Android menggunakan email &amp; password akun merchant Anda untuk sinkronisasi otomatis.
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Simulator Sandbox ala Midtrans / Tripay */}
-      <Card className="neo-card border-3 border-slate-950 dark:border-amber-400 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#f59e0b] bg-card">
-        <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 bg-amber-300 dark:bg-amber-400 text-slate-950 pb-4">
+      {/* Simulator Sandbox */}
+      <Card className="rounded-2xl border border-border bg-card shadow-xs">
+        <CardHeader className="border-b border-border/60 pb-5">
           <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 font-display text-lg font-black">
-              <FlaskConical className="size-5 stroke-[2.5]" /> Simulator Pembayaran Sandbox (Midtrans/Tripay Style)
+            <CardTitle className="flex items-center gap-2 text-base sm:text-lg font-bold text-foreground">
+              <FlaskConical className="size-4.5 text-amber-500" /> Simulator Sandbox Pengujian
             </CardTitle>
-            <Badge className="bg-slate-950 text-amber-300 font-black text-[10px] uppercase">
+            <Badge variant="secondary" className="text-xs rounded-full">
               Developer Sandbox
             </Badge>
           </div>
-          <CardDescription className="font-bold text-slate-900">
-            Uji coba proses pelunasan invoice dan pengiriman callback webhook tanpa perlu melakukan transfer uang sungguhan.
+          <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
+            Uji coba alur pelunasan invoice dan simulasi callback webhook tanpa transfer dana sungguhan.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="sim-ref" className="font-black text-xs uppercase text-slate-950 dark:text-slate-200">
+              <Label htmlFor="sim-ref" className="text-xs font-medium text-foreground">
                 Nomor Referensi Invoice (Pending)
               </Label>
               <Input
@@ -269,18 +277,18 @@ function IntegrationsPage() {
                 placeholder="Contoh: INVMD7X3... atau INV..."
                 value={simInvoiceRef}
                 onChange={(e) => setSimInvoiceRef(e.target.value)}
-                className="neo-input font-mono font-bold uppercase text-xs"
+                className="h-10 rounded-xl font-mono text-xs uppercase"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="sim-chan" className="font-black text-xs uppercase text-slate-950 dark:text-slate-200">
-                Metode Pembayaran
+              <Label htmlFor="sim-chan" className="text-xs font-medium text-foreground">
+                Kanal Notifikasi
               </Label>
               <select
                 id="sim-chan"
                 value={simChannel}
                 onChange={(e) => setSimChannel(e.target.value)}
-                className="w-full neo-input font-bold text-xs bg-background h-10 px-3 rounded-lg border-2 border-slate-950 dark:border-slate-800 shadow-[2px_2px_0px_0px_#000]"
+                className="w-full text-xs bg-background h-10 px-3 rounded-xl border border-input focus:ring-2 focus:ring-emerald-500 focus:outline-none"
               >
                 <option value="BCA QRIS">BCA (QRIS)</option>
                 <option value="Mandiri Livin QRIS">Mandiri Livin' (QRIS)</option>
@@ -292,36 +300,36 @@ function IntegrationsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <Button
               onClick={() => simMutation.mutate()}
               disabled={simMutation.isPending || !simInvoiceRef.trim()}
-              className="neo-btn-emerald font-black text-xs"
+              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-10 transition-colors shadow-xs"
             >
               <Play className="size-3.5 mr-1.5 fill-current" />
               {simMutation.isPending ? "Memproses..." : "Simulasikan Pembayaran Berhasil"}
             </Button>
-            <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-              *Invoice akan otomatis berubah status jadi <b>PAID</b> &amp; webhook dikirim ke sistem kamu.
+            <p className="text-xs text-muted-foreground">
+              Status invoice akan diperbarui menjadi <b>PAID</b> dan webhook terkirim otomatis.
             </p>
           </div>
         </CardContent>
       </Card>
 
       {/* Webhook Configuration & Tester */}
-      <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-        <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 pb-4">
-          <CardTitle className="flex items-center gap-2 font-display text-xl font-black text-slate-950 dark:text-white">
-            <Webhook className="size-5 stroke-[2.5]" /> Webhook Callback &amp; Verification
+      <Card className="rounded-2xl border border-border bg-card shadow-xs">
+        <CardHeader className="border-b border-border/60 pb-5">
+          <CardTitle className="flex items-center gap-2 text-base sm:text-lg font-bold text-foreground">
+            <Webhook className="size-4.5 text-emerald-600 dark:text-emerald-400" /> Webhook Callback &amp; Signature
           </CardTitle>
-          <CardDescription className="font-bold text-slate-600 dark:text-slate-400">
-            Kirimkan notifikasi HTTP POST otomatis ke URL sistem / website toko kamu begitu pembayaran terkonfirmasi.
+          <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
+            Kirimkan notifikasi HTTP POST otomatis ke URL backend toko Anda ketika pembayaran terverifikasi.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
-          <div className="space-y-2">
-            <Label htmlFor="webhook" className="font-black text-xs uppercase text-slate-950 dark:text-slate-200">
-              URL Endpoint Webhook Kamu (HTTPS)
+          <div className="space-y-1.5">
+            <Label htmlFor="webhook" className="text-xs font-medium text-foreground">
+              URL Endpoint Webhook Anda (HTTPS)
             </Label>
             <div className="flex gap-2">
               <Input
@@ -329,12 +337,12 @@ function IntegrationsPage() {
                 value={webhookUrl}
                 onChange={(event) => setWebhookUrl(event.target.value)}
                 placeholder="https://tokoanda.com/api/payment-callback"
-                className="neo-input font-bold text-xs"
+                className="h-10 rounded-xl text-xs font-mono"
               />
               <Button
                 onClick={() => webhookMutation.mutate()}
                 disabled={webhookMutation.isPending}
-                className="neo-btn-emerald shrink-0"
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-10 shrink-0 transition-colors shadow-xs"
               >
                 Simpan
               </Button>
@@ -342,35 +350,35 @@ function IntegrationsPage() {
           </div>
 
           {data.webhookSecret && (
-            <div className="space-y-2 rounded-xl border-3 border-slate-950 dark:border-slate-800 bg-background p-4 shadow-[3px_3px_0px_0px_#000]">
+            <div className="space-y-2.5 rounded-xl border border-border bg-background/50 p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
-                  Webhook Secret (Kunci Validasi Signature HMAC SHA-256)
+                <span className="text-xs font-medium text-muted-foreground">
+                  Webhook Secret (Validasi Signature HMAC-SHA256)
                 </span>
-                <Badge className="bg-emerald-400 text-slate-950 font-black text-[10px]">
+                <Badge variant="outline" className="text-[11px] font-mono rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                   X-Factqris-Signature
                 </Badge>
               </div>
-              <code className="block break-all font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
+              <code className="block break-all font-mono text-xs font-medium text-foreground bg-muted/60 p-2.5 rounded-lg border border-border">
                 {data.webhookSecret}
               </code>
               <div className="flex items-center gap-2 pt-1">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="neo-btn h-8"
+                  className="rounded-lg text-xs font-medium h-8"
                   onClick={() => copy(data.webhookSecret!, "Webhook secret")}
                 >
-                  <Copy className="size-3.5 stroke-[2.5]" /> Salin Secret
+                  <Copy className="size-3.5 mr-1" /> Salin Secret
                 </Button>
                 <Button
                   size="sm"
-                  variant="secondary"
-                  className="neo-btn bg-amber-300 text-slate-950 hover:bg-amber-400 h-8"
+                  variant="outline"
+                  className="rounded-lg text-xs font-medium h-8"
                   onClick={() => pingMutation.mutate()}
                   disabled={pingMutation.isPending || !data.apiKey?.webhookUrl}
                 >
-                  <Send className="size-3.5 stroke-[2.5] mr-1" />
+                  <Send className="size-3.5 mr-1" />
                   {pingMutation.isPending ? "Menguji..." : "Kirim Tes Ping Webhook"}
                 </Button>
               </div>
@@ -378,12 +386,12 @@ function IntegrationsPage() {
           )}
 
           {pingResult && (
-            <Alert className={pingResult.ok ? "border-3 border-slate-950 bg-emerald-400 text-slate-950 shadow-[3px_3px_0px_0px_#000]" : "border-3 border-slate-950 bg-rose-400 text-slate-950 shadow-[3px_3px_0px_0px_#000]"}>
-              <AlertTitle className="font-black uppercase text-xs flex items-center gap-1.5">
+            <Alert className={pingResult.ok ? "rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200" : "rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200"}>
+              <AlertTitle className="font-semibold text-xs flex items-center gap-1.5">
                 {pingResult.ok ? <CheckCircle2 className="size-4" /> : <Activity className="size-4" />}
                 {pingResult.ok ? `Webhook Sukses Diterima (${pingResult.latencyMs}ms)` : "Webhook Gagal Merespon"}
               </AlertTitle>
-              <AlertDescription className="text-xs font-bold mt-1">
+              <AlertDescription className="text-xs font-normal mt-1">
                 {pingResult.ok
                   ? `Server Anda di ${pingResult.webhookUrl} merespon callback dengan status 200 OK.`
                   : `Error: ${pingResult.error || "Pastikan URL aktif dan menerima request POST JSON."}`}

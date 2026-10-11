@@ -98,31 +98,30 @@ function QrisSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-black text-slate-950 dark:text-white tracking-tight">
-          QRIS & nominal unik
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+          Pengaturan QRIS Toko
         </h1>
-        <p className="text-sm font-bold text-slate-600 dark:text-slate-400">
-          Tempel payload QRIS statis kamu, sistem akan membuat QR dinamis per invoice.
+        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          Tempel payload QRIS statis toko Anda untuk pembuatan QR dinamis per tagihan.
         </p>
       </div>
 
       {merchant?.hasQris && (
-        <Alert className="border-3 border-slate-950 bg-emerald-400 text-slate-950 shadow-[4px_4px_0px_0px_#000]">
-          <CheckCircle2 className="size-5 stroke-[3]" />
-          <AlertTitle className="font-black uppercase">QRIS aktif</AlertTitle>
-          <AlertDescription className="font-bold">
-            Merchant terdaftar: <strong className="font-black">{merchant.qrisMerchantName ?? "-"}</strong>
+        <Alert className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200">
+          <CheckCircle2 className="size-4" />
+          <AlertTitle className="font-semibold text-sm">QRIS Toko Aktif</AlertTitle>
+          <AlertDescription className="text-xs font-normal mt-0.5">
+            Nama merchant terdaftar: <strong className="font-semibold">{merchant.qrisMerchantName ?? "-"}</strong>
           </AlertDescription>
         </Alert>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-          <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 pb-4">
-            <CardTitle className="font-display text-xl font-black text-slate-950 dark:text-white">Payload QRIS statis</CardTitle>
-            <CardDescription className="font-bold text-slate-600 dark:text-slate-400">
-              Scan QR cetak kamu dengan aplikasi pembaca QR, lalu salin teksnya (mulai dengan
-              000201…).
+        <Card className="rounded-2xl border border-border bg-card shadow-xs">
+          <CardHeader className="border-b border-border/60 pb-5">
+            <CardTitle className="text-base sm:text-lg font-bold text-foreground">Payload QRIS statis</CardTitle>
+            <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">
+              Pindai QR cetak toko Anda dengan aplikasi QR scanner, lalu salin teks kodenya (diawali dengan 000201…).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-5">
@@ -131,36 +130,36 @@ function QrisSettingsPage() {
               value={payload}
               onChange={(event) => setPayload(event.target.value)}
               placeholder="00020101021126650016COM.NOBUBANK.WWW..."
-              className="neo-input font-mono text-xs font-semibold"
+              className="font-mono text-xs rounded-xl"
             />
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 onClick={handlePreview}
                 disabled={payload.trim().length < 30}
-                className="neo-btn"
+                className="rounded-xl text-xs font-medium"
               >
                 Pratinjau
               </Button>
               <Button
                 onClick={() => payloadMutation.mutate(payload.trim())}
                 disabled={payloadMutation.isPending || payload.trim().length < 30}
-                className="neo-btn-emerald"
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-xs transition-colors"
               >
                 {payloadMutation.isPending ? "Menyimpan…" : "Simpan QRIS"}
               </Button>
             </div>
-            <Alert className="border-2 border-slate-950 bg-cyan-300 dark:bg-cyan-950 dark:text-cyan-200 text-slate-950 shadow-[3px_3px_0px_0px_#000]">
-              <Info className="size-4 stroke-[3]" />
-              <AlertDescription className="text-xs font-bold">
+            <Alert className="rounded-xl border border-border bg-muted/40 text-muted-foreground">
+              <Info className="size-4" />
+              <AlertDescription className="text-xs">
                 Payload disimpan terenkripsi di database dan hanya dipakai untuk membuat QR dinamis
-                milik toko kamu sendiri.
+                milik toko Anda sendiri.
               </AlertDescription>
             </Alert>
             {preview && (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border-3 border-slate-950 dark:border-emerald-500 bg-background p-5 shadow-[4px_4px_0px_0px_#000]">
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-background/50 p-5 shadow-xs">
                 <QrisImage payload={preview} size={200} />
-                <p className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
+                <p className="text-xs font-mono text-muted-foreground">
                   Contoh QR dinamis untuk Rp 150.317
                 </p>
               </div>
@@ -168,44 +167,44 @@ function QrisSettingsPage() {
           </CardContent>
         </Card>
 
-        <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-          <CardHeader className="border-b-3 border-slate-950 dark:border-slate-800 pb-4">
-            <CardTitle className="font-display text-xl font-black text-slate-950 dark:text-white">Pengaturan toko</CardTitle>
-            <CardDescription className="font-bold text-slate-600 dark:text-slate-400">Nama toko, biaya admin, dan masa berlaku invoice.</CardDescription>
+        <Card className="rounded-2xl border border-border bg-card shadow-xs">
+          <CardHeader className="border-b border-border/60 pb-5">
+            <CardTitle className="text-base sm:text-lg font-bold text-foreground">Pengaturan toko</CardTitle>
+            <CardDescription className="text-xs sm:text-sm text-muted-foreground mt-1">Nama toko, nominal kode unik, dan masa berlaku invoice.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 pt-5">
-            <div className="space-y-2">
-              <Label htmlFor="storeName" className="font-black text-xs uppercase text-slate-950 dark:text-slate-200">Nama toko</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="storeName" className="text-xs font-medium text-foreground">Nama toko</Label>
               <Input
                 id="storeName"
                 value={storeName}
                 onChange={(event) => setStoreName(event.target.value)}
-                className="neo-input font-bold"
+                className="h-10 rounded-xl text-sm"
               />
             </div>
-            <div className="flex items-start justify-between gap-4 rounded-xl border-3 border-slate-950 dark:border-slate-800 bg-background p-4 shadow-[3px_3px_0px_0px_#000]">
+            <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-background/50 p-4">
               <div>
-                <p className="font-black text-slate-950 dark:text-white text-sm">Biaya admin nominal</p>
-                <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
-                  Menambahkan biaya admin 3 digit acak agar pembayaran tidak tertukar.
+                <p className="font-semibold text-foreground text-sm">Kode unik otomatis</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Menambahkan kode unik 3 digit acak agar pembayaran dapat diverifikasi otomatis.
                 </p>
               </div>
               <Switch checked={uniqueCode} onCheckedChange={setUniqueCode} />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="ttl" className="font-black text-xs uppercase text-slate-950 dark:text-slate-200">Masa berlaku invoice (menit)</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="ttl" className="text-xs font-medium text-foreground">Masa berlaku invoice (menit)</Label>
               <Input
                 id="ttl"
                 inputMode="numeric"
                 value={ttl}
                 onChange={(event) => setTtl(Number(event.target.value.replace(/[^\d]/g, "")) || 0)}
-                className="neo-input font-mono font-bold"
+                className="h-10 rounded-xl font-mono text-sm"
               />
             </div>
             <Button
               onClick={() => settingsMutation.mutate()}
               disabled={settingsMutation.isPending || storeName.trim().length < 2 || ttl < 3}
-              className="neo-btn-emerald w-full"
+              className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition-colors shadow-xs"
             >
               {settingsMutation.isPending ? "Menyimpan…" : "Simpan pengaturan"}
             </Button>

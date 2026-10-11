@@ -49,39 +49,39 @@ function getStatusBadge(status: string) {
     return {
       label: "Pembayaran berhasil",
       className:
-        "bg-emerald-400 text-slate-950 font-black border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]",
+        "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-medium",
       icon: CheckCircle2,
       iconClass:
-        "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30",
+        "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
     };
   }
   if (status === "PENDING") {
     return {
       label: "Menunggu pembayaran",
       className:
-        "bg-amber-300 text-slate-950 font-black border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]",
+        "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-medium",
       icon: Clock,
       iconClass:
-        "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30",
+        "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
     };
   }
   if (status === "CANCELLED") {
     return {
       label: "Dibatalkan",
       className:
-        "bg-rose-400 text-slate-950 font-black border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]",
+        "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 font-medium",
       icon: Ban,
       iconClass:
-        "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30",
+        "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20",
     };
   }
   return {
     label: status === "EXPIRED" ? "Kedaluwarsa" : "Pembayaran gagal",
     className:
-      "bg-slate-200 text-slate-950 dark:bg-slate-800 dark:text-slate-200 font-bold border-2 border-slate-950 dark:border-slate-700 shadow-[2px_2px_0px_0px_#000]",
+      "bg-muted text-muted-foreground border border-border font-medium",
     icon: XCircle,
     iconClass:
-      "bg-slate-500/15 text-slate-600 dark:text-slate-400 border border-slate-500/30",
+      "bg-muted text-muted-foreground border border-border",
   };
 }
 
@@ -141,23 +141,23 @@ function TransactionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
-          Transaksi
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+          Riwayat Transaksi
         </h1>
-        <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-1">
-          Semua invoice beserta status pencocokan pembayaran.
+        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          Semua tagihan invoice dan status pencocokan mutasi QRIS.
         </p>
       </div>
 
       {/* Filter Tabs with horizontal smooth touch scroll on mobile */}
       <div className="overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
         <Tabs value={filter} onValueChange={(value) => setFilter(value as typeof filter)}>
-          <TabsList className="inline-flex h-auto border-3 border-slate-950 bg-card p-1 shadow-[4px_4px_0px_0px_#000] gap-1">
+          <TabsList className="inline-flex h-10 border border-border bg-muted/50 p-1 rounded-xl gap-1">
             {FILTERS.map((item) => (
               <TabsTrigger
                 key={item}
                 value={item}
-                className="font-black text-[11px] sm:text-xs uppercase whitespace-nowrap px-3 py-1.5 rounded-lg data-[state=active]:bg-emerald-400 data-[state=active]:text-slate-950 data-[state=active]:border-2 data-[state=active]:border-slate-950 shadow-none transition-all"
+                className="text-xs font-medium whitespace-nowrap px-3.5 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
               >
                 {item === "ALL" ? "Semua" : statusLabel(item)}
               </TabsTrigger>
@@ -167,7 +167,7 @@ function TransactionsPage() {
       </div>
 
       {/* Main Transactions Container */}
-      <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card overflow-hidden">
+      <Card className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
         <CardContent className="p-0">
           {invoices.isPending ? (
             <div className="p-4 space-y-3">
@@ -186,7 +186,7 @@ function TransactionsPage() {
           ) : (
             <>
               {/* ── MOBILE CARD FEED VIEW (Visible on screens < md) ── */}
-              <div className="divide-y-2 divide-slate-950/10 dark:divide-slate-800 md:hidden">
+              <div className="divide-y divide-border/60 md:hidden">
                 {invoiceList.map((invoice) => {
                   const badge = getStatusBadge(invoice.status);
                   const StatusIcon = badge.icon;
@@ -194,7 +194,7 @@ function TransactionsPage() {
                   return (
                     <div
                       key={invoice.id}
-                      className="p-3.5 space-y-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/40"
+                      className="p-3.5 space-y-2.5 transition-colors hover:bg-muted/30"
                     >
                       {/* Row 1: Status Icon + Ref + Amount */}
                       <div className="flex items-start justify-between gap-2.5">
@@ -205,11 +205,11 @@ function TransactionsPage() {
                               badge.iconClass,
                             )}
                           >
-                            <StatusIcon className="size-4.5 stroke-[2.5]" />
+                            <StatusIcon className="size-4" />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-bold text-xs text-slate-950 dark:text-white truncate">
+                              <span className="font-mono font-semibold text-xs text-foreground truncate">
                                 {invoice.invoiceRef}
                               </span>
                               <button
@@ -218,13 +218,13 @@ function TransactionsPage() {
                                   void navigator.clipboard.writeText(invoice.invoiceRef);
                                   toast.success("No. invoice disalin");
                                 }}
-                                className="p-0.5 text-slate-400 hover:text-slate-900 dark:hover:text-white transition"
+                                className="p-0.5 text-muted-foreground hover:text-foreground transition"
                                 title="Salin nomor invoice"
                               >
                                 <Copy className="size-3" />
                               </button>
                             </div>
-                            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
                               {formatDateTime(invoice.createdAt)}
                             </p>
                           </div>
@@ -232,10 +232,10 @@ function TransactionsPage() {
 
                         {/* Amount */}
                         <div className="text-right shrink-0">
-                          <span className="font-display font-black text-sm text-emerald-600 dark:text-emerald-400 block">
+                          <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400 block">
                             {formatIDR(invoice.amountFinal)}
                           </span>
-                          <span className="text-[10px] text-slate-500 font-mono">
+                          <span className="text-[10px] text-muted-foreground font-mono">
                             {invoice.amountFinal - invoice.amountBase > 0
                               ? `Kode: +${invoice.amountFinal - invoice.amountBase}`
                               : "Pas"}
@@ -244,23 +244,23 @@ function TransactionsPage() {
                       </div>
 
                       {/* Row 2: Status Badge + Description / Channel */}
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40">
                         <div className="min-w-0 text-xs">
                           {invoice.paidVia ? (
-                            <span className="inline-flex items-center gap-1 font-bold text-slate-800 dark:text-slate-200">
+                            <span className="inline-flex items-center gap-1 font-medium text-foreground">
                               <span className="size-1.5 rounded-full bg-emerald-500" />
                               {invoice.paidVia}
                             </span>
                           ) : invoice.description || invoice.customerName ? (
-                            <span className="text-slate-600 dark:text-slate-400 truncate block max-w-[170px]">
+                            <span className="text-muted-foreground truncate block max-w-[170px]">
                               {invoice.description || invoice.customerName}
                             </span>
                           ) : (
-                            <span className="text-slate-400 text-[11px] italic">QRIS Dinamis</span>
+                            <span className="text-muted-foreground text-[11px] italic">QRIS Dinamis</span>
                           )}
                         </div>
 
-                        <Badge className={badge.className}>{statusLabel(invoice.status)}</Badge>
+                        <Badge variant="outline" className={badge.className}>{statusLabel(invoice.status)}</Badge>
                       </div>
 
                       {/* Row 3: Quick Action Buttons */}
@@ -269,7 +269,7 @@ function TransactionsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="neo-btn h-7 text-[11px] px-2.5 font-bold"
+                            className="rounded-lg h-7 text-[11px] px-2.5 font-medium"
                             onClick={() => {
                               void navigator.clipboard.writeText(
                                 `${window.location.origin}/pay/${invoice.invoiceRef}`,
@@ -277,12 +277,12 @@ function TransactionsPage() {
                               toast.success("Link pembayaran disalin");
                             }}
                           >
-                            <Copy className="size-3 mr-1 stroke-[2.5]" /> Link
+                            <Copy className="size-3 mr-1" /> Link
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
-                            className="neo-btn h-7 text-[11px] px-2.5 font-bold"
+                            className="rounded-lg h-7 text-[11px] px-2.5 font-medium"
                             asChild
                           >
                             <a
@@ -290,7 +290,7 @@ function TransactionsPage() {
                               target="_blank"
                               rel="noreferrer"
                             >
-                              <ExternalLink className="size-3 mr-1 stroke-[2.5]" /> Bayar
+                              <ExternalLink className="size-3 mr-1" /> Bayar
                             </a>
                           </Button>
                         </div>
@@ -300,7 +300,7 @@ function TransactionsPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="neo-btn text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-7 text-[11px] px-2 font-bold"
+                              className="rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border-rose-500/30 h-7 text-[11px] px-2 font-medium"
                               disabled={cancelMutation.isPending || mutation.isPending}
                               onClick={() => {
                                 if (window.confirm(`Batalkan invoice ${invoice.invoiceRef}?`)) {
@@ -312,11 +312,11 @@ function TransactionsPage() {
                             </Button>
                             <Button
                               size="sm"
-                              className="neo-btn-emerald h-7 text-[11px] px-2.5 font-black"
+                              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white h-7 text-[11px] px-2.5 font-medium transition-colors shadow-xs"
                               disabled={mutation.isPending || cancelMutation.isPending}
                               onClick={() => mutation.mutate(invoice.id)}
                             >
-                              <Check className="size-3 mr-1 stroke-[3]" /> Lunas
+                              <Check className="size-3 mr-1" /> Lunas
                             </Button>
                           </div>
                         )}
@@ -329,21 +329,21 @@ function TransactionsPage() {
               {/* ── DESKTOP TABLE VIEW (Visible on screens >= md) ── */}
               <div className="hidden md:block overflow-x-auto">
                 <Table>
-                  <TableHeader className="border-b-3 border-slate-950 dark:border-slate-800 bg-slate-100 dark:bg-slate-900">
-                    <TableRow className="border-b-2 border-slate-950 dark:border-slate-800">
-                      <TableHead className="font-black uppercase text-xs text-slate-950 dark:text-white">
+                  <TableHeader className="border-b border-border/80 bg-muted/40">
+                    <TableRow className="border-b border-border/80">
+                      <TableHead className="font-semibold text-xs text-muted-foreground">
                         Invoice
                       </TableHead>
-                      <TableHead className="font-black uppercase text-xs text-slate-950 dark:text-white">
+                      <TableHead className="font-semibold text-xs text-muted-foreground">
                         Nominal
                       </TableHead>
-                      <TableHead className="font-black uppercase text-xs text-slate-950 dark:text-white">
+                      <TableHead className="font-semibold text-xs text-muted-foreground">
                         Status
                       </TableHead>
-                      <TableHead className="font-black uppercase text-xs text-slate-950 dark:text-white">
+                      <TableHead className="font-semibold text-xs text-muted-foreground">
                         Dibuat
                       </TableHead>
-                      <TableHead className="text-right font-black uppercase text-xs text-slate-950 dark:text-white">
+                      <TableHead className="text-right font-semibold text-xs text-muted-foreground">
                         Aksi
                       </TableHead>
                     </TableRow>
@@ -354,30 +354,30 @@ function TransactionsPage() {
                       return (
                         <TableRow
                           key={invoice.id}
-                          className="border-b-2 border-slate-950/20 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/50"
+                          className="border-b border-border/50 hover:bg-muted/30 transition-colors"
                         >
                           <TableCell>
-                            <p className="font-mono font-bold text-xs text-slate-950 dark:text-slate-100">
+                            <p className="font-mono font-semibold text-xs text-foreground">
                               {invoice.invoiceRef}
                             </p>
-                            <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                            <p className="text-xs text-muted-foreground">
                               {invoice.description || invoice.customerName || "-"}
                             </p>
                           </TableCell>
-                          <TableCell className="font-display font-black text-emerald-500 dark:text-emerald-400 text-sm">
+                          <TableCell className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                             {formatIDR(invoice.amountFinal)}
                           </TableCell>
                           <TableCell>
-                            <Badge className={badge.className}>
+                            <Badge variant="outline" className={badge.className}>
                               {statusLabel(invoice.status)}
                             </Badge>
                             {invoice.paidVia && (
-                              <p className="mt-1 text-xs font-bold text-slate-600 dark:text-slate-400">
+                              <p className="mt-1 text-xs text-muted-foreground font-medium">
                                 {invoice.paidVia}
                               </p>
                             )}
                           </TableCell>
-                          <TableCell className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                          <TableCell className="text-xs text-muted-foreground">
                             {formatDateTime(invoice.createdAt)}
                           </TableCell>
                           <TableCell className="text-right">
@@ -385,7 +385,7 @@ function TransactionsPage() {
                               <Button
                                 size="icon"
                                 variant="outline"
-                                className="neo-btn size-8"
+                                className="rounded-lg size-8"
                                 title="Salin link pembayaran"
                                 onClick={() => {
                                   void navigator.clipboard.writeText(
@@ -394,12 +394,12 @@ function TransactionsPage() {
                                   toast.success("Link pembayaran disalin");
                                 }}
                               >
-                                <Copy className="size-3.5 stroke-[2.5]" />
+                                <Copy className="size-3.5" />
                               </Button>
                               <Button
                                 size="icon"
                                 variant="outline"
-                                className="neo-btn size-8"
+                                className="rounded-lg size-8"
                                 asChild
                                 title="Buka halaman bayar"
                               >
@@ -408,7 +408,7 @@ function TransactionsPage() {
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  <ExternalLink className="size-3.5 stroke-[2.5]" />
+                                  <ExternalLink className="size-3.5" />
                                 </a>
                               </Button>
                               {invoice.status === "PENDING" && (
@@ -416,7 +416,7 @@ function TransactionsPage() {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="neo-btn text-rose-600 hover:text-rose-700 hover:bg-rose-50 h-8 text-xs px-2.5 font-bold"
+                                    className="rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border-rose-500/30 h-8 text-xs px-2.5 font-medium"
                                     title="Batalkan invoice"
                                     disabled={cancelMutation.isPending || mutation.isPending}
                                     onClick={() => {
@@ -425,15 +425,15 @@ function TransactionsPage() {
                                       }
                                     }}
                                   >
-                                    <Ban className="size-3.5 mr-1 stroke-[2.5]" /> Batal
+                                    <Ban className="size-3.5 mr-1" /> Batal
                                   </Button>
                                   <Button
                                     size="sm"
-                                    className="neo-btn-emerald h-8 text-xs px-2.5"
+                                    className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-xs px-2.5 font-medium transition-colors shadow-xs"
                                     disabled={mutation.isPending || cancelMutation.isPending}
                                     onClick={() => mutation.mutate(invoice.id)}
                                   >
-                                    <Check className="size-3.5 stroke-[3]" /> Lunas
+                                    <Check className="size-3.5 mr-1" /> Lunas
                                   </Button>
                                 </>
                               )}
@@ -451,18 +451,19 @@ function TransactionsPage() {
       </Card>
 
       {/* Notifications Ingest Feed */}
-      <Card className="neo-card border-3 border-slate-950 dark:border-emerald-500 shadow-[6px_6px_0px_0px_#000000] dark:shadow-[6px_6px_0px_0px_#10b981] bg-card">
-        <CardHeader className="flex flex-row items-center justify-between border-b-3 border-slate-950 dark:border-slate-800 pb-4">
-          <CardTitle className="font-display text-lg sm:text-xl font-black text-slate-950 dark:text-white">
+      <Card className="rounded-2xl border border-border bg-card shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 pb-5 p-5 sm:p-6">
+          <CardTitle className="text-base sm:text-lg font-bold text-foreground">
             Notifikasi Masuk
           </CardTitle>
           <Button
             size="sm"
-            className="neo-btn bg-rose-400 text-slate-950 hover:bg-rose-500 text-xs font-black"
+            variant="outline"
+            className="rounded-xl border border-border text-xs font-medium h-9 hover:bg-muted"
             onClick={() => clearTestMutation.mutate()}
             disabled={clearTestMutation.isPending}
           >
-            <Trash2 className="size-3.5 stroke-[2.5] mr-1" />
+            <Trash2 className="size-3.5 mr-1" />
             {clearTestMutation.isPending ? "Hapus…" : "Hapus Notifikasi Tes"}
           </Button>
         </CardHeader>
@@ -477,7 +478,7 @@ function TransactionsPage() {
               !text.includes("TES FACTQRIS")
             );
           }).length === 0 && (
-            <p className="py-4 text-center text-sm font-bold text-slate-500 dark:text-slate-400">
+            <p className="py-6 text-center text-xs sm:text-sm text-muted-foreground">
               Belum ada notifikasi mutasi yang diterima.
             </p>
           )}
@@ -495,20 +496,20 @@ function TransactionsPage() {
             .map((event) => (
               <div
                 key={event.id}
-                className="rounded-xl border-3 border-slate-950 dark:border-slate-800 bg-background p-3.5 sm:p-4 shadow-[3px_3px_0px_0px_#000]"
+                className="rounded-xl border border-border bg-background/50 p-4 shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-black text-slate-950 dark:text-white text-sm">
+                  <span className="font-semibold text-foreground text-sm">
                     {event.source ?? "Tidak diketahui"}
                   </span>
-                  <Badge className="bg-cyan-300 text-slate-950 font-black border-2 border-slate-950 shadow-[2px_2px_0px_0px_#000]">
+                  <Badge variant="outline" className="rounded-full font-mono text-[11px]">
                     {event.matchResult}
                   </Badge>
                 </div>
-                <p className="mt-2 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-900 p-2 rounded-lg border border-slate-300 dark:border-slate-800 break-words">
+                <p className="mt-2 text-xs font-mono text-muted-foreground bg-muted/40 p-2.5 rounded-lg border border-border break-words">
                   {event.rawText}
                 </p>
-                <p className="mt-2 text-xs font-bold text-slate-600 dark:text-slate-400">
+                <p className="mt-2 text-xs text-muted-foreground">
                   {event.parsedAmount ? formatIDR(event.parsedAmount) : "Nominal tidak terbaca"} ·{" "}
                   {formatDateTime(event.createdAt)}
                 </p>
