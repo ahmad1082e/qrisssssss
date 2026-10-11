@@ -55,8 +55,8 @@ const steps = [
   },
   {
     icon: BatteryCharging,
-    title: "6. Matikan Optimasi Baterai",
-    body: "Buka Pengaturan HP ➔ Baterai ➔ Factqris Forwarder ➔ Pilih 'Tidak Dibatasi (Unrestricted)' agar aplikasi aktif 24/7 di background.",
+    title: "6. Matikan Penghemat Baterai & Autostart",
+    body: "Pilih Penggunaan Baterai 'Tidak Dibatasi (Unrestricted)' dan aktifkan 'Mulai Otomatis / Autostart' (terutama Xiaomi/Redmi, Oppo, Vivo, Samsung). Kunci aplikasi di Recent Apps agar notifikasi terbaca seketika meski HP terkunci.",
   },
 ];
 

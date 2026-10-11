@@ -1,8 +1,11 @@
 package id.qrisku.forwarder
 
+import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -72,18 +75,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<Button>(R.id.batteryButton).setOnClickListener {
-            try {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = android.net.Uri.parse("package:$packageName")
-                }
-                startActivity(intent)
-            } catch (_: Exception) {
-                try {
-                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                } catch (_: Exception) {
-                    toast("Buka Pengaturan HP > Aplikasi > Factqris > Nonaktifkan Hemat Baterai")
-                }
-            }
+            openBatteryAndAutostartSettings()
         }
 
         findViewById<Button>(R.id.testButton).setOnClickListener { sendTest() }
@@ -94,6 +86,7 @@ class MainActivity : AppCompatActivity() {
             toast("Log aktivitas dibersihkan.")
         }
 
+        ensureServiceRunning()
         renderAccount()
         renderLog()
         checkVersion()
@@ -105,7 +98,64 @@ class MainActivity : AppCompatActivity() {
             goToLogin()
             return
         }
+        ensureServiceRunning()
         renderLog()
+    }
+
+    private fun ensureServiceRunning() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                NotificationListenerService.requestRebind(
+                    ComponentName(this, PaymentNotificationListener::class.java)
+                )
+            } catch (_: Exception) {}
+        }
+        try {
+            val intent = Intent(this, PaymentNotificationListener::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun openBatteryAndAutostartSettings() {
+        var opened = false
+        // Coba buka pengaturan Autostart (Xiaomi / Oppo / Vivo / Huawei / Samsung)
+        val autostartIntents = listOf(
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"))
+        )
+        for (intent in autostartIntents) {
+            try {
+                startActivity(intent)
+                opened = true
+                toast("Aktifkan izin Mulai Otomatis (Autostart) untuk Factqris")
+                break
+            } catch (_: Exception) {}
+        }
+
+        if (!opened) {
+            try {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                    data = android.net.Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } catch (_: Exception) {
+                    toast("Buka Pengaturan HP > Aplikasi > Factqris > Baterai > Pilih Tidak Dibatasi")
+                }
+            }
+        }
     }
 
     private fun goToLogin() {

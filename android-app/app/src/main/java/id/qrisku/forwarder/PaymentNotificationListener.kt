@@ -2,7 +2,9 @@ package id.qrisku.forwarder
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
@@ -28,10 +30,27 @@ class PaymentNotificationListener : NotificationListenerService() {
     // Fast retry config (1s, 3s, 6s) untuk anti-delay
     private val RETRY_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000)
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        showOngoingNotification()
+        return START_STICKY
+    }
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         showOngoingNotification()
         log("SYSTEM: Forwarder Service 24/7 Standby & Connected")
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        log("SYSTEM: Terputus oleh sistem Android. Menyambung kembali...")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                requestRebind(ComponentName(this, PaymentNotificationListener::class.java))
+            } catch (e: Exception) {
+                log("REBIND ERROR: ${e.message}")
+            }
+        }
     }
 
     private fun showOngoingNotification() {
