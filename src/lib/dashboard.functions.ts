@@ -40,14 +40,27 @@ export const getWorkspace = createServerFn({ method: "GET" })
       (context.claims as { email?: string } | null)?.email?.split("@")[0],
     );
 
-    const { data: key } = await supabaseAdmin
+    const { data: allKeys } = await supabaseAdmin
       .from("api_keys")
-      .select("id, label, key_prefix, webhook_url, webhook_secret, last_used_at")
+      .select("id, label, key_prefix, webhook_url, webhook_secret, last_used_at, created_at")
       .eq("merchant_id", merchant.id)
       .eq("is_active", true)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .order("created_at", { ascending: false });
+
+    // Cari timestamp last_used_at paling baru dari seluruh perangkat atau API key merchant
+    const latestLastUsedAt = allKeys?.reduce<string | null>((latest, current) => {
+      if (!current.last_used_at) return latest;
+      if (!latest) return current.last_used_at;
+      return new Date(current.last_used_at).getTime() > new Date(latest).getTime()
+        ? current.last_used_at
+        : latest;
+    }, null);
+
+    // Gunakan key yang paling aktif atau default
+    const key =
+      (latestLastUsedAt ? allKeys?.find((k) => k.last_used_at === latestLastUsedAt) : null) ??
+      allKeys?.find((k) => k.label.toLowerCase() === "default") ??
+      allKeys?.[0];
 
     const { data: invoices } = await supabaseAdmin
       .from("invoices")
@@ -78,7 +91,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
             label: key.label,
             prefix: key.key_prefix,
             webhookUrl: key.webhook_url,
-            lastUsedAt: key.last_used_at,
+            lastUsedAt: latestLastUsedAt ?? key.last_used_at,
           }
         : null,
       webhookSecret: key?.webhook_secret ?? null,

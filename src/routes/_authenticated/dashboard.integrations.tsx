@@ -50,7 +50,11 @@ function IntegrationsPage() {
   const triggerSimulation = useServerFn(simulatePayment);
   const pingWebhookFn = useServerFn(testWebhook);
 
-  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => fetchWorkspace({}) });
+  const workspace = useQuery({
+    queryKey: ["workspace"],
+    queryFn: () => fetchWorkspace({}),
+    refetchInterval: 8_000,
+  });
   const [freshKey, setFreshKey] = useState<string | null>(null);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [origin, setOrigin] = useState("");
@@ -275,11 +279,23 @@ function IntegrationsPage() {
                     : "Perangkat Standby / Menunggu Ping"}
                 </span>
               </div>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {data.apiKey?.lastUsedAt
-                  ? `Aktif ${Math.max(1, Math.round((Date.now() - new Date(data.apiKey.lastUsedAt).getTime()) / 60000))} mnt lalu`
-                  : "Belum ada koneksi"}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-muted-foreground">
+                  {data.apiKey?.lastUsedAt
+                    ? `Aktif ${Math.max(1, Math.round((Date.now() - new Date(data.apiKey.lastUsedAt).getTime()) / 60000))} mnt lalu`
+                    : "Belum ada koneksi"}
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground"
+                  onClick={() => void workspace.refetch()}
+                  disabled={workspace.isFetching}
+                >
+                  <RefreshCw className={`size-3 mr-1 ${workspace.isFetching ? "animate-spin" : ""}`} />
+                  Segarkan
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-1.5">

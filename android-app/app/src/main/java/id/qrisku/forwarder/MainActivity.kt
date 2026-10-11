@@ -86,6 +86,7 @@ class MainActivity : AppCompatActivity() {
             Prefs.setPackages(this, pkgInput.text.toString())
             toast("Pengaturan berhasil disimpan.")
             ensureServiceRunning()
+            pingServerStatus()
         }
 
         permButton.setOnClickListener {
@@ -119,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         ensureServiceRunning()
+        pingServerStatus()
         renderAccount()
         renderSystemHealth()
         renderLog()
@@ -133,8 +135,31 @@ class MainActivity : AppCompatActivity() {
         }
         applyKeepScreen(Prefs.isKeepScreenOn(this))
         ensureServiceRunning()
+        pingServerStatus()
         renderSystemHealth()
         renderLog()
+    }
+
+    private fun pingServerStatus() {
+        val license = Prefs.getLicense(this)
+        if (license.isBlank()) return
+        var base = baseUrl()
+        if (base.isBlank()) return
+
+        thread {
+            try {
+                val url = "$base/api/public/ingest/notification?key=${enc(license)}&source=HEARTBEAT&text=PING&v=${enc(appVersion())}"
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
+                    setRequestProperty("bypass-tunnel-reminder", "true")
+                }
+                conn.responseCode
+                conn.disconnect()
+            } catch (_: Exception) {}
+        }
     }
 
     private fun applyKeepScreen(on: Boolean) {

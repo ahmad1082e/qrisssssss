@@ -59,11 +59,13 @@ class PaymentNotificationListener : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         registerScreenAndIdleReceiver()
-        mainHandler.postDelayed(heartbeatRunnable, 30_000L)
+        sendHeartbeat()
+        mainHandler.postDelayed(heartbeatRunnable, HEARTBEAT_INTERVAL_MS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         showOngoingNotification()
+        sendHeartbeat()
         return START_STICKY
     }
 

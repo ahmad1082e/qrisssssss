@@ -52,6 +52,7 @@ export async function createApiKeyForMerchant(
     label: label.trim() || "Default",
     key_prefix: prefix,
     key_hash: hash,
+    last_used_at: new Date().toISOString(),
   });
   if (error) throw new Error(error.message);
   return { key, prefix };

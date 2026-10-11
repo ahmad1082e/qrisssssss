@@ -56,6 +56,12 @@ export async function loginForwarderDevice(input: {
 
   const created = await createApiKeyForMerchant(merchant.id, label);
 
+  await supabaseAdmin
+    .from("api_keys")
+    .update({ last_used_at: new Date().toISOString() })
+    .eq("merchant_id", merchant.id)
+    .eq("key_prefix", created.prefix);
+
   await auth.auth.signOut();
 
   return {
