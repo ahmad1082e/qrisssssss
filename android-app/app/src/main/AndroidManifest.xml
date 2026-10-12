@@ -46,14 +46,25 @@
                 android:value="Memantau notifikasi pembayaran QRIS dari DANA/GoPay untuk diteruskan ke server QRIS Gateway" />
         </service>
 
-        <!-- BootReceiver: aktifkan kembali listener otomatis setelah HP restart -->
+        <!-- BootReceiver: aktifkan kembali listener otomatis setelah HP restart, update aplikasi, atau colok charger -->
         <receiver
             android:name=".BootReceiver"
-            android:exported="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- RestartReceiver: resusitasi instan via AlarmManager jika service di-swipe dari Recent Apps -->
+        <receiver
+            android:name=".RestartReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="id.qrisku.forwarder.ACTION_RESTART" />
             </intent-filter>
         </receiver>
     </application>

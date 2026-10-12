@@ -294,8 +294,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderLog() {
+        val pendingCount = OfflineQueue.count(this)
+        val pendingHeader = if (pendingCount > 0) {
+            "⚠️ PERHATIAN: Ada $pendingCount transaksi di antrean lokal offline.\n(Otomatis disinkronkan ke server saat HP terhubung ke internet)\n----------------------------------------\n"
+        } else ""
         val log = Prefs.getLog(this)
-        logView.text = if (log.isBlank()) "=== [LOG AKTIVITAS KOSONG] ===" else log
+        logView.text = if (log.isBlank() && pendingCount == 0) "=== [LOG AKTIVITAS KOSONG] ===" else (pendingHeader + log)
         logScrollView.post { logScrollView.fullScroll(android.widget.ScrollView.FOCUS_UP) }
     }
 

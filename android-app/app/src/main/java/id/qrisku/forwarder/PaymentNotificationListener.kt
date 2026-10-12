@@ -1,13 +1,17 @@
 package id.qrisku.forwarder
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -29,12 +33,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
  * Service pemantau notifikasi mutasi pembayaran QRIS otomatis 24/7.
  * Dilengkapi proteksi anti-Doze, dynamic ScreenReceiver, multi-level text parser,
- * dan synchronous wake lock untuk deteksi instan saat layar HP mati/terkunci.
+ * antrean offline lokal SQLite (zero-drop), network reconnect callback,
+ * dan resusitasi AlarmManager saat aplikasi di-swipe.
  */
 class PaymentNotificationListener : NotificationListenerService() {
 
@@ -46,12 +52,16 @@ class PaymentNotificationListener : NotificationListenerService() {
     private val RETRY_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000)
 
     private var screenReceiver: BroadcastReceiver? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val isFlushingQueue = AtomicBoolean(false)
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000L // 10 menit
 
     private val heartbeatRunnable = object : Runnable {
         override fun run() {
             sendHeartbeat()
+            flushOfflineQueue()
             mainHandler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
         }
     }
@@ -59,13 +69,16 @@ class PaymentNotificationListener : NotificationListenerService() {
     override fun onCreate() {
         super.onCreate()
         registerScreenAndIdleReceiver()
+        registerNetworkCallback()
         sendHeartbeat()
+        flushOfflineQueue()
         mainHandler.postDelayed(heartbeatRunnable, HEARTBEAT_INTERVAL_MS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         showOngoingNotification()
         sendHeartbeat()
+        flushOfflineQueue()
         return START_STICKY
     }
 
@@ -73,8 +86,10 @@ class PaymentNotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         showOngoingNotification()
         registerScreenAndIdleReceiver()
+        registerNetworkCallback()
         log("SYSTEM: Forwarder Siaga 24/7 Terhubung & Aktif")
         sendHeartbeat()
+        flushOfflineQueue()
     }
 
     override fun onListenerDisconnected() {
@@ -83,10 +98,39 @@ class PaymentNotificationListener : NotificationListenerService() {
         checkAndRebind()
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        log("SYSTEM: Aplikasi di-swipe dari Recent Apps — menjadwalkan bangun otomatis")
+        scheduleImmediateRestart()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        scheduleImmediateRestart()
         mainHandler.removeCallbacks(heartbeatRunnable)
         unregisterScreenAndIdleReceiver()
+        unregisterNetworkCallback()
+    }
+
+    private fun scheduleImmediateRestart() {
+        try {
+            val intent = Intent(applicationContext, RestartReceiver::class.java).apply {
+                action = "id.qrisku.forwarder.ACTION_RESTART"
+            }
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val pi = PendingIntent.getBroadcast(applicationContext, 1002, intent, flags)
+            val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            val triggerAt = System.currentTimeMillis() + 2000L
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am?.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            } else {
+                am?.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
+        } catch (_: Exception) {}
     }
 
     private fun checkAndRebind() {
@@ -97,6 +141,33 @@ class PaymentNotificationListener : NotificationListenerService() {
                 log("REBIND ERROR: ${e.message}")
             }
         }
+    }
+
+    private fun registerNetworkCallback() {
+        if (networkCallback != null) return
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            networkCallback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    log("NET: Internet aktif — memperbarui status & menguras antrean offline")
+                    sendHeartbeat()
+                    flushOfflineQueue()
+                }
+
+                override fun onLost(network: Network) {
+                    log("NET: Sinyal / internet terputus (antrean offline siaga)")
+                }
+            }
+            cm.registerDefaultNetworkCallback(networkCallback!!)
+        } catch (_: Exception) {}
+    }
+
+    private fun unregisterNetworkCallback() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            networkCallback?.let { cm?.unregisterNetworkCallback(it) }
+            networkCallback = null
+        } catch (_: Exception) {}
     }
 
     private fun registerScreenAndIdleReceiver() {
@@ -116,6 +187,7 @@ class PaymentNotificationListener : NotificationListenerService() {
                     (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && action == PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
                 ) {
                     checkAndRebind()
+                    flushOfflineQueue()
                 }
             }
         }
@@ -186,8 +258,7 @@ class PaymentNotificationListener : NotificationListenerService() {
         recentSent[dedupKey] = now
         recentSent.entries.removeAll { now - it.value > 30_000L }
 
-        // PENTING: Kunci WakeLock secara SINKRONUS sebelum spawn background thread!
-        // Ini mencegah CPU masuk mode tidur (Doze) sebelum request HTTP terkirim saat layar mati.
+        // Kunci WakeLock secara SINKRONUS sebelum spawn background thread
         var wakeLock: PowerManager.WakeLock? = null
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -246,7 +317,6 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     private fun extractFromRemoteViews(rv: RemoteViews, target: MutableList<String>) {
         try {
-            val inflater = getSystemService(Context.LAYOUT_INFLATER_SERVICE) as LayoutInflater
             val v = rv.apply(this, null)
             collectTextViews(v, target)
         } catch (_: Exception) {}
@@ -319,14 +389,70 @@ class PaymentNotificationListener : NotificationListenerService() {
                 }
 
                 if (!success) {
-                    log("GAGAL TOTAL setelah $attempts percobaan | $pkg | $lastCode")
+                    // Masukkan ke antrean offline lokal SQLite agar 100% tidak pernah hilang
+                    val rowId = OfflineQueue.enqueue(applicationContext, license, pkg, payload)
+                    log("OFFLINE: Disimpan ke database antrean lokal (ID: $rowId). Otomatis dikirim saat internet pulih.")
+                } else {
+                    // Jika sukses terkirim, sekaligus cek apakah ada antrean tertunda lama
+                    flushOfflineQueue()
                 }
             } catch (e: Exception) {
                 log("ERROR $pkg | ${e.message}")
+                OfflineQueue.enqueue(applicationContext, license, pkg, payload)
             } finally {
                 try {
                     if (wakeLock?.isHeld == true) wakeLock.release()
                 } catch (_: Exception) {}
+            }
+        }
+    }
+
+    /** Menguras antrean mutasi yang tertunda saat HP offline */
+    private fun flushOfflineQueue() {
+        if (isFlushingQueue.get()) return
+        thread {
+            if (!isFlushingQueue.compareAndSet(false, true)) return@thread
+            try {
+                val pendingList = OfflineQueue.getPending(applicationContext, limit = 20)
+                if (pendingList.isEmpty()) return@thread
+
+                log("OFFLINE: Mengirim ${pendingList.size} transaksi dari antrean lokal...")
+                for (item in pendingList) {
+                    var base = Prefs.getBaseUrl(applicationContext).trim().trimEnd('/')
+                    if (base.isBlank()) break
+                    if (!base.startsWith("http://") && !base.startsWith("https://")) base = "http://$base"
+                    val url = "$base/api/public/ingest/notification?key=${enc(item.license)}&source=${enc(item.pkg)}&text=${enc(item.payload)}"
+
+                    try {
+                        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            connectTimeout = 8000
+                            readTimeout = 8000
+                            setRequestProperty("Connection", "Keep-Alive")
+                            setRequestProperty("Bypassed-Tunnel-Reminder", "true")
+                            setRequestProperty("bypass-tunnel-reminder", "true")
+                        }
+                        val code = conn.responseCode
+                        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                        val body = stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
+                        conn.disconnect()
+
+                        if (code in 200..299) {
+                            OfflineQueue.remove(applicationContext, item.id)
+                            log("OFFLINE OK: ID ${item.id} (${item.pkg}) terkirim (${body.take(80)})")
+                        } else {
+                            OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount)
+                            log("OFFLINE RETRY ID ${item.id} gagal ($code) — berhenti sementara")
+                            break
+                        }
+                    } catch (e: Exception) {
+                        OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount)
+                        log("OFFLINE RETRY ERROR: ${e.message}")
+                        break
+                    }
+                }
+            } finally {
+                isFlushingQueue.set(false)
             }
         }
     }
@@ -358,8 +484,11 @@ class PaymentNotificationListener : NotificationListenerService() {
                     setRequestProperty("Bypassed-Tunnel-Reminder", "true")
                     setRequestProperty("bypass-tunnel-reminder", "true")
                 }
-                conn.responseCode
+                val code = conn.responseCode
                 conn.disconnect()
+                if (code in 200..299) {
+                    flushOfflineQueue()
+                }
             } catch (_: Exception) {}
         }
     }
