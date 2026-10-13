@@ -257,6 +257,24 @@ class MainActivity : AppCompatActivity() {
                 startService(intent)
             }
         } catch (_: Exception) {}
+        schedulePeriodicWorker()
+    }
+
+    private fun schedulePeriodicWorker() {
+        try {
+            val request = androidx.work.PeriodicWorkRequestBuilder<HeartbeatWorker>(15, java.util.concurrent.TimeUnit.MINUTES)
+                .setConstraints(
+                    androidx.work.Constraints.Builder()
+                        .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+                        .build()
+                )
+                .build()
+            androidx.work.WorkManager.getInstance(applicationContext).enqueueUniquePeriodicWork(
+                "factqris_heartbeat_worker",
+                androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        } catch (_: Exception) {}
     }
 
     private fun goToLogin() {
