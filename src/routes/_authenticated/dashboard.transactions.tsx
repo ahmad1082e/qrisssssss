@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -37,6 +37,7 @@ import {
   listNotificationEvents,
   markInvoicePaidManually,
 } from "@/lib/dashboard.functions";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
   component: TransactionsPage,
@@ -97,14 +98,40 @@ function TransactionsPage() {
   const invoices = useQuery({
     queryKey: ["invoices", filter],
     queryFn: () => fetchInvoices({ data: { status: filter } }),
-    refetchInterval: 10000,
+    refetchInterval: 2500,
   });
 
   const events = useQuery({
     queryKey: ["notification-events"],
     queryFn: () => fetchEvents({}),
-    refetchInterval: 15000,
+    refetchInterval: 3000,
   });
+
+  // Realtime subscription via Supabase untuk update instan tanpa menunggu polling
+  useEffect(() => {
+    const channel = supabase
+      .channel("transactions-live-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "invoices" },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+          void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "notification_events" },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["notification-events"] });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
 
   const mutation = useMutation({
     mutationFn: (invoiceId: string) => markPaid({ data: { invoiceId } }),

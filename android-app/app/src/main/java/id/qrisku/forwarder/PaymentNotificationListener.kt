@@ -25,9 +25,7 @@ import android.view.ViewGroup
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
-import java.io.BufferedReader
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.Request
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -357,18 +355,17 @@ class PaymentNotificationListener : NotificationListenerService() {
                 val attempts = 1 + RETRY_DELAYS_MS.size
                 for (attempt in 1..attempts) {
                     try {
-                        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                            requestMethod = "GET"
-                            connectTimeout = 8000
-                            readTimeout = 8000
-                            setRequestProperty("Connection", "Keep-Alive")
-                            setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                            setRequestProperty("bypass-tunnel-reminder", "true")
+                        val request = Request.Builder()
+                            .url(url)
+                            .header("Connection", "Keep-Alive")
+                            .header("Bypassed-Tunnel-Reminder", "true")
+                            .header("bypass-tunnel-reminder", "true")
+                            .build()
+
+                        ApiClient.client.newCall(request).execute().use { response ->
+                            lastCode = response.code
+                            lastBody = response.body?.string() ?: ""
                         }
-                        lastCode = conn.responseCode
-                        val stream = if (lastCode in 200..299) conn.inputStream else conn.errorStream
-                        lastBody = stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
-                        conn.disconnect()
 
                         if (lastCode in 200..299) {
                             success = true
@@ -424,18 +421,19 @@ class PaymentNotificationListener : NotificationListenerService() {
                     val url = "$base/api/public/ingest/notification?key=${enc(item.license)}&source=${enc(item.pkg)}&text=${enc(item.payload)}"
 
                     try {
-                        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                            requestMethod = "GET"
-                            connectTimeout = 8000
-                            readTimeout = 8000
-                            setRequestProperty("Connection", "Keep-Alive")
-                            setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                            setRequestProperty("bypass-tunnel-reminder", "true")
+                        val request = Request.Builder()
+                            .url(url)
+                            .header("Connection", "Keep-Alive")
+                            .header("Bypassed-Tunnel-Reminder", "true")
+                            .header("bypass-tunnel-reminder", "true")
+                            .build()
+
+                        var code = -1
+                        var body = ""
+                        ApiClient.client.newCall(request).execute().use { res ->
+                            code = res.code
+                            body = res.body?.string() ?: ""
                         }
-                        val code = conn.responseCode
-                        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                        val body = stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
-                        conn.disconnect()
 
                         if (code in 200..299) {
                             OfflineQueue.remove(applicationContext, item.id)
@@ -477,17 +475,17 @@ class PaymentNotificationListener : NotificationListenerService() {
                                  status == BatteryManager.BATTERY_STATUS_FULL
 
                 val url = "$base/api/public/ingest/notification?key=${enc(license)}&source=HEARTBEAT&text=PING&battery=$batteryPct&charging=$isCharging"
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
-                }
-                val code = conn.responseCode
-                conn.disconnect()
-                if (code in 200..299) {
-                    flushOfflineQueue()
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Connection", "Keep-Alive")
+                    .header("Bypassed-Tunnel-Reminder", "true")
+                    .header("bypass-tunnel-reminder", "true")
+                    .build()
+
+                ApiClient.client.newCall(request).execute().use { res ->
+                    if (res.isSuccessful) {
+                        flushOfflineQueue()
+                    }
                 }
             } catch (_: Exception) {}
         }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -26,6 +26,7 @@ import {
   getWorkspace,
   listInvoices,
 } from "@/lib/dashboard.functions";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/_authenticated/dashboard/")({
   component: DashboardOverview,
@@ -42,11 +43,39 @@ function DashboardOverview() {
   const [description, setDescription] = useState("");
   const [customerName, setCustomerName] = useState("");
 
-  const workspace = useQuery({ queryKey: ["workspace"], queryFn: () => fetchWorkspace({}) });
+  const workspace = useQuery({
+    queryKey: ["workspace"],
+    queryFn: () => fetchWorkspace({}),
+    refetchInterval: 3000,
+  });
   const invoices = useQuery({
     queryKey: ["invoices", "ALL"],
     queryFn: () => fetchInvoices({ data: { status: "ALL" } }),
+    refetchInterval: 3000,
   });
+
+  // Realtime subscription via Supabase untuk deteksi instan pembayaran lunas
+  useEffect(() => {
+    const channel = supabase
+      .channel("dashboard-realtime-invoices")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "invoices",
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+          void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [queryClient]);
 
   const mutation = useMutation({
     mutationFn: (input: { amount: number; description: string; customerName: string }) =>

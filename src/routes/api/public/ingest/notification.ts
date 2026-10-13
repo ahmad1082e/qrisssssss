@@ -23,6 +23,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const secHeaders = {
           "X-Content-Type-Options": "nosniff",
           "X-Frame-Options": "DENY",
+          "Connection": "keep-alive",
+          "Keep-Alive": "timeout=60, max=1000",
         };
 
         const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
@@ -93,6 +95,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const secHeaders = {
           "X-Content-Type-Options": "nosniff",
           "X-Frame-Options": "DENY",
+          "Connection": "keep-alive",
+          "Keep-Alive": "timeout=60, max=1000",
         };
 
         const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";

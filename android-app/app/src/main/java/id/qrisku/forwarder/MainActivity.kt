@@ -14,10 +14,8 @@ import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import okhttp3.Request
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import kotlin.concurrent.thread
 
@@ -149,15 +147,13 @@ class MainActivity : AppCompatActivity() {
         thread {
             try {
                 val url = "$base/api/public/ingest/notification?key=${enc(license)}&source=HEARTBEAT&text=PING&v=${enc(appVersion())}"
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
-                }
-                conn.responseCode
-                conn.disconnect()
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Connection", "Keep-Alive")
+                    .header("Bypassed-Tunnel-Reminder", "true")
+                    .header("bypass-tunnel-reminder", "true")
+                    .build()
+                ApiClient.client.newCall(request).execute().close()
             } catch (_: Exception) {}
         }
     }
@@ -310,15 +306,12 @@ class MainActivity : AppCompatActivity() {
         if (base.isBlank()) return
         thread {
             val text = try {
-                val conn = (URL("$base/api/public/app-version").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 12000
-                    readTimeout = 12000
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
-                }
-                val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
-                conn.disconnect()
+                val req = Request.Builder()
+                    .url("$base/api/public/app-version")
+                    .header("Bypassed-Tunnel-Reminder", "true")
+                    .header("bypass-tunnel-reminder", "true")
+                    .build()
+                val body = ApiClient.client.newCall(req).execute().use { it.body?.string() ?: "" }
                 val server = JSONObject(body).optString("version", "?")
                 if (server == local) "Versi APK v$local (Sinkron Server)"
                 else "Versi APK v$local (Server v$server)"
@@ -348,19 +341,18 @@ class MainActivity : AppCompatActivity() {
 
         thread {
             val result = try {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
+                val req = Request.Builder()
+                    .url(url)
+                    .header("Connection", "Keep-Alive")
+                    .header("Bypassed-Tunnel-Reminder", "true")
+                    .header("bypass-tunnel-reminder", "true")
+                    .build()
+                var code = -1
+                var body = ""
+                ApiClient.client.newCall(req).execute().use { res ->
+                    code = res.code
+                    body = res.body?.string() ?: ""
                 }
-                val code = conn.responseCode
-                val body = try {
-                    val s = if (code in 200..299) conn.inputStream else conn.errorStream
-                    s?.bufferedReader()?.use(BufferedReader::readText) ?: ""
-                } catch (_: Exception) { "" }
-                conn.disconnect()
                 "TEST $code | ${body.take(200)}"
             } catch (e: Exception) {
                 "TEST ERROR | ${e.message}"
