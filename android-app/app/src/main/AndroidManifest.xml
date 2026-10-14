@@ -33,6 +33,15 @@
             android:exported="false" />
 
         <service
+            android:name=".ForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Sinkronisasi mutasi pembayaran QRIS real-time ke gateway server" />
+        </service>
+
+        <service
             android:name=".PaymentNotificationListener"
             android:exported="true"
             android:label="@string/app_name"

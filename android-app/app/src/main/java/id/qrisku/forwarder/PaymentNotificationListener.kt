@@ -256,11 +256,11 @@ class PaymentNotificationListener : NotificationListenerService() {
         recentSent[dedupKey] = now
         recentSent.entries.removeAll { now - it.value > 30_000L }
 
-        // Kunci WakeLock secara SINKRONUS sebelum spawn background thread
+        // Kunci WakeLock secara SINKRONUS sebelum spawn background thread (standar Casaku)
         var wakeLock: PowerManager.WakeLock? = null
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Factqris::NotificationWakeLock")
+            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Factqris::ListenerWakeLock")
             wakeLock?.acquire(30_000L)
         } catch (_: Exception) {}
 
@@ -388,7 +388,8 @@ class PaymentNotificationListener : NotificationListenerService() {
                 if (!success) {
                     // Masukkan ke antrean offline lokal SQLite agar 100% tidak pernah hilang
                     val rowId = OfflineQueue.enqueue(applicationContext, license, pkg, payload)
-                    log("OFFLINE: Disimpan ke database antrean lokal (ID: $rowId). Otomatis dikirim saat internet pulih.")
+                    log("OFFLINE: Disimpan ke database antrean lokal (ID: $rowId). Memulai sinkronisasi cepat...")
+                    ForegroundService.triggerFastQueueDrain(applicationContext)
                 } else {
                     // Jika sukses terkirim, sekaligus cek apakah ada antrean tertunda lama
                     flushOfflineQueue()
@@ -396,6 +397,7 @@ class PaymentNotificationListener : NotificationListenerService() {
             } catch (e: Exception) {
                 log("ERROR $pkg | ${e.message}")
                 OfflineQueue.enqueue(applicationContext, license, pkg, payload)
+                ForegroundService.triggerFastQueueDrain(applicationContext)
             } finally {
                 try {
                     if (wakeLock?.isHeld == true) wakeLock.release()

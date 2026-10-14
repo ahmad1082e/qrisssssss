@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         renderSystemHealth()
         renderLog()
         checkVersion()
+        checkBatteryOptimizationDialog()
     }
 
     override fun onResume() {
@@ -241,7 +242,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun checkBatteryOptimizationDialog() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("Konfigurasi Anti Delay (Standar Casaku)")
+                    .setMessage("Agar Factqris Gateway dapat memantau pembayaran QRIS 24/7 secara instan tanpa delay saat layar HP mati, mohon nonaktifkan Optimasi Baterai untuk aplikasi ini (pilih 'Tidak Dibatasi / Unrestricted').")
+                    .setPositiveButton("Buka Pengaturan") { _, _ ->
+                        requestIgnoreBatteryOptimizations()
+                    }
+                    .setNegativeButton("Nanti", null)
+                    .show()
+            }
+        }
+    }
+
     private fun ensureServiceRunning() {
+        ForegroundService.start(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 NotificationListenerService.requestRebind(
@@ -304,7 +322,7 @@ class MainActivity : AppCompatActivity() {
         else
             "Status: Siaga 24/7 Aktif"
 
-        accountSubView.text = "Layanan aktif di latar belakang dan siap meneruskan mutasi QRIS."
+        accountSubView.text = "Layanan aktif menyinkronkan transaksi pembayaran QRIS secara real-time"
     }
 
     private fun renderLog() {
