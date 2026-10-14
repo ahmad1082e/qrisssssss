@@ -173,6 +173,7 @@ class ForegroundService : Service() {
                         if (success) {
                             OfflineQueue.remove(applicationContext, item.id)
                             Prefs.appendLog(applicationContext, "SYNC OK: ID ${item.id} (${item.pkg}) sukses terkirim ke server.")
+                            playPaymentChime()
                         } else {
                             OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount)
                             allSucceededThisPass = false
@@ -278,6 +279,15 @@ class ForegroundService : Service() {
         } catch (_: Exception) {}
     }
 
+    private fun playPaymentChime() {
+        try {
+            val soundUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = android.media.RingtoneManager.getRingtone(applicationContext, soundUri)
+            ringtone?.play()
+        } catch (_: Exception) {}
+    }
+
     private fun enc(v: String): String =
         try { URLEncoder.encode(v, "UTF-8") } catch (_: Exception) { v }
 }
+

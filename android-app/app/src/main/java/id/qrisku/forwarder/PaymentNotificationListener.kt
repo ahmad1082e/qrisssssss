@@ -371,6 +371,9 @@ class PaymentNotificationListener : NotificationListenerService() {
                             success = true
                             if (attempt > 1) log("RETRY OK (ke-$attempt) $pkg | ${lastBody.take(120)}")
                             else log("$lastCode $pkg | ${payload.take(80)} | ${lastBody.take(160)}")
+                            if (lastBody.contains("\"matched\":true") || lastBody.contains("\"ok\":true")) {
+                                playPaymentChime()
+                            }
                             break
                         } else {
                             log("ATTEMPT $attempt GAGAL ($lastCode) $pkg | ${lastBody.take(100)}")
@@ -495,8 +498,17 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     private fun enc(v: String) = URLEncoder.encode(v, "UTF-8")
 
+    private fun playPaymentChime() {
+        try {
+            val soundUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = android.media.RingtoneManager.getRingtone(applicationContext, soundUri)
+            ringtone?.play()
+        } catch (_: Exception) {}
+    }
+
     private fun log(line: String) {
         val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         Prefs.appendLog(applicationContext, "[$ts] $line")
     }
 }
+
