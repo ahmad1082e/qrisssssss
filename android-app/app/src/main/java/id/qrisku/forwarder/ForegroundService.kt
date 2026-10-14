@@ -96,7 +96,6 @@ class ForegroundService : Service() {
         instance = null
         mainHandler.removeCallbacks(monitorRunnable)
         unregisterNetworkCallback()
-        scheduleImmediateRestart()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

@@ -267,14 +267,6 @@ class MainActivity : AppCompatActivity() {
                 )
             } catch (_: Exception) {}
         }
-        try {
-            val intent = Intent(this, PaymentNotificationListener::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent)
-            } else {
-                startService(intent)
-            }
-        } catch (_: Exception) {}
         schedulePeriodicWorker()
     }
 

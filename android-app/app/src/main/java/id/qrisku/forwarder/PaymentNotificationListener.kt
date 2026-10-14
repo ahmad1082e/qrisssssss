@@ -74,7 +74,6 @@ class PaymentNotificationListener : NotificationListenerService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        showOngoingNotification()
         sendHeartbeat()
         flushOfflineQueue()
         return START_STICKY
@@ -82,7 +81,6 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        showOngoingNotification()
         registerScreenAndIdleReceiver()
         registerNetworkCallback()
         log("SYSTEM: Forwarder Siaga 24/7 Terhubung & Aktif")
@@ -98,37 +96,14 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        log("SYSTEM: Aplikasi di-swipe dari Recent Apps — menjadwalkan bangun otomatis")
-        scheduleImmediateRestart()
+        log("SYSTEM: Aplikasi di-swipe dari Recent Apps (kunci gembok di Recent Apps agar tidak terhenti)")
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        scheduleImmediateRestart()
         mainHandler.removeCallbacks(heartbeatRunnable)
         unregisterScreenAndIdleReceiver()
         unregisterNetworkCallback()
-    }
-
-    private fun scheduleImmediateRestart() {
-        try {
-            val intent = Intent(applicationContext, RestartReceiver::class.java).apply {
-                action = "id.qrisku.forwarder.ACTION_RESTART"
-            }
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
-            val pi = PendingIntent.getBroadcast(applicationContext, 1002, intent, flags)
-            val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            val triggerAt = System.currentTimeMillis() + 2000L
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am?.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-            } else {
-                am?.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-            }
-        } catch (_: Exception) {}
     }
 
     private fun checkAndRebind() {
@@ -199,36 +174,6 @@ class PaymentNotificationListener : NotificationListenerService() {
             screenReceiver?.let { unregisterReceiver(it) }
             screenReceiver = null
         } catch (_: Exception) {}
-    }
-
-    private fun showOngoingNotification() {
-        try {
-            val channelId = "factqris_ongoing_channel"
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(
-                    channelId,
-                    "Factqris Standby Service",
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = "Layanan pemantau notifikasi mutasi QRIS otomatis 24 jam"
-                    setShowBadge(false)
-                }
-                nm.createNotificationChannel(channel)
-            }
-
-            val notif = NotificationCompat.Builder(this, channelId)
-                .setSmallIcon(R.mipmap.ic_launcher_round)
-                .setContentTitle("Factqris Forwarder 24/7 Aktif")
-                .setContentText("Siaga meneruskan notifikasi pembayaran QRIS ke server...")
-                .setOngoing(true)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .build()
-
-            startForeground(1001, notif)
-        } catch (e: Exception) {
-            log("NOTIF ERROR: ${e.message}")
-        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
