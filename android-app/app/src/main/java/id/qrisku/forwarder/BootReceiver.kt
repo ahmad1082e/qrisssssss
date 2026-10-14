@@ -37,7 +37,12 @@ class BootReceiver : BroadcastReceiver() {
             }
 
             try {
-                ForegroundService.start(context)
+                val serviceIntent = Intent(context, PaymentNotificationListener::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(serviceIntent)
+                } else {
+                    context.startService(serviceIntent)
+                }
             } catch (_: Exception) {}
         }
     }

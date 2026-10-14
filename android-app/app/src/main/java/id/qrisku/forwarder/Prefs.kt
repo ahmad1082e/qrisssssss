@@ -12,7 +12,7 @@ object Prefs {
     private const val KEY_STORE = "store_name"
 
     const val DEFAULT_BASE_URL = ""
-    const val DEFAULT_PACKAGES = "id.dana,com.gojek.app,ovo.id,com.dana.id,com.bca,id.co.bri.brimo,com.jago.digitalBanking,com.shopee.id,com.telkom.tracencare,com.bca.msb,com.gojek.gopaymerchant,com.shopeepay.merchant.id,id.co.bankmandiri.livin,com.bankmandiri.mandiriglobal,com.seabank.mobile,com.bca.mybca,id.co.bsi.mobile,com.permata.mobile,com.cimbniaga.octomobile,id.co.linkaja"
+    const val DEFAULT_PACKAGES = "id.dana,com.gojek.app,ovo.id,com.dana.id,com.bca,id.co.bri.brimo,com.jago.digitalBanking,com.shopee.id,com.telkom.tracencare,com.bca.msb,com.gojek.gopaymerchant,com.shopeepay.merchant.id,id.co.bankmandiri.livin,com.bankmandiri.mandiriglobal"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 

@@ -130,26 +130,6 @@ function DashboardOverview() {
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Ringkasan pembayaran QRIS dinamis dan transaksi kamu.
           </p>
-          <div className="flex items-center gap-2 mt-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              {workspace.data?.apiKey?.lastUsedAt && Date.now() - new Date(workspace.data.apiKey.lastUsedAt).getTime() < 10 * 60 * 1000 ? (
-                <>
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                </>
-              ) : (
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-muted-foreground/40" />
-              )}
-            </span>
-            <span className="text-xs font-medium text-foreground">
-              {workspace.data?.apiKey?.lastUsedAt && Date.now() - new Date(workspace.data.apiKey.lastUsedAt).getTime() < 10 * 60 * 1000
-                ? `Forwarder HP: Terhubung & Siaga (${Math.max(1, Math.round((Date.now() - new Date(workspace.data.apiKey.lastUsedAt).getTime()) / 60000))} mnt lalu)`
-                : "Forwarder HP: Menunggu Koneksi APK"}
-            </span>
-            <Link to="/dashboard/integrations" className="text-[11px] text-emerald-600 hover:underline dark:text-emerald-400 font-medium ml-1">
-              (Detail Perangkat →)
-            </Link>
-          </div>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
