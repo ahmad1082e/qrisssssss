@@ -109,7 +109,12 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           );
         }
 
-        const licenseKey = readBearerKey(request) || request.headers.get("x-license-key");
+        const url = new URL(request.url);
+        const licenseKey = (
+          readBearerKey(request) ||
+          request.headers.get("x-license-key") ||
+          (url.searchParams.get("key") ?? "")
+        ).trim();
         if (!licenseKey) {
           return Response.json({ error: "License key tidak ada." }, { status: 401, headers: secHeaders });
         }
