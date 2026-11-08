@@ -1844,3 +1844,44 @@ export const sendDailySummaryNotification = createServerFn({ method: "POST" })
 
     return { ok: true, latencyMs: result.latencyMs };
   });
+
+export const getJoyIntelligenceOverview = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { timeframe?: "DAILY" | "WEEKLY" | "MONTHLY" } | undefined) =>
+    z
+      .object({
+        timeframe: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).optional(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { computeJoyIntelligence } = await import("@/lib/intelligence.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const overview = await computeJoyIntelligence(merchant.id, data.timeframe ?? "WEEKLY");
+    return overview;
+  });
+
+export const askJoyIntelligence = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { question: string; timeframe?: "DAILY" | "WEEKLY" | "MONTHLY" }) =>
+    z
+      .object({
+        question: z.string().min(2).max(500),
+        timeframe: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { askJoyIntelligenceChat } = await import("@/lib/intelligence.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const answer = await askJoyIntelligenceChat(
+      merchant.id,
+      data.question,
+      data.timeframe ?? "WEEKLY",
+    );
+    return answer;
+  });

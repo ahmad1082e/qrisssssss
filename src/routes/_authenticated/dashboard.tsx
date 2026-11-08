@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
+  Sparkles,
   Store,
 } from "lucide-react";
 
@@ -30,6 +31,7 @@ const NAV = [
   { to: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
   { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
   { to: "/dashboard/qris", label: "QRIS Gateway", icon: QrCode },
+  { to: "/dashboard/intelligence", label: "Joy Intelligence", icon: Sparkles },
   { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
   { to: "/dashboard/integrations", label: "Developer & API", icon: Code2 },
   { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },

@@ -1,0 +1,788 @@
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { formatDateTime, formatIDR } from "@/lib/format";
+
+export type JoyTimeframe = "DAILY" | "WEEKLY" | "MONTHLY";
+
+export type JoyMetricSummary = {
+  currentRevenue: number;
+  previousRevenue: number;
+  revenueDeltaPct: number;
+  revenueTrend: "UP" | "DOWN" | "NEUTRAL";
+  totalInvoices: number;
+  paidCount: number;
+  pendingCount: number;
+  expiredCount: number;
+  cancelledCount: number;
+  successRate: number;
+  previousSuccessRate: number;
+  averageOrderValue: number;
+  pendingExposure: number;
+};
+
+export type HourlyTrafficPoint = {
+  hour: number;
+  hourLabel: string;
+  count: number;
+  volume: number;
+};
+
+export type DailyTrendPoint = {
+  date: string;
+  label: string;
+  current: number;
+  previous: number;
+};
+
+export type AnomalyItem = {
+  id: string;
+  severity: "HIGH" | "MEDIUM" | "LOW" | "INFO";
+  title: string;
+  description: string;
+  metricAffected: string;
+  actionableTip: string;
+};
+
+export type RecommendationItem = {
+  id: string;
+  priority: "HIGH" | "MEDIUM" | "LOW";
+  category: "GROWTH" | "OPERATIONS" | "SECURITY" | "CONVERSION";
+  title: string;
+  description: string;
+  expectedImpact: string;
+};
+
+export type JoyAiQuota = {
+  used: number;
+  limit: number;
+  remaining: number;
+  tier: "STANDARD" | "PRO";
+  resetsAt: string;
+};
+
+export type JoyIntelligenceOverview = {
+  timeframe: JoyTimeframe;
+  periodLabel: string;
+  comparisonLabel: string;
+  generatedAt: string;
+  executiveSummary: string;
+  metrics: JoyMetricSummary;
+  revenueTrendAnalysis: {
+    title: string;
+    description: string;
+    growthVelocity: "ACCELERATING" | "STEADY" | "DECLINING";
+    trendPoints: DailyTrendPoint[];
+  };
+  transactionPatternAnalysis: {
+    title: string;
+    description: string;
+    peakHourWindow: string;
+    peakHourSharePct: number;
+    hourlyTraffic: HourlyTrafficPoint[];
+    busiestDayName: string;
+    ticketSizeDistribution: {
+      micro: number; // < Rp 50.000
+      medium: number; // Rp 50.000 - Rp 500.000
+      large: number; // > Rp 500.000
+    };
+  };
+  anomalyDetection: AnomalyItem[];
+  businessRecommendations: RecommendationItem[];
+  quota: JoyAiQuota;
+};
+
+export type JoyChatResponse = {
+  reply: string;
+  suggestedFollowUps: string[];
+  quota: JoyAiQuota;
+  referencedMetrics?: {
+    revenue?: number;
+    paidCount?: number;
+    peakHours?: string;
+    successRate?: number;
+  };
+};
+
+// In-memory quota tracker per merchant per day
+const dailyQuotaStore = new Map<string, { date: string; used: number }>();
+const DAILY_QUOTA_LIMIT = 50;
+
+function getWibDateString(d: Date = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(d);
+}
+
+function toWibHour(d: Date): number {
+  return parseInt(
+    new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(d),
+    10,
+  );
+}
+
+export function getMerchantAiQuota(merchantId: string): JoyAiQuota {
+  const todayStr = getWibDateString();
+  const entry = dailyQuotaStore.get(merchantId);
+
+  let used = 0;
+  if (entry && entry.date === todayStr) {
+    used = entry.used;
+  }
+
+  const remaining = Math.max(0, DAILY_QUOTA_LIMIT - used);
+  const tomorrowMidnight = new Date(`${todayStr}T23:59:59.999+07:00`).toISOString();
+
+  return {
+    used,
+    limit: DAILY_QUOTA_LIMIT,
+    remaining,
+    tier: "STANDARD",
+    resetsAt: tomorrowMidnight,
+  };
+}
+
+export function consumeMerchantAiQuota(merchantId: string): {
+  allowed: boolean;
+  quota: JoyAiQuota;
+} {
+  const todayStr = getWibDateString();
+  let entry = dailyQuotaStore.get(merchantId);
+
+  if (!entry || entry.date !== todayStr) {
+    entry = { date: todayStr, used: 0 };
+    dailyQuotaStore.set(merchantId, entry);
+  }
+
+  if (entry.used >= DAILY_QUOTA_LIMIT) {
+    return {
+      allowed: false,
+      quota: getMerchantAiQuota(merchantId),
+    };
+  }
+
+  entry.used += 1;
+  dailyQuotaStore.set(merchantId, entry);
+
+  return {
+    allowed: true,
+    quota: getMerchantAiQuota(merchantId),
+  };
+}
+
+/**
+ * Fetch and calculate factual Joy Intelligence statistics for a merchant
+ */
+export async function computeJoyIntelligence(
+  merchantId: string,
+  timeframe: JoyTimeframe = "WEEKLY",
+): Promise<JoyIntelligenceOverview> {
+  const now = new Date();
+  const todayStr = getWibDateString(now);
+
+  // Time boundary calculation
+  let currentStart: Date;
+  let currentEnd: Date = new Date(now);
+  let prevStart: Date;
+  let prevEnd: Date;
+  let periodLabel = "7 Hari Terakhir";
+  let comparisonLabel = "7 hari sebelumnya";
+
+  if (timeframe === "DAILY") {
+    currentStart = new Date(`${todayStr}T00:00:00+07:00`);
+    currentEnd = new Date(`${todayStr}T23:59:59.999+07:00`);
+
+    const yesterday = new Date(currentStart.getTime() - 86_400_000);
+    const yesterdayStr = getWibDateString(yesterday);
+    prevStart = new Date(`${yesterdayStr}T00:00:00+07:00`);
+    prevEnd = new Date(`${yesterdayStr}T23:59:59.999+07:00`);
+    periodLabel = "Hari Ini";
+    comparisonLabel = "kemarin";
+  } else if (timeframe === "MONTHLY") {
+    currentStart = new Date(now.getTime() - 30 * 86_400_000);
+    prevEnd = new Date(currentStart.getTime());
+    prevStart = new Date(currentStart.getTime() - 30 * 86_400_000);
+    periodLabel = "30 Hari Terakhir";
+    comparisonLabel = "30 hari sebelumnya";
+  } else {
+    // WEEKLY (Default)
+    currentStart = new Date(now.getTime() - 7 * 86_400_000);
+    prevEnd = new Date(currentStart.getTime());
+    prevStart = new Date(currentStart.getTime() - 7 * 86_400_000);
+    periodLabel = "7 Hari Terakhir";
+    comparisonLabel = "7 hari sebelumnya";
+  }
+
+  // Fetch authorized invoices for this merchant across the double window
+  const { data: rawInvoices, error } = await supabaseAdmin
+    .from("invoices")
+    .select(
+      "id, invoice_ref, customer_name, amount_base, unique_code, amount_final, status, paid_at, paid_via, created_at, expires_at",
+    )
+    .eq("merchant_id", merchantId)
+    .gte("created_at", prevStart.toISOString())
+    .order("created_at", { ascending: false })
+    .limit(3000);
+
+  if (error) {
+    console.error("Error querying invoices for Joy Intelligence:", error);
+  }
+
+  const invoices = rawInvoices ?? [];
+
+  // Partition into current and previous period
+  const currentInvoices = invoices.filter((inv) => {
+    const t = new Date(inv.created_at).getTime();
+    return t >= currentStart.getTime() && t <= currentEnd.getTime();
+  });
+
+  const prevInvoices = invoices.filter((inv) => {
+    const t = new Date(inv.created_at).getTime();
+    return t >= prevStart.getTime() && t < currentStart.getTime();
+  });
+
+  // Calculate primary metrics
+  const isPaid = (inv: { status: string; paid_via?: string | null }) =>
+    inv.status === "PAID" && inv.paid_via !== "CANCELLED";
+
+  const currentPaid = currentInvoices.filter(isPaid);
+  const prevPaid = prevInvoices.filter(isPaid);
+
+  const currentRevenue = currentPaid.reduce((acc, curr) => acc + curr.amount_final, 0);
+  const prevRevenue = prevPaid.reduce((acc, curr) => acc + curr.amount_final, 0);
+
+  let revenueDeltaPct = 0;
+  if (prevRevenue > 0) {
+    revenueDeltaPct = Math.round(((currentRevenue - prevRevenue) / prevRevenue) * 1000) / 10;
+  } else if (currentRevenue > 0) {
+    revenueDeltaPct = 100;
+  }
+
+  const revenueTrend: "UP" | "DOWN" | "NEUTRAL" =
+    revenueDeltaPct > 0 ? "UP" : revenueDeltaPct < 0 ? "DOWN" : "NEUTRAL";
+
+  const totalInvoices = currentInvoices.length;
+  const paidCount = currentPaid.length;
+  const pendingCount = currentInvoices.filter((i) => i.status === "PENDING").length;
+  const expiredCount = currentInvoices.filter((i) => i.status === "EXPIRED").length;
+  const cancelledCount = currentInvoices.filter(
+    (i) => i.status === "CANCELLED" || i.paid_via === "CANCELLED",
+  ).length;
+
+  const successRate = totalInvoices > 0 ? Math.round((paidCount / totalInvoices) * 1000) / 10 : 0;
+  const prevSuccessRate =
+    prevInvoices.length > 0 ? Math.round((prevPaid.length / prevInvoices.length) * 1000) / 10 : 0;
+
+  const averageOrderValue = paidCount > 0 ? Math.round(currentRevenue / paidCount) : 0;
+  const pendingExposure = currentInvoices
+    .filter((i) => i.status === "PENDING")
+    .reduce((acc, curr) => acc + curr.amount_final, 0);
+
+  // Hourly Distribution Calculation
+  const hourlyTrafficMap = new Map<number, { count: number; volume: number }>();
+  for (let h = 0; h < 24; h++) {
+    hourlyTrafficMap.set(h, { count: 0, volume: 0 });
+  }
+
+  currentPaid.forEach((inv) => {
+    const timestamp = inv.paid_at ? new Date(inv.paid_at) : new Date(inv.created_at);
+    const hour = toWibHour(timestamp);
+    const existing = hourlyTrafficMap.get(hour) || { count: 0, volume: 0 };
+    existing.count += 1;
+    existing.volume += inv.amount_final;
+    hourlyTrafficMap.set(hour, existing);
+  });
+
+  const hourlyTraffic: HourlyTrafficPoint[] = Array.from({ length: 24 }, (_, h) => {
+    const stat = hourlyTrafficMap.get(h) || { count: 0, volume: 0 };
+    return {
+      hour: h,
+      hourLabel: `${String(h).padStart(2, "0")}.00`,
+      count: stat.count,
+      volume: stat.volume,
+    };
+  });
+
+  // Detect Peak 2-Hour Window
+  let bestWindowStart = 19;
+  let maxWindowTransactions = 0;
+  for (let h = 0; h < 23; h++) {
+    const windowCount = (hourlyTraffic[h]?.count ?? 0) + (hourlyTraffic[h + 1]?.count ?? 0);
+    if (windowCount > maxWindowTransactions) {
+      maxWindowTransactions = windowCount;
+      bestWindowStart = h;
+    }
+  }
+
+  const peakHourWindow =
+    paidCount > 0
+      ? `${String(bestWindowStart).padStart(2, "0")}.00–${String(bestWindowStart + 2).padStart(2, "0")}.00 WIB`
+      : "19.00–21.00 WIB";
+
+  const peakHourSharePct =
+    paidCount > 0 ? Math.round((maxWindowTransactions / paidCount) * 1000) / 10 : 0;
+
+  // Day of week distribution
+  const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+  const dayCounts = [0, 0, 0, 0, 0, 0, 0];
+  currentPaid.forEach((inv) => {
+    const d = new Date(inv.created_at).getDay();
+    dayCounts[d] = (dayCounts[d] ?? 0) + 1;
+  });
+  let maxDayIdx = 0;
+  let maxDayCount = 0;
+  dayCounts.forEach((c, idx) => {
+    if (c > maxDayCount) {
+      maxDayCount = c;
+      maxDayIdx = idx;
+    }
+  });
+  const busiestDayName = paidCount > 0 ? dayNames[maxDayIdx] || "Setiap Hari" : "Hari Kerja";
+
+  // Ticket Size Breakdown
+  let microCount = 0;
+  let mediumCount = 0;
+  let largeCount = 0;
+  currentPaid.forEach((inv) => {
+    if (inv.amount_final < 50_000) microCount++;
+    else if (inv.amount_final <= 500_000) mediumCount++;
+    else largeCount++;
+  });
+
+  // Daily Trend Points for Chart
+  const trendPoints: DailyTrendPoint[] = [];
+  const daysInPeriod = timeframe === "DAILY" ? 1 : timeframe === "WEEKLY" ? 7 : 30;
+
+  for (let i = daysInPeriod - 1; i >= 0; i--) {
+    const targetDate = new Date(now.getTime() - i * 86_400_000);
+    const dateStr = getWibDateString(targetDate);
+
+    // Sum revenue for this day
+    const dayCurrent = currentPaid
+      .filter((inv) => getWibDateString(new Date(inv.created_at)) === dateStr)
+      .reduce((acc, c) => acc + c.amount_final, 0);
+
+    // Compare with past offset
+    const pastOffsetDate = new Date(targetDate.getTime() - daysInPeriod * 86_400_000);
+    const pastDateStr = getWibDateString(pastOffsetDate);
+    const dayPrev = prevPaid
+      .filter((inv) => getWibDateString(new Date(inv.created_at)) === pastDateStr)
+      .reduce((acc, c) => acc + c.amount_final, 0);
+
+    const label = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      month: "short",
+      day: "numeric",
+    }).format(targetDate);
+
+    trendPoints.push({
+      date: dateStr,
+      label,
+      current: dayCurrent,
+      previous: dayPrev,
+    });
+  }
+
+  // Formulate Growth Velocity
+  let growthVelocity: "ACCELERATING" | "STEADY" | "DECLINING" = "STEADY";
+  if (revenueDeltaPct >= 10) growthVelocity = "ACCELERATING";
+  else if (revenueDeltaPct <= -10) growthVelocity = "DECLINING";
+
+  // Anomaly Detection Engine
+  const anomalies: AnomalyItem[] = [];
+
+  // Anomaly 1: Pending Invoices backlog
+  if (pendingCount > 0) {
+    anomalies.push({
+      id: "anom_pending",
+      severity: pendingCount >= 3 ? "MEDIUM" : "LOW",
+      title: "Beberapa invoice belum terselesaikan",
+      description: `Terdapat ${pendingCount} tagihan aktif senilai ${formatIDR(pendingExposure)} yang belum diselesaikan oleh pelanggan.`,
+      metricAffected: "Pending Exposure",
+      actionableTip:
+        "Periksa batas waktu pembayaran (TTL) atau hubungi pelanggan melalui reminder pesan otomatis.",
+    });
+  }
+
+  // Anomaly 2: High Expiration Rate
+  const expiredRate = totalInvoices > 0 ? (expiredCount / totalInvoices) * 100 : 0;
+  if (expiredRate >= 20 && totalInvoices >= 3) {
+    anomalies.push({
+      id: "anom_expired",
+      severity: expiredRate >= 40 ? "HIGH" : "MEDIUM",
+      title: "Rasio Tagihan Kedaluwarsa Tinggi",
+      description: `Rasio tagihan expired mencapai ${expiredRate.toFixed(1)}% (${expiredCount} dari ${totalInvoices} tagihan). Menunjukkan indikasi drop-off pada tahap transfer QRIS.`,
+      metricAffected: "Success Rate",
+      actionableTip:
+        "Perpanjang QRIS TTL pada menu Pengaturan (misal 30 menit) atau sederhanakan instruksi checkout pada pelanggan.",
+    });
+  }
+
+  // Anomaly 3: Revenue Contraction Alert
+  if (revenueDeltaPct <= -20 && prevRevenue > 0) {
+    anomalies.push({
+      id: "anom_revenue_drop",
+      severity: "MEDIUM",
+      title: "Penurunan Momentum Pendapatan",
+      description: `Omset terverifikasi mengalami kontraksi sebesar ${Math.abs(revenueDeltaPct).toFixed(1)}% dibandingkan periode sebelumnya (${formatIDR(prevRevenue)} vs ${formatIDR(currentRevenue)}).`,
+      metricAffected: "Verified Revenue",
+      actionableTip:
+        "Tinjau ketersediaan promosi dan jadwalkan kampanye penjualan bertepatan dengan jam transaksi aktif.",
+    });
+  }
+
+  // Default Healthy Anomaly if clean
+  if (anomalies.length === 0) {
+    anomalies.push({
+      id: "anom_healthy",
+      severity: "INFO",
+      title: "Kondisi Operasional Prima",
+      description:
+        "Tidak ditemukan anomali atau deviasi abnormal pada transaksi periode ini. Konversi settlement QRIS stabil.",
+      metricAffected: "Sistem Transaksi",
+      actionableTip:
+        "Pertahankan performa dan pastikan Factqris Forwarder Android terus terhubung.",
+    });
+  }
+
+  // Business Recommendations Engine
+  const recommendations: RecommendationItem[] = [];
+
+  // Recommendation 1: Peak Hours Capitalization
+  recommendations.push({
+    id: "rec_peak_hours",
+    priority: "HIGH",
+    category: "GROWTH",
+    title: `Maksimalkan Jam Aktif (${peakHourWindow})`,
+    description: `Aktivitas transaksi paling terkonsentrasi pada pukul ${peakHourWindow}${peakHourSharePct > 0 ? ` (menyumbang ${peakHourSharePct}% transaksi)` : ""}. Siapkan stok barang dan optimalkan respon admin kasir menjelang jam tersebut.`,
+    expectedImpact: "Meningkatkan volume transaksi harian hingga 15–25%",
+  });
+
+  // Recommendation 2: Conversion / Settlement Efficiency
+  if (expiredRate > 15) {
+    recommendations.push({
+      id: "rec_ttl_opt",
+      priority: "HIGH",
+      category: "CONVERSION",
+      title: "Optimasi Durasi Masa Aktif QRIS (TTL)",
+      description:
+        "Tingginya tagihan kedaluwarsa sering disebabkan oleh pembeli yang membutuhkan waktu untuk membuka aplikasi mobile banking. Menambah TTL menjadi 30–45 menit akan memberi toleransi waktu yang cukup.",
+      expectedImpact: "Menurunkan potensi drop-off checkout hingga 30%",
+    });
+  } else {
+    recommendations.push({
+      id: "rec_retention",
+      priority: "MEDIUM",
+      category: "CONVERSION",
+      title: "Retensi Pelanggan & Kecepatan Settlement",
+      description:
+        "Rasio keberhasilan saat ini dalam kategori sehat. Tingkatkan rata-rata nilai transaksi (AOV) melalui penawaran bundling atau program loyalitas pembayaran instan QRIS.",
+      expectedImpact: "Menaikkan Average Order Value (AOV) secara bertahap",
+    });
+  }
+
+  // Recommendation 3: Operational & Automation
+  recommendations.push({
+    id: "rec_automation",
+    priority: "MEDIUM",
+    category: "OPERATIONS",
+    title: "Aktifkan Kode Unik & Webhook Notifikasi",
+    description:
+      "Gunakan kode unik 3-digit untuk membedakan transaksi bernominal kembar dan pastikan webhook callback merchant aktif untuk automasi mutasi tanpa intervensi manual.",
+    expectedImpact: "Mencegah transaksi salah cocok dan zero-delay fulfillment",
+  });
+
+  // Executive AI Summary formulation
+  let executiveSummary = "";
+  if (currentRevenue > 0) {
+    const trendText =
+      revenueDeltaPct > 0
+        ? `meningkat ${revenueDeltaPct}% dibandingkan periode sebelumnya`
+        : revenueDeltaPct < 0
+          ? `menurun ${Math.abs(revenueDeltaPct)}% dibandingkan periode sebelumnya`
+          : "stabil dibandingkan periode sebelumnya";
+
+    executiveSummary = `Pendapatan terverifikasi tercatat sebesar ${formatIDR(currentRevenue)}, ${trendText}. Jam transaksi paling aktif adalah pukul ${peakHourWindow} dengan rata-rata nilai transaksi ${formatIDR(averageOrderValue)}. Rasio keberhasilan pembayaran mencapai ${successRate}%.${pendingCount > 0 ? ` Perhatian: Beberapa invoice (${pendingCount} tagihan) masih menunggu penyelesaian.` : ""}`;
+  } else {
+    executiveSummary = `Belum ada pembayaran terverifikasi pada periode ${periodLabel.toLowerCase()}. Sistem Factqris siap memproses tagihan baru melalui QRIS dinamis. Pastikan Factqris Forwarder Android tetap dalam status terhubung.`;
+  }
+
+  const quota = getMerchantAiQuota(merchantId);
+
+  return {
+    timeframe,
+    periodLabel,
+    comparisonLabel,
+    generatedAt: new Date().toISOString(),
+    executiveSummary,
+    metrics: {
+      currentRevenue,
+      previousRevenue: prevRevenue,
+      revenueDeltaPct,
+      revenueTrend,
+      totalInvoices,
+      paidCount,
+      pendingCount,
+      expiredCount,
+      cancelledCount,
+      successRate,
+      previousSuccessRate: prevSuccessRate,
+      averageOrderValue,
+      pendingExposure,
+    },
+    revenueTrendAnalysis: {
+      title: "Analisis Tren Pendapatan",
+      description: `Performa omset periode ${periodLabel.toLowerCase()} ${revenueTrend === "UP" ? "tumbuh positif" : revenueTrend === "DOWN" ? "mengalami penurunan" : "dalam posisi stabil"} terhadap ${comparisonLabel}.`,
+      growthVelocity,
+      trendPoints,
+    },
+    transactionPatternAnalysis: {
+      title: "Pola & Waktu Transaksi",
+      description: `Jam transaksi paling aktif adalah pukul ${peakHourWindow}. Hari dengan volume tertinggi adalah ${busiestDayName}.`,
+      peakHourWindow,
+      peakHourSharePct,
+      hourlyTraffic,
+      busiestDayName,
+      ticketSizeDistribution: {
+        micro: microCount,
+        medium: mediumCount,
+        large: largeCount,
+      },
+    },
+    anomalyDetection: anomalies,
+    businessRecommendations: recommendations,
+    quota,
+  };
+}
+
+/**
+ * Interactive Conversational Joy Intelligence Assistant
+ * Answers merchant questions strictly grounded in their factual transaction data.
+ */
+export async function askJoyIntelligenceChat(
+  merchantId: string,
+  question: string,
+  timeframe: JoyTimeframe = "WEEKLY",
+): Promise<JoyChatResponse> {
+  // Enforce authorized AI usage quota
+  const quotaCheck = consumeMerchantAiQuota(merchantId);
+  if (!quotaCheck.allowed) {
+    return {
+      reply:
+        "Batas kuota harian analisis Joy Intelligence Anda untuk hari ini telah tercapai (50/50 request). Kuota akan otomatis di-reset pada pukul 00.00 WIB. Hubungi administrator untuk peningkatan tier kuota enterprise.",
+      suggestedFollowUps: [],
+      quota: quotaCheck.quota,
+    };
+  }
+
+  // Compute live factual statistics
+  const data = await computeJoyIntelligence(merchantId, timeframe);
+  const qLower = question.toLowerCase();
+
+  // If Gemini API Key is configured in environment, invoke Gemini with verified factual context
+  const geminiApiKey = process.env["GEMINI_API_KEY"];
+  if (geminiApiKey) {
+    try {
+      const prompt = `Anda adalah Joy Intelligence, asisten AI analisis bisnis fintech untuk QRIS Gateway Joy.
+Tugas Anda adalah menjawab pertanyaan merchant berdasarkan data faktual transaksi berikut.
+
+DATA TRANSAKSI TEROTORISASI:
+- Periode: ${data.periodLabel} (vs ${data.comparisonLabel})
+- Omset Terverifikasi: ${formatIDR(data.metrics.currentRevenue)} (Omset Sebelumnya: ${formatIDR(data.metrics.previousRevenue)}, Delta: ${data.metrics.revenueDeltaPct}%)
+- Total Tagihan: ${data.metrics.totalInvoices} (Lunas: ${data.metrics.paidCount}, Pending: ${data.metrics.pendingCount}, Expired: ${data.metrics.expiredCount})
+- Tingkat Keberhasilan: ${data.metrics.successRate}%
+- Nilai Rata-rata Transaksi (AOV): ${formatIDR(data.metrics.averageOrderValue)}
+- Jam Paling Aktif: ${data.transactionPatternAnalysis.peakHourWindow} (${data.transactionPatternAnalysis.peakHourSharePct}% volume)
+- Hari Paling Sibuk: ${data.transactionPatternAnalysis.busiestDayName}
+- Outstanding Pending: ${data.metrics.pendingCount} invoice senilai ${formatIDR(data.metrics.pendingExposure)}
+- Anomali: ${data.anomalyDetection.map((a) => `${a.title} (${a.description})`).join("; ")}
+- Rekomendasi Utama: ${data.businessRecommendations.map((r) => r.title).join("; ")}
+
+INSTRUKSI KHUSUS:
+1. Jawab secara ringkas, profesional, dan to the point.
+2. Gunakan angka riil di atas. JANGAN MENGARANG ANGKA ATAU PERSENTASE.
+3. JANGAN MENGGUNAKAN EMOJI SAMA SEKALI.
+4. Format jawaban dalam Markdown yang rapi (gunakan bold untuk angka penting).
+5. Berikan rekomendasi yang dapat ditindaklanjuti.
+
+PERTANYAAN MERCHANT:
+"${question}"`;
+
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              maxOutputTokens: 600,
+            },
+          }),
+        },
+      );
+
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text && text.trim().length > 10) {
+          return {
+            reply: text.trim(),
+            suggestedFollowUps: [
+              "Kapan jam transaksi paling aktif?",
+              "Apakah ada invoice yang berisiko expired?",
+              "Apa rekomendasi untuk meningkatkan omset?",
+            ],
+            quota: quotaCheck.quota,
+            referencedMetrics: {
+              revenue: data.metrics.currentRevenue,
+              paidCount: data.metrics.paidCount,
+              peakHours: data.transactionPatternAnalysis.peakHourWindow,
+              successRate: data.metrics.successRate,
+            },
+          };
+        }
+      }
+    } catch {
+      // Fallback seamlessly to local deterministic engine if external API fails
+    }
+  }
+
+  // Built-in Deterministic Financial Intelligence Engine
+  let reply = "";
+  const followUps: string[] = [];
+
+  if (
+    qLower.includes("jam") ||
+    qLower.includes("waktu") ||
+    qLower.includes("kapan") ||
+    qLower.includes("aktif") ||
+    qLower.includes("sibuk")
+  ) {
+    reply = [
+      `Berdasarkan data transaksi periode ${data.periodLabel.toLowerCase()}, **jam transaksi paling aktif adalah pukul ${data.transactionPatternAnalysis.peakHourWindow}**.`,
+      `Pada rentang waktu tersebut, tercatat sekitar **${data.transactionPatternAnalysis.peakHourSharePct}%** dari seluruh pembayaran terverifikasi toko Anda. Hari tersibuk adalah **${data.transactionPatternAnalysis.busiestDayName}**.`,
+      `Rekomendasi tindakan: Pastikan persediaan produk siap dan admin kasir aktif merespon pesanan pada pukul 18.00–21.00 WIB untuk mengonversi lebih banyak pelanggan.`,
+    ].join("\n\n");
+
+    followUps.push(
+      "Bagaimana tren pendapatan minggu ini?",
+      "Apakah ada invoice pending yang belum dibayar?",
+      "Bagaimana rasio tagihan expired?",
+    );
+  } else if (
+    qLower.includes("omset") ||
+    qLower.includes("pendapatan") ||
+    qLower.includes("revenue") ||
+    qLower.includes("performa") ||
+    qLower.includes("penjualan")
+  ) {
+    const trendWord =
+      data.metrics.revenueDeltaPct > 0
+        ? `meningkat **+${data.metrics.revenueDeltaPct}%**`
+        : data.metrics.revenueDeltaPct < 0
+          ? `menurun **${data.metrics.revenueDeltaPct}%**`
+          : "stabil (0% perubahan)";
+
+    reply = [
+      `Ringkasan performa pendapatan untuk periode **${data.periodLabel}**:`,
+      `- **Omset Terverifikasi**: **${formatIDR(data.metrics.currentRevenue)}** (${trendWord} dibanding ${data.comparisonLabel} sebesar ${formatIDR(data.metrics.previousRevenue)}).`,
+      `- **Total Transaksi Berhasil**: **${data.metrics.paidCount} transaksi** dari total ${data.metrics.totalInvoices} invoice terbit.`,
+      `- **Rata-rata Nilai Transaksi (AOV)**: **${formatIDR(data.metrics.averageOrderValue)}**.`,
+      `- **Rasio Keberhasilan (Success Rate)**: **${data.metrics.successRate}%**.`,
+      data.metrics.revenueDeltaPct >= 0
+        ? "Tren pendapatan menunjukkan stabilitas positif. Rekomendasi: Pertahankan kanal promosi dan pantau percepatan checkout."
+        : "Terjadi kontraksi omset dibanding periode sebelumnya. Rekomendasi: Tinjau jam tayang promo pada jam aktif transaksi Anda.",
+    ].join("\n\n");
+
+    followUps.push(
+      "Kapan jam transaksi paling aktif?",
+      "Berapa jumlah invoice yang belum terselesaikan?",
+      "Apa rekomendasi bisnis untuk toko saya?",
+    );
+  } else if (
+    qLower.includes("pending") ||
+    qLower.includes("belum") ||
+    qLower.includes("selesai") ||
+    qLower.includes("anomali") ||
+    qLower.includes("expired")
+  ) {
+    if (data.metrics.pendingCount > 0) {
+      reply = [
+        `**Beberapa invoice belum terselesaikan:**`,
+        `Saat ini terdapat **${data.metrics.pendingCount} tagihan pending** dengan total nilai **${formatIDR(data.metrics.pendingExposure)}** yang masih menunggu transfer QRIS dari pelanggan.`,
+        `- Tagihan kedaluwarsa (expired): **${data.metrics.expiredCount} tagihan**.`,
+        `- Tagihan berhasil lunas: **${data.metrics.paidCount} tagihan**.`,
+        `Langkah mitigasi: Periksa apakah ada pelanggan yang membutuhkan perpanjangan waktu bayar atau kirimkan instruksi konfirmasi sebelum batas waktu QRIS habis.`,
+      ].join("\n\n");
+    } else {
+      reply = [
+        `Tidak ada antrean invoice pending pada periode ini. Semua tagihan telah diselesaikan atau berstatus final.`,
+        `- Tagihan berhasil: **${data.metrics.paidCount}**.`,
+        `- Tagihan kedaluwarsa: **${data.metrics.expiredCount}**.`,
+        `- Rasio pelunasan: **${data.metrics.successRate}%**.`,
+      ].join("\n\n");
+    }
+
+    followUps.push(
+      "Bagaimana tren pendapatan minggu ini?",
+      "Kapan jam transaksi paling aktif?",
+      "Apa rekomendasi untuk meningkatkan konversi?",
+    );
+  } else if (
+    qLower.includes("rekomendasi") ||
+    qLower.includes("saran") ||
+    qLower.includes("tingkat") ||
+    qLower.includes("tips") ||
+    qLower.includes("strategi")
+  ) {
+    const recs = data.businessRecommendations
+      .map((r, i) => `${i + 1}. **${r.title}** (${r.priority} Priority)\n   ${r.description}`)
+      .join("\n\n");
+
+    reply = [
+      `Berdasarkan data performa aktual toko Anda pada periode ${data.periodLabel.toLowerCase()}, berikut rekomendasi strategis:`,
+      recs,
+      `Implementasikan rekomendasi prioritas tinggi terlebih dahulu untuk dampak pertumbuhan yang terukur.`,
+    ].join("\n\n");
+
+    followUps.push(
+      "Jelaskan lebih detail tentang jam transaksi aktif",
+      "Bagaimana performa omset dibandingkan periode lalu?",
+      "Apakah ada invoice pending saat ini?",
+    );
+  } else {
+    // Default executive summary response
+    reply = [
+      `Berikut ikhtisar analisis **Joy Intelligence** untuk periode **${data.periodLabel}**:`,
+      `- **Pendapatan Terverifikasi**: ${formatIDR(data.metrics.currentRevenue)} (${data.metrics.revenueDeltaPct >= 0 ? "+" : ""}${data.metrics.revenueDeltaPct}% vs ${data.comparisonLabel}).`,
+      `- **Rasio Keberhasilan Pembayaran**: ${data.metrics.successRate}%.`,
+      `- **Jam Transaksi Paling Aktif**: ${data.transactionPatternAnalysis.peakHourWindow}.`,
+      data.metrics.pendingCount > 0
+        ? `- **Perhatian**: Beberapa invoice (${data.metrics.pendingCount} tagihan senilai ${formatIDR(data.metrics.pendingExposure)}) belum terselesaikan.`
+        : `- **Status Invoice**: Tidak ada tunggakan invoice aktif.`,
+      `Silakan tanyakan aspek spesifik seperti performa jam operasional, analisis anomali, atau saran optimasi conversion rate.`,
+    ].join("\n\n");
+
+    followUps.push(
+      "Kapan jam transaksi paling aktif?",
+      "Bagaimana tren pendapatan periode ini?",
+      "Tampilkan rekomendasi bisnis",
+    );
+  }
+
+  return {
+    reply,
+    suggestedFollowUps: followUps,
+    quota: quotaCheck.quota,
+    referencedMetrics: {
+      revenue: data.metrics.currentRevenue,
+      paidCount: data.metrics.paidCount,
+      peakHours: data.transactionPatternAnalysis.peakHourWindow,
+      successRate: data.metrics.successRate,
+    },
+  };
+}

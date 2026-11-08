@@ -20,6 +20,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as PayInvoiceRefRouteImport } from './routes/pay.$invoiceRef'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardIntegrationsRouteImport } from './routes/_authenticated/dashboard.integrations'
+import { Route as AuthenticatedDashboardIntelligenceRouteImport } from './routes/_authenticated/dashboard.intelligence'
 import { Route as AuthenticatedDashboardQrisRouteImport } from './routes/_authenticated/dashboard.qris'
 import { Route as AuthenticatedDashboardSettingsRouteImport } from './routes/_authenticated/dashboard.settings'
 import { Route as AuthenticatedDashboardTelegramRouteImport } from './routes/_authenticated/dashboard.telegram'
@@ -85,6 +86,12 @@ const AuthenticatedDashboardIntegrationsRoute =
     path: '/integrations',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const AuthenticatedDashboardIntelligenceRoute =
+  AuthenticatedDashboardIntelligenceRouteImport.update({
+    id: '/intelligence',
+    path: '/intelligence',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
 const AuthenticatedDashboardQrisRoute =
   AuthenticatedDashboardQrisRouteImport.update({
     id: '/qris',
@@ -141,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
+  '/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
@@ -160,6 +168,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
+  '/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
@@ -182,6 +191,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/_authenticated/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
+  '/_authenticated/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
   '/_authenticated/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/_authenticated/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/_authenticated/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/pay/$invoiceRef'
     | '/dashboard/integrations'
+    | '/dashboard/intelligence'
     | '/dashboard/qris'
     | '/dashboard/settings'
     | '/dashboard/telegram'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/pay/$invoiceRef'
     | '/dashboard/integrations'
+    | '/dashboard/intelligence'
     | '/dashboard/qris'
     | '/dashboard/settings'
     | '/dashboard/telegram'
@@ -244,6 +256,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/pay/$invoiceRef'
     | '/_authenticated/dashboard/integrations'
+    | '/_authenticated/dashboard/intelligence'
     | '/_authenticated/dashboard/qris'
     | '/_authenticated/dashboard/settings'
     | '/_authenticated/dashboard/telegram'
@@ -348,6 +361,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardIntegrationsRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/intelligence': {
+      id: '/_authenticated/dashboard/intelligence'
+      path: '/intelligence'
+      fullPath: '/dashboard/intelligence'
+      preLoaderRoute: typeof AuthenticatedDashboardIntelligenceRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/qris': {
       id: '/_authenticated/dashboard/qris'
       path: '/qris'
@@ -409,6 +429,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardIntegrationsRoute: typeof AuthenticatedDashboardIntegrationsRoute
+  AuthenticatedDashboardIntelligenceRoute: typeof AuthenticatedDashboardIntelligenceRoute
   AuthenticatedDashboardQrisRoute: typeof AuthenticatedDashboardQrisRoute
   AuthenticatedDashboardSettingsRoute: typeof AuthenticatedDashboardSettingsRoute
   AuthenticatedDashboardTelegramRoute: typeof AuthenticatedDashboardTelegramRoute
@@ -420,6 +441,8 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
     AuthenticatedDashboardIntegrationsRoute:
       AuthenticatedDashboardIntegrationsRoute,
+    AuthenticatedDashboardIntelligenceRoute:
+      AuthenticatedDashboardIntelligenceRoute,
     AuthenticatedDashboardQrisRoute: AuthenticatedDashboardQrisRoute,
     AuthenticatedDashboardSettingsRoute: AuthenticatedDashboardSettingsRoute,
     AuthenticatedDashboardTelegramRoute: AuthenticatedDashboardTelegramRoute,
