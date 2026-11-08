@@ -181,6 +181,7 @@ class LoginActivity : AppCompatActivity() {
                     storeName = json.optString("store_name", "Toko Merchant")
                     Prefs.setLicense(applicationContext, key)
                     Prefs.setAccount(applicationContext, "Kunci Gateway", storeName)
+                    DeviceManager.registerDeviceAsync(applicationContext, key, base) { _, _ -> }
                     ok = true
                     message = "KONEKSI SUKSES | $storeName"
                 } else {
@@ -254,12 +255,14 @@ class LoginActivity : AppCompatActivity() {
 
                 val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
                 if (code in 200..299 && json.optString("license_key").isNotBlank()) {
-                    Prefs.setLicense(applicationContext, json.optString("license_key"))
+                    val lic = json.optString("license_key")
+                    Prefs.setLicense(applicationContext, lic)
                     Prefs.setAccount(
                         applicationContext,
                         json.optString("email", email),
                         json.optString("store_name", "Toko Saya"),
                     )
+                    DeviceManager.registerDeviceAsync(applicationContext, lic, base) { _, _ -> }
                     ok = true
                     message = "LOGIN SUKSES | Akun: ${json.optString("email", email)}"
                 } else {

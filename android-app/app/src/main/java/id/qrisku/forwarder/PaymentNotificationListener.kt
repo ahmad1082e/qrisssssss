@@ -12,14 +12,12 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
-import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.RemoteViews
@@ -30,13 +28,14 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
  * Service pemantau notifikasi mutasi pembayaran QRIS otomatis 24/7.
- * Dilengkapi proteksi anti-Doze, dynamic ScreenReceiver, multi-level text parser,
+ * Dilengkapi proteksi anti-Doze, dynamic ScreenReceiver, filter privasi PCI-DSS,
  * antrean offline lokal SQLite (zero-drop), network reconnect callback,
  * dan resusitasi AlarmManager saat aplikasi di-swipe.
  */
@@ -71,6 +70,7 @@ class PaymentNotificationListener : NotificationListenerService() {
         sendHeartbeat()
         flushOfflineQueue()
         mainHandler.postDelayed(heartbeatRunnable, HEARTBEAT_INTERVAL_MS)
+        HeartbeatWorker.schedulePeriodic(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -120,14 +120,13 @@ class PaymentNotificationListener : NotificationListenerService() {
             } else {
                 PendingIntent.FLAG_UPDATE_CURRENT
             }
-            val pi = PendingIntent.getBroadcast(applicationContext, 1002, intent, flags)
+            val pi = PendingIntent.getBroadcast(applicationContext, 101, intent, flags)
             val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            val triggerAt = System.currentTimeMillis() + 2000L
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am?.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-            } else {
-                am?.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
-            }
+            am?.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + 1000L,
+                pi
+            )
         } catch (_: Exception) {}
     }
 
@@ -145,25 +144,24 @@ class PaymentNotificationListener : NotificationListenerService() {
         if (networkCallback != null) return
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
-            networkCallback = object : ConnectivityManager.NetworkCallback() {
+            val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
-                    log("NET: Internet aktif — memperbarui status & menguras antrean offline")
-                    sendHeartbeat()
+                    log("NETWORK: Terhubung kembali ke internet. Memeriksa antrean offline...")
                     flushOfflineQueue()
-                }
-
-                override fun onLost(network: Network) {
-                    log("NET: Sinyal / internet terputus (antrean offline siaga)")
+                    QueueSyncWorker.enqueue(applicationContext)
                 }
             }
-            cm.registerDefaultNetworkCallback(networkCallback!!)
+            cm.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
         } catch (_: Exception) {}
     }
 
     private fun unregisterNetworkCallback() {
         try {
-            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            networkCallback?.let { cm?.unregisterNetworkCallback(it) }
+            networkCallback?.let {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                cm?.unregisterNetworkCallback(it)
+            }
             networkCallback = null
         } catch (_: Exception) {}
     }
@@ -174,18 +172,20 @@ class PaymentNotificationListener : NotificationListenerService() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
-            }
+            addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
         }
         screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                val action = intent?.action ?: return
-                if (action == Intent.ACTION_SCREEN_ON || action == Intent.ACTION_USER_PRESENT ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && action == PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
-                ) {
-                    checkAndRebind()
-                    flushOfflineQueue()
+                when (intent?.action) {
+                    PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        if (pm?.isDeviceIdleMode == false) {
+                            flushOfflineQueue()
+                        }
+                    }
+                    Intent.ACTION_USER_PRESENT -> {
+                        flushOfflineQueue()
+                    }
                 }
             }
         }
@@ -237,8 +237,14 @@ class PaymentNotificationListener : NotificationListenerService() {
         if (allowed.isNotEmpty() && !allowed.contains(pkg)) return
 
         val notif = sbn.notification ?: return
-        val payload = extractAllText(notif)
-        if (payload.length < 3) return
+        val rawPayload = extractAllText(notif)
+        if (rawPayload.length < 3) return
+
+        // Filter Privasi: sensor PIN, OTP, nomor kartu sensitif
+        if (NotificationPrivacyFilter.isSecurityAlert(rawPayload)) {
+            return
+        }
+        val payload = NotificationPrivacyFilter.sanitize(rawPayload)
 
         val license = Prefs.getLicense(this)
         if (license.isBlank()) {
@@ -246,7 +252,7 @@ class PaymentNotificationListener : NotificationListenerService() {
             return
         }
 
-        // Deduplikasi: cegah duplikasi dalam 2.5 detik
+        // Deduplikasi: cegah duplikasi dalam 4.0 detik
         val dedupKey = "$pkg|${payload.take(180)}"
         val now = System.currentTimeMillis()
         val lastSent = recentSent[dedupKey] ?: 0L
@@ -339,12 +345,19 @@ class PaymentNotificationListener : NotificationListenerService() {
             return
         }
         if (!base.startsWith("http://") && !base.startsWith("https://")) {
-            base = "http://$base"
+            base = "https://$base"
         }
+
+        val idempotencyKey = UUID.randomUUID().toString()
+        val deviceId = DeviceManager.getDeviceId(this)
+        val extractedAmount = parseAmountRoughly(payload)
+
         val url = base + "/api/public/ingest/notification" +
-            "?key=" + enc(license) +
-            "&source=" + enc(pkg) +
-            "&text=" + enc(payload)
+                "?key=" + enc(license) +
+                "&source=" + enc(pkg) +
+                "&text=" + enc(payload) +
+                "&device_id=" + enc(deviceId) +
+                "&idempotency=" + enc(idempotencyKey)
 
         thread {
             try {
@@ -358,8 +371,9 @@ class PaymentNotificationListener : NotificationListenerService() {
                         val request = Request.Builder()
                             .url(url)
                             .header("Connection", "Keep-Alive")
+                            .header("X-Device-Id", deviceId)
+                            .header("X-Idempotency-Key", idempotencyKey)
                             .header("Bypassed-Tunnel-Reminder", "true")
-                            .header("bypass-tunnel-reminder", "true")
                             .build()
 
                         ApiClient.client.newCall(request).execute().use { response ->
@@ -369,6 +383,7 @@ class PaymentNotificationListener : NotificationListenerService() {
 
                         if (lastCode in 200..299) {
                             success = true
+                            Prefs.incrementProcessedCount(applicationContext)
                             if (attempt > 1) log("RETRY OK (ke-$attempt) $pkg | ${lastBody.take(120)}")
                             else log("$lastCode $pkg | ${payload.take(80)} | ${lastBody.take(160)}")
                             break
@@ -386,16 +401,39 @@ class PaymentNotificationListener : NotificationListenerService() {
                 }
 
                 if (!success) {
-                    // Masukkan ke antrean offline lokal SQLite agar 100% tidak pernah hilang
-                    val rowId = OfflineQueue.enqueue(applicationContext, license, pkg, payload)
+                    // Masukkan ke antrean offline lokal SQLite
+                    val rowId = OfflineQueue.enqueue(
+                        applicationContext,
+                        license,
+                        pkg,
+                        payload,
+                        idempotencyKey,
+                        "HTTP $lastCode"
+                    )
+                    OfflineQueue.recordNotification(
+                        applicationContext,
+                        pkg = pkg,
+                        amount = extractedAmount,
+                        status = "QUEUED",
+                        snippet = payload,
+                        sourceName = resolveAppName(pkg)
+                    )
                     log("OFFLINE: Disimpan ke database antrean lokal (ID: $rowId). Otomatis dikirim saat internet pulih.")
+                    QueueSyncWorker.enqueue(applicationContext)
                 } else {
-                    // Jika sukses terkirim, sekaligus cek apakah ada antrean tertunda lama
+                    OfflineQueue.recordNotification(
+                        applicationContext,
+                        pkg = pkg,
+                        amount = extractedAmount,
+                        status = "SUCCESS",
+                        snippet = payload,
+                        sourceName = resolveAppName(pkg)
+                    )
                     flushOfflineQueue()
                 }
             } catch (e: Exception) {
                 log("ERROR $pkg | ${e.message}")
-                OfflineQueue.enqueue(applicationContext, license, pkg, payload)
+                OfflineQueue.enqueue(applicationContext, license, pkg, payload, idempotencyKey, e.message ?: "Error")
             } finally {
                 try {
                     if (wakeLock?.isHeld == true) wakeLock.release()
@@ -414,18 +452,24 @@ class PaymentNotificationListener : NotificationListenerService() {
                 if (pendingList.isEmpty()) return@thread
 
                 log("OFFLINE: Mengirim ${pendingList.size} transaksi dari antrean lokal...")
+                var successCount = 0
                 for (item in pendingList) {
                     var base = Prefs.getBaseUrl(applicationContext).trim().trimEnd('/')
                     if (base.isBlank()) break
-                    if (!base.startsWith("http://") && !base.startsWith("https://")) base = "http://$base"
-                    val url = "$base/api/public/ingest/notification?key=${enc(item.license)}&source=${enc(item.pkg)}&text=${enc(item.payload)}"
+                    if (!base.startsWith("http://") && !base.startsWith("https://")) base = "https://$base"
+
+                    val url = "$base/api/public/ingest/notification" +
+                            "?key=${enc(item.license)}" +
+                            "&source=${enc(item.pkg)}" +
+                            "&text=${enc(item.payload)}" +
+                            "&idempotency=${enc(item.idempotencyKey)}"
 
                     try {
                         val request = Request.Builder()
                             .url(url)
                             .header("Connection", "Keep-Alive")
-                            .header("Bypassed-Tunnel-Reminder", "true")
-                            .header("bypass-tunnel-reminder", "true")
+                            .header("X-Device-Id", DeviceManager.getDeviceId(applicationContext))
+                            .header("X-Idempotency-Key", item.idempotencyKey)
                             .build()
 
                         var code = -1
@@ -437,17 +481,29 @@ class PaymentNotificationListener : NotificationListenerService() {
 
                         if (code in 200..299) {
                             OfflineQueue.remove(applicationContext, item.id)
+                            successCount++
+                            Prefs.incrementProcessedCount(applicationContext)
                             log("OFFLINE OK: ID ${item.id} (${item.pkg}) terkirim (${body.take(80)})")
                         } else {
-                            OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount)
-                            log("OFFLINE RETRY ID ${item.id} gagal ($code) — berhenti sementara")
+                            OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount, "HTTP $code")
+                            log("OFFLINE RETRY ID ${item.id} gagal ($code)")
                             break
                         }
                     } catch (e: Exception) {
-                        OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount)
+                        OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount, e.message ?: "Error")
                         log("OFFLINE RETRY ERROR: ${e.message}")
                         break
                     }
+                }
+
+                if (successCount > 0) {
+                    OfflineQueue.recordSync(
+                        applicationContext,
+                        batchCount = pendingList.size,
+                        successCount = successCount,
+                        statusCode = 200,
+                        message = "$successCount dari ${pendingList.size} antrean berhasil terkirim"
+                    )
                 }
             } finally {
                 isFlushingQueue.set(false)
@@ -457,44 +513,62 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     private fun sendHeartbeat() {
         val license = Prefs.getLicense(this)
-        if (license.isBlank()) return
         var base = Prefs.getBaseUrl(this).trim().trimEnd('/')
-        if (base.isBlank()) return
-        if (!base.startsWith("http://") && !base.startsWith("https://")) base = "http://$base"
+        if (license.isBlank() || base.isBlank()) return
+        if (!base.startsWith("http://") && !base.startsWith("https://")) base = "https://$base"
 
         thread {
             try {
-                val batteryStatus: Intent? = IntentFilter(Intent.ACTION_BATTERY_CHANGED).let { filter ->
-                    registerReceiver(null, filter)
-                }
-                val level = batteryStatus?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-                val scale = batteryStatus?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-                val batteryPct = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
-                val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-                val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                                 status == BatteryManager.BATTERY_STATUS_FULL
+                val (batteryPct, isCharging) = DeviceManager.getBatteryInfo(this)
+                val deviceId = DeviceManager.getDeviceId(this)
+                val url = "$base/api/public/ingest/notification" +
+                        "?key=" + enc(license) +
+                        "&source=HEARTBEAT" +
+                        "&text=PING" +
+                        "&battery=$batteryPct" +
+                        "&charging=$isCharging" +
+                        "&device_id=" + enc(deviceId)
 
-                val url = "$base/api/public/ingest/notification?key=${enc(license)}&source=HEARTBEAT&text=PING&battery=$batteryPct&charging=$isCharging"
-                val request = Request.Builder()
+                val req = Request.Builder()
                     .url(url)
                     .header("Connection", "Keep-Alive")
-                    .header("Bypassed-Tunnel-Reminder", "true")
-                    .header("bypass-tunnel-reminder", "true")
+                    .header("X-Device-Id", deviceId)
                     .build()
-
-                ApiClient.client.newCall(request).execute().use { res ->
-                    if (res.isSuccessful) {
-                        flushOfflineQueue()
-                    }
-                }
+                ApiClient.client.newCall(req).execute().close()
             } catch (_: Exception) {}
+        }
+    }
+
+    private fun parseAmountRoughly(text: String): Long {
+        return try {
+            val match = Regex("""(?:rp\.?|idr)\s*([\d.,]+)""", RegexOption.IGNORE_CASE).find(text)
+            if (match != null) {
+                val clean = match.groupValues[1].replace(".", "").replace(",", "")
+                clean.toLongOrNull() ?: 0L
+            } else 0L
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    private fun resolveAppName(pkg: String): String {
+        return when (pkg) {
+            "id.dana", "com.dana.id" -> "DANA"
+            "com.gojek.app", "com.gojek.gopaymerchant" -> "GoPay"
+            "ovo.id" -> "OVO"
+            "com.shopee.id", "com.shopeepay.merchant.id" -> "ShopeePay"
+            "com.bca", "com.bca.msb" -> "BCA Mobile"
+            "id.co.bankmandiri.livin", "com.bankmandiri.mandiriglobal" -> "Livin Mandiri"
+            "id.co.bri.brimo" -> "BRImo"
+            "com.jago.digitalBanking" -> "Bank Jago"
+            else -> pkg
         }
     }
 
     private fun enc(v: String) = URLEncoder.encode(v, "UTF-8")
 
     private fun log(line: String) {
-        val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-        Prefs.appendLog(applicationContext, "[$ts] $line")
+        val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+        Prefs.appendLog(this, "[$time] $line")
     }
 }

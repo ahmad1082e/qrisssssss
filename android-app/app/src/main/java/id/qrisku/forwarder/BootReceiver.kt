@@ -43,6 +43,8 @@ class BootReceiver : BroadcastReceiver() {
                 } else {
                     context.startService(serviceIntent)
                 }
+                HeartbeatWorker.schedulePeriodic(context)
+                QueueSyncWorker.enqueue(context)
             } catch (_: Exception) {}
         }
     }

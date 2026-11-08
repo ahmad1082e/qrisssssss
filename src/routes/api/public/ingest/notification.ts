@@ -49,7 +49,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         if (!owner) {
           return Response.json({ error: "License key tidak valid." }, { status: 401, headers: secHeaders });
         }
-        if (source?.toUpperCase() === "HEARTBEAT") {
+        const upperSource = source?.toUpperCase() ?? "";
+        if (upperSource === "HEARTBEAT" || upperSource === "PING" || upperSource === "DEVICE_REGISTER" || upperSource === "DEVICE_REVOKE") {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: mData } = await supabaseAdmin
             .from("merchants")
@@ -61,6 +62,7 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
             {
               ok: true,
               status: "alive",
+              action: upperSource.toLowerCase(),
               store_name: mData?.store_name ?? "Toko Saya",
               merchant_id: owner.merchantId,
               timestamp: new Date().toISOString(),
@@ -131,7 +133,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           return Response.json({ error: "Body harus berisi field text." }, { status: 400, headers: secHeaders });
         }
 
-        if (parsed.source?.toUpperCase() === "HEARTBEAT") {
+        const upperPostSource = parsed.source?.toUpperCase() ?? "";
+        if (upperPostSource === "HEARTBEAT" || upperPostSource === "PING" || upperPostSource === "DEVICE_REGISTER" || upperPostSource === "DEVICE_REVOKE") {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data: mData } = await supabaseAdmin
             .from("merchants")
@@ -143,6 +146,7 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
             {
               ok: true,
               status: "alive",
+              action: upperPostSource.toLowerCase(),
               store_name: mData?.store_name ?? "Toko Saya",
               merchant_id: owner.merchantId,
               timestamp: new Date().toISOString(),
