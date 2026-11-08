@@ -97,15 +97,6 @@ function PayPage() {
     supportContact?: string;
   } | null>(null);
 
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("qris_joy_checkout_branding");
-      if (stored) setBranding(JSON.parse(stored));
-    } catch {
-      // ignore
-    }
-  }, []);
-
   const { data, isPending, refetch } = useQuery({
     queryKey: ["public-invoice", invoiceRef],
     queryFn: () => fetchInvoice({ data: { ref: invoiceRef } }),
@@ -113,6 +104,19 @@ function PayPage() {
       query.state.data && query.state.data.status === "PENDING" ? 800 : false,
     refetchOnWindowFocus: true,
   });
+
+  useEffect(() => {
+    if (data?.branding) {
+      setBranding(data.branding);
+    } else {
+      try {
+        const stored = localStorage.getItem("qris_joy_checkout_branding");
+        if (stored) setBranding(JSON.parse(stored));
+      } catch {
+        // ignore
+      }
+    }
+  }, [data?.branding]);
 
   // Supabase Realtime for instant sub-second status change detection
   useEffect(() => {
@@ -471,12 +475,18 @@ function PayPage() {
                   </div>
                 </div>
 
-                {data.description && (
-                  <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
-                    <span className="font-semibold text-foreground block mb-0.5">Catatan Pesanan:</span>
-                    <p className="line-clamp-2 leading-relaxed">{data.description}</p>
-                  </div>
-                )}
+                {/* Instructions / Order Notes */}
+                <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
+                  <span className="font-semibold text-foreground block mb-0.5">Petunjuk Pembayaran:</span>
+                  <p className="leading-relaxed">
+                    {branding?.paymentDescription || data.description || "Transfer tepat sesuai total nominal yang tertera agar pembayaran terverifikasi otomatis."}
+                  </p>
+                  {data.description && branding?.paymentDescription && (
+                    <p className="text-[11px] text-muted-foreground pt-1 border-t border-border/50">
+                      Pesanan: {data.description}
+                    </p>
+                  )}
+                </div>
 
                 {/* Breakdown List (DealTech Summary Style) */}
                 <div className="space-y-2 text-xs pt-1">
@@ -540,7 +550,10 @@ function PayPage() {
                         )}
                       </button>
                     </div>
-                    <p className="font-display text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                    <p
+                      className="font-display text-2xl font-black"
+                      style={branding?.brandColor ? { color: branding.brandColor } : undefined}
+                    >
                       {formatIDR(data.amountFinal)}
                     </p>
                     <p className="text-[10px] text-muted-foreground leading-tight">
@@ -655,7 +668,8 @@ function PayPage() {
 
                   <Button
                     onClick={() => handleCopy(String(data.amountFinal), "Nominal Transfer", "nominalBtn")}
-                    className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-5"
+                    className="rounded-xl text-white font-semibold text-xs py-5 transition-opacity hover:opacity-90"
+                    style={{ backgroundColor: branding?.brandColor || "#10B981" }}
                   >
                     <Copy className="size-4 mr-2" />
                     Salin Nominal Pas

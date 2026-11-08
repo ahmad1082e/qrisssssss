@@ -158,6 +158,90 @@ export const updateMerchantSettings = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const getMerchantBrandingAction = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { getBrandingForMerchant } = await import("@/lib/branding.server");
+    const merchant = await ensureMerchant(context.userId);
+    const branding = await getBrandingForMerchant(merchant.id);
+    return {
+      storeName: merchant.store_name,
+      branding,
+    };
+  });
+
+export const saveMerchantBrandingAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: {
+    storeName: string;
+    logoUrl: string;
+    brandColor: string;
+    checkoutHeadline: string;
+    paymentDescription: string;
+    footerText: string;
+    supportContact: string;
+  }) =>
+    z
+      .object({
+        storeName: z.string().min(2).max(80),
+        logoUrl: z.string().max(1000),
+        brandColor: z
+          .string()
+          .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Warna harus berupa kode hex yang valid (#10B981)"),
+        checkoutHeadline: z.string().max(150),
+        paymentDescription: z.string().max(300),
+        footerText: z.string().max(250),
+        supportContact: z.string().max(200),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { saveBrandingForMerchant } = await import("@/lib/branding.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    // Update store_name in Supabase database
+    const { error: dbError } = await supabaseAdmin
+      .from("merchants")
+      .update({ store_name: data.storeName.trim() })
+      .eq("id", merchant.id);
+
+    if (dbError) throw new Error(dbError.message);
+
+    // Save branding configuration into Supabase Storage bucket
+    const saved = await saveBrandingForMerchant(merchant.id, {
+      logoUrl: data.logoUrl,
+      brandColor: data.brandColor,
+      checkoutHeadline: data.checkoutHeadline,
+      paymentDescription: data.paymentDescription,
+      footerText: data.footerText,
+      supportContact: data.supportContact,
+    });
+
+    return { ok: true, branding: saved, storeName: data.storeName.trim() };
+  });
+
+export const uploadLogoAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { base64Data: string; mimeType: string }) =>
+    z
+      .object({
+        base64Data: z.string().min(10),
+        mimeType: z.enum(["image/png", "image/jpeg", "image/svg+xml", "image/webp"]),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { uploadLogoToStorage } = await import("@/lib/branding.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await uploadLogoToStorage(merchant.id, data.base64Data, data.mimeType);
+    return result;
+  });
+
 export const rotateLicenseKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

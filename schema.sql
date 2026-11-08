@@ -304,3 +304,37 @@ $$;
 
 REVOKE ALL ON FUNCTION public.expire_stale_invoices() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.expire_stale_invoices() TO service_role;
+
+-- 10. CUSTOM CHECKOUT BRANDING STORAGE & POLICIES
+-- Bucket khusus penyimpanan aset branding merchant (logo toko, ikon kustom, konfigurasi checkout)
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'merchant-branding',
+  'merchant-branding',
+  true,
+  2097152, -- 2MB max
+  ARRAY['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp', 'application/json']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = true,
+  file_size_limit = 2097152,
+  allowed_mime_types = ARRAY['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp', 'application/json'];
+
+-- Kebijakan akses public read untuk aset branding checkout
+DROP POLICY IF EXISTS "Public can view merchant branding" ON storage.objects;
+CREATE POLICY "Public can view merchant branding" ON storage.objects
+  FOR SELECT TO anon, authenticated
+  USING (bucket_id = 'merchant-branding');
+
+-- Kebijakan unggah logo merchant
+DROP POLICY IF EXISTS "Merchants can upload own branding assets" ON storage.objects;
+CREATE POLICY "Merchants can upload own branding assets" ON storage.objects
+  FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'merchant-branding');
+
+-- Kebijakan modifikasi logo merchant
+DROP POLICY IF EXISTS "Merchants can update own branding assets" ON storage.objects;
+CREATE POLICY "Merchants can update own branding assets" ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (bucket_id = 'merchant-branding');
+

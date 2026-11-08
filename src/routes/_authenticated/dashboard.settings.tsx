@@ -1,14 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AlertCircle,
   Bell,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   Hash,
+  Image as ImageIcon,
   KeyRound,
   Laptop,
   Lock,
@@ -23,9 +25,11 @@ import {
   Smartphone,
   Sparkles,
   Store,
+  Trash2,
   UploadCloud,
   User,
   Webhook,
+  Wifi,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -38,7 +42,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { getWorkspace, updateMerchantSettings } from "@/lib/dashboard.functions";
+import {
+  getMerchantBrandingAction,
+  getWorkspace,
+  saveMerchantBrandingAction,
+  updateMerchantSettings,
+  uploadLogoAction,
+} from "@/lib/dashboard.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/settings")({
@@ -77,6 +87,7 @@ const PRESET_COLORS = [
   { name: "Violet", hex: "#7C3AED" },
   { name: "Rose", hex: "#E11D48" },
   { name: "Amber", hex: "#D97706" },
+  { name: "Slate", hex: "#334155" },
 ];
 
 function SettingsPage() {
@@ -84,10 +95,20 @@ function SettingsPage() {
   const navigate = useNavigate();
   const fetchWorkspace = useServerFn(getWorkspace);
   const saveSettings = useServerFn(updateMerchantSettings);
+  const fetchBranding = useServerFn(getMerchantBrandingAction);
+  const saveBranding = useServerFn(saveMerchantBrandingAction);
+  const uploadLogoFn = useServerFn(uploadLogoAction);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const workspace = useQuery({
     queryKey: ["workspace"],
     queryFn: () => fetchWorkspace({}),
+  });
+
+  const brandingQuery = useQuery({
+    queryKey: ["merchant-branding"],
+    queryFn: () => fetchBranding({}),
   });
 
   const [activeTab, setActiveTab] = useState<"general" | "branding">("general");
@@ -101,18 +122,9 @@ function SettingsPage() {
   const [isResettingPassword, setIsResettingPassword] = useState(false);
 
   // Custom Checkout Branding State
-  const [branding, setBranding] = useState<CheckoutBranding>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem("qris_joy_checkout_branding");
-        if (stored) return { ...DEFAULT_BRANDING, ...JSON.parse(stored) };
-      } catch {
-        // Fallback to default
-      }
-    }
-    return DEFAULT_BRANDING;
-  });
-
+  const [branding, setBranding] = useState<CheckoutBranding>(DEFAULT_BRANDING);
+  const [customColorInput, setCustomColorInput] = useState("#10B981");
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
 
   useEffect(() => {
@@ -128,6 +140,14 @@ function SettingsPage() {
     setUniqueCode(merchant.uniqueCodeEnabled);
     setTtl(merchant.qrTtlMinutes);
   }, [workspace.data?.merchant]);
+
+  // Load branding from Supabase backend
+  useEffect(() => {
+    if (brandingQuery.data?.branding) {
+      setBranding(brandingQuery.data.branding);
+      setCustomColorInput(brandingQuery.data.branding.brandColor);
+    }
+  }, [brandingQuery.data]);
 
   const settingsMutation = useMutation({
     mutationFn: () =>
@@ -146,20 +166,101 @@ function SettingsPage() {
       toast.error(error instanceof Error ? error.message : "Gagal menyimpan pengaturan."),
   });
 
-  function handleSaveBranding() {
-    try {
-      localStorage.setItem("qris_joy_checkout_branding", JSON.stringify(branding));
-      toast.success("Konfigurasi checkout branding berhasil disimpan!", {
+  const saveBrandingMutation = useMutation({
+    mutationFn: (newBranding: CheckoutBranding) =>
+      saveBranding({
+        data: {
+          storeName: storeName.trim(),
+          logoUrl: newBranding.logoUrl,
+          brandColor: newBranding.brandColor,
+          checkoutHeadline: newBranding.checkoutHeadline,
+          paymentDescription: newBranding.paymentDescription,
+          footerText: newBranding.footerText,
+          supportContact: newBranding.supportContact,
+        },
+      }),
+    onSuccess: (result) => {
+      setBranding(result.branding);
+      // Also cache locally for instant offline preview
+      try {
+        localStorage.setItem("qris_joy_checkout_branding", JSON.stringify(result.branding));
+      } catch {
+        // ignore
+      }
+      toast.success("Branding checkout berhasil disimpan ke Supabase!", {
         description: "Halaman checkout pelanggan Anda sekarang menggunakan tema kustom ini.",
       });
-    } catch {
-      toast.error("Gagal menyimpan preferensi branding.");
+      void queryClient.invalidateQueries({ queryKey: ["merchant-branding"] });
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan preferensi branding."),
+  });
+
+  async function handleLogoUpload(file: File) {
+    // Validate file size (max 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Ukuran file terlalu besar. Maksimal 2 MB.");
+      return;
     }
+
+    // Validate MIME format
+    const allowed = ["image/png", "image/jpeg", "image/svg+xml", "image/webp"];
+    if (!allowed.includes(file.type)) {
+      toast.error("Format gambar tidak didukung. Gunakan PNG, JPG/JPEG, SVG, atau WebP.");
+      return;
+    }
+
+    setIsUploadingLogo(true);
+    try {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const base64 = e.target?.result as string;
+          const res = await uploadLogoFn({
+            data: {
+              base64Data: base64,
+              mimeType: file.type as "image/png" | "image/jpeg" | "image/svg+xml" | "image/webp",
+            },
+          });
+          setBranding((prev) => ({ ...prev, logoUrl: res.publicUrl }));
+          toast.success("Logo toko berhasil diunggah ke Supabase Storage!");
+        } catch (uploadErr) {
+          toast.error(
+            uploadErr instanceof Error ? uploadErr.message : "Gagal mengunggah logo ke server.",
+          );
+        } finally {
+          setIsUploadingLogo(false);
+        }
+      };
+      reader.onerror = () => {
+        toast.error("Gagal membaca file gambar.");
+        setIsUploadingLogo(false);
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal memproses file.");
+      setIsUploadingLogo(false);
+    }
+  }
+
+  function handleSaveBranding() {
+    if (!storeName.trim()) {
+      toast.error("Nama toko tidak boleh kosong.");
+      return;
+    }
+    saveBrandingMutation.mutate(branding);
   }
 
   function handleResetBranding() {
     setBranding(DEFAULT_BRANDING);
-    localStorage.removeItem("qris_joy_checkout_branding");
+    setCustomColorInput(DEFAULT_BRANDING.brandColor);
+    saveBrandingMutation.mutate(DEFAULT_BRANDING);
+    try {
+      localStorage.removeItem("qris_joy_checkout_branding");
+    } catch {
+      // ignore
+    }
     toast.info("Tema checkout dikembalikan ke pengaturan default.");
   }
 
@@ -222,7 +323,7 @@ function SettingsPage() {
           </TabsTrigger>
           <TabsTrigger value="branding" className="text-xs font-semibold px-4 py-2 gap-2">
             <Palette className="size-3.5" />
-            <span>Checkout Branding</span>
+            <span>Custom Checkout Branding</span>
           </TabsTrigger>
         </TabsList>
 
@@ -409,15 +510,134 @@ function SettingsPage() {
                     <CardTitle className="text-base font-semibold">Tampilan Halaman Bayar (Checkout)</CardTitle>
                   </div>
                   <CardDescription className="text-xs">
-                    Sesuaikan warna tema, logo toko, teks instruksi, dan kontak bantuan untuk pelanggan Anda.
+                    Kustomisasi tampilan checkout pelanggan. Data tersimpan aman di Supabase Storage &amp; Database.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-5 pt-5 text-xs">
-                  {/* Brand Color Selection */}
+                  {/* Nama Bisnis */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="brandStoreName" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Nama Bisnis / Toko
+                    </Label>
+                    <Input
+                      id="brandStoreName"
+                      value={storeName}
+                      onChange={(e) => setStoreName(e.target.value)}
+                      placeholder="Misal: Joy Digital Store"
+                      className="h-9 text-xs"
+                      maxLength={80}
+                    />
+                    <p className="text-[11px] text-slate-500">
+                      Nama ini ditampilkan pada header pembayaran dan invoice resmi pembeli.
+                    </p>
+                  </div>
+
+                  {/* Logo Upload & URL */}
                   <div className="space-y-2">
                     <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      Warna Utama Brand (Accent Color)
+                      Logo Bisnis (Supabase Storage Bucket)
                     </Label>
+
+                    {/* Hidden Native File Input */}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleLogoUpload(file);
+                        e.target.value = "";
+                      }}
+                    />
+
+                    {branding.logoUrl ? (
+                      <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={branding.logoUrl}
+                            alt="Logo Toko"
+                            className="size-12 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0"
+                            onError={(e) => {
+                              e.currentTarget.style.display = "none";
+                            }}
+                          />
+                          <div className="min-w-0">
+                            <span className="font-semibold text-slate-900 dark:text-white truncate block text-xs">
+                              Logo Toko Terpasang
+                            </span>
+                            <p className="text-[10px] text-slate-500 truncate max-w-xs font-mono">
+                              {branding.logoUrl}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUploadingLogo}
+                            className="h-8 text-xs px-2.5"
+                          >
+                            Ganti
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setBranding((prev) => ({ ...prev, logoUrl: "" }))}
+                            className="h-8 text-xs px-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const file = e.dataTransfer.files?.[0];
+                          if (file) void handleLogoUpload(file);
+                        }}
+                        className="cursor-pointer border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-emerald-500/70 rounded-xl p-5 flex flex-col items-center justify-center text-center transition-colors bg-slate-50/50 dark:bg-slate-900/50"
+                      >
+                        <UploadCloud className="size-7 text-slate-400 mb-1.5" />
+                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          {isUploadingLogo ? "Mengunggah Logo ke Supabase..." : "Klik untuk Unggah Logo"}
+                        </span>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Format PNG, JPG, SVG, atau WebP (Maksimal 2 MB).
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Fallback input URL */}
+                    <div className="pt-1 flex items-center gap-2">
+                      <Input
+                        type="url"
+                        value={branding.logoUrl}
+                        onChange={(e) => setBranding((prev) => ({ ...prev, logoUrl: e.target.value.trim() }))}
+                        placeholder="Atau tempel URL gambar logo langsung..."
+                        className="h-8 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Brand Color Selection */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Warna Utama Brand (Fintech Color)
+                      </Label>
+                      <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-400">
+                        {branding.brandColor.toUpperCase()}
+                      </span>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {PRESET_COLORS.map((color) => {
                         const isSelected = branding.brandColor.toLowerCase() === color.hex.toLowerCase();
@@ -425,11 +645,14 @@ function SettingsPage() {
                           <button
                             key={color.hex}
                             type="button"
-                            onClick={() => setBranding((prev) => ({ ...prev, brandColor: color.hex }))}
+                            onClick={() => {
+                              setBranding((prev) => ({ ...prev, brandColor: color.hex }));
+                              setCustomColorInput(color.hex);
+                            }}
                             className={cn(
                               "flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all",
                               isSelected
-                                ? "border-slate-900 dark:border-white ring-2 ring-slate-900/10 dark:ring-white/20 shadow-xs"
+                                ? "border-slate-900 dark:border-white ring-2 ring-slate-900/10 dark:ring-white/20 shadow-xs font-semibold"
                                 : "border-slate-200 dark:border-slate-700 hover:border-slate-300",
                             )}
                           >
@@ -442,24 +665,38 @@ function SettingsPage() {
                         );
                       })}
                     </div>
-                  </div>
 
-                  {/* Logo URL */}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="logoUrl" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      URL Logo Bisnis (Opsional)
-                    </Label>
-                    <Input
-                      id="logoUrl"
-                      type="url"
-                      value={branding.logoUrl}
-                      onChange={(e) => setBranding((prev) => ({ ...prev, logoUrl: e.target.value.trim() }))}
-                      placeholder="https://toko-anda.com/logo.png"
-                      className="h-9 text-xs font-mono"
-                    />
-                    <p className="text-[11px] text-slate-500">
-                      Gunakan format PNG/SVG transparan dengan rasio aspek persegi atau horizontal.
-                    </p>
+                    {/* Custom Color Input with Native Picker */}
+                    <div className="flex items-center gap-2 pt-1">
+                      <div className="relative size-8 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer">
+                        <input
+                          type="color"
+                          value={customColorInput}
+                          onChange={(e) => {
+                            setCustomColorInput(e.target.value);
+                            setBranding((prev) => ({ ...prev, brandColor: e.target.value }));
+                          }}
+                          className="absolute inset-0 size-full opacity-0 cursor-pointer"
+                        />
+                        <div className="size-full" style={{ backgroundColor: customColorInput }} />
+                      </div>
+                      <Input
+                        value={customColorInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setCustomColorInput(val);
+                          if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(val)) {
+                            setBranding((prev) => ({ ...prev, brandColor: val }));
+                          }
+                        }}
+                        placeholder="#10B981"
+                        maxLength={7}
+                        className="h-8 text-xs font-mono w-28 uppercase"
+                      />
+                      <span className="text-[11px] text-slate-500">
+                        Hex kustom untuk tombol &amp; aksen halaman bayar.
+                      </span>
+                    </div>
                   </div>
 
                   {/* Headline */}
@@ -473,6 +710,7 @@ function SettingsPage() {
                       onChange={(e) => setBranding((prev) => ({ ...prev, checkoutHeadline: e.target.value }))}
                       placeholder="Selesaikan Pembayaran Anda"
                       className="h-9 text-xs"
+                      maxLength={120}
                     />
                   </div>
 
@@ -487,13 +725,14 @@ function SettingsPage() {
                       onChange={(e) => setBranding((prev) => ({ ...prev, paymentDescription: e.target.value }))}
                       placeholder="Transfer nominal tepat sesuai total tagihan agar pembayaran terverifikasi otomatis."
                       className="h-9 text-xs"
+                      maxLength={250}
                     />
                   </div>
 
                   {/* Support Contact */}
                   <div className="space-y-1.5">
                     <Label htmlFor="contact" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      Kontak Bantuan Toko
+                      Informasi Kontak Bantuan
                     </Label>
                     <Input
                       id="contact"
@@ -501,15 +740,33 @@ function SettingsPage() {
                       onChange={(e) => setBranding((prev) => ({ ...prev, supportContact: e.target.value }))}
                       placeholder="WhatsApp: 0812-3456-7890 · Email: cs@toko.com"
                       className="h-9 text-xs"
+                      maxLength={150}
+                    />
+                  </div>
+
+                  {/* Footer Text */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="footerText" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Catatan Footer
+                    </Label>
+                    <Input
+                      id="footerText"
+                      value={branding.footerText}
+                      onChange={(e) => setBranding((prev) => ({ ...prev, footerText: e.target.value }))}
+                      placeholder="Infrastruktur pembayaran diproses aman oleh QRIS Joy Gateway"
+                      className="h-9 text-xs"
+                      maxLength={200}
                     />
                   </div>
 
                   {/* Action Buttons */}
                   <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
                     <Button
+                      type="button"
                       variant="outline"
                       size="sm"
                       onClick={handleResetBranding}
+                      disabled={saveBrandingMutation.isPending}
                       className="h-9 text-xs gap-1.5 border-slate-200 dark:border-slate-700"
                     >
                       <RotateCcw className="size-3.5" />
@@ -517,13 +774,17 @@ function SettingsPage() {
                     </Button>
 
                     <Button
+                      type="button"
                       size="sm"
                       onClick={handleSaveBranding}
+                      disabled={saveBrandingMutation.isPending || isUploadingLogo}
                       className="h-9 text-xs gap-1.5 font-medium text-white shadow-xs"
                       style={{ backgroundColor: branding.brandColor }}
                     >
                       <Save className="size-3.5" />
-                      <span>Simpan Branding</span>
+                      <span>
+                        {saveBrandingMutation.isPending ? "Menyimpan ke Supabase..." : "Simpan Branding"}
+                      </span>
                     </Button>
                   </div>
                 </CardContent>
@@ -531,7 +792,7 @@ function SettingsPage() {
             </div>
 
             {/* Live Preview Pane (5 cols) */}
-            <div className="lg:col-span-5 space-y-3">
+            <div className="lg:col-span-5 space-y-3 sticky top-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                   <Sparkles className="size-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -570,95 +831,127 @@ function SettingsPage() {
               {/* Mockup Canvas */}
               <div
                 className={cn(
-                  "border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/60 dark:bg-slate-950 p-4 transition-all overflow-hidden",
-                  previewDevice === "mobile" ? "max-w-[320px] mx-auto shadow-md" : "w-full",
+                  "border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-sm transition-all overflow-hidden",
+                  previewDevice === "mobile"
+                    ? "max-w-[320px] mx-auto border-4 border-slate-800 dark:border-slate-700 rounded-3xl"
+                    : "w-full",
                 )}
               >
-                {/* Simulated Header */}
-                <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    {branding.logoUrl ? (
-                      <img
-                        src={branding.logoUrl}
-                        alt="Logo"
-                        className="size-7 rounded-lg object-contain bg-white border border-slate-200"
-                        onError={(e) => {
-                          e.currentTarget.style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <div
-                        className="size-7 rounded-lg grid place-items-center text-white text-xs font-bold shadow-2xs"
-                        style={{ backgroundColor: branding.brandColor }}
-                      >
-                        <QrCode className="size-4" />
+                {/* Mobile Status Bar (Visible in Mobile Preview) */}
+                {previewDevice === "mobile" && (
+                  <div className="bg-slate-900 text-white px-4 py-1.5 flex items-center justify-between text-[10px] font-mono">
+                    <span>09:41</span>
+                    <div className="size-3 rounded-full bg-slate-800 mx-auto" />
+                    <div className="flex items-center gap-1">
+                      <Wifi className="size-3" />
+                      <span>100%</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="p-4 space-y-4">
+                  {/* Simulated Header */}
+                  <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {branding.logoUrl ? (
+                        <img
+                          src={branding.logoUrl}
+                          alt="Logo"
+                          className="size-8 rounded-lg object-contain bg-white border border-slate-200 shadow-2xs shrink-0"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <div
+                          className="size-8 rounded-lg grid place-items-center text-white text-xs font-bold shadow-2xs shrink-0"
+                          style={{ backgroundColor: branding.brandColor }}
+                        >
+                          <QrCode className="size-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                            {storeName || "Toko Anda"}
+                          </p>
+                          <Badge
+                            variant="outline"
+                            className="px-1 py-0 text-[9px] border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 shrink-0"
+                          >
+                            Resmi
+                          </Badge>
+                        </div>
+                        <span className="text-[10px] text-slate-500">QRIS Standar Nasional</span>
                       </div>
-                    )}
-                    <div>
-                      <p className="font-bold text-xs text-slate-900 dark:text-white truncate max-w-[120px]">
+                    </div>
+                    <span
+                      className="text-[9px] font-semibold px-2 py-0.5 rounded-full text-white shrink-0"
+                      style={{ backgroundColor: branding.brandColor }}
+                    >
+                      Menunggu Bayar
+                    </span>
+                  </div>
+
+                  {/* Simulated Content */}
+                  <div className="space-y-3">
+                    <div className="text-center space-y-1">
+                      <p className="font-semibold text-xs text-slate-900 dark:text-white">
+                        {branding.checkoutHeadline || "Selesaikan Pembayaran Anda"}
+                      </p>
+                      <p className="text-[10px] text-slate-500 line-clamp-2 px-1">
+                        {branding.paymentDescription}
+                      </p>
+                    </div>
+
+                    {/* Simulated Amount Card */}
+                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 text-center space-y-1 shadow-2xs">
+                      <span className="text-[9px] text-slate-400 font-medium uppercase tracking-wider block">
+                        Total Tagihan Pas
+                      </span>
+                      <p
+                        className="font-mono text-xl font-black tracking-tight"
+                        style={{ color: branding.brandColor }}
+                      >
+                        Rp 50.412
+                      </p>
+                      <span className="inline-block text-[9px] text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded font-mono">
+                        Pokok Rp 50.000 + Kode Unik Rp 412
+                      </span>
+                    </div>
+
+                    {/* Simulated QR Box */}
+                    <div className="bg-white border border-slate-200 rounded-xl p-3 text-center max-w-[190px] mx-auto shadow-2xs space-y-1.5">
+                      <div className="flex items-center justify-between text-[8px] font-bold text-slate-600 border-b border-slate-100 pb-1">
+                        <span className="bg-rose-600 text-white px-1 rounded">QRIS</span>
+                        <span>ASPI · GPN</span>
+                      </div>
+                      <div className="size-28 mx-auto bg-slate-50 rounded-lg grid place-items-center text-slate-400 border border-dashed border-slate-300">
+                        <QrCode className="size-16 text-slate-800" />
+                      </div>
+                      <p className="text-[9px] font-mono text-slate-600 font-semibold truncate">
                         {storeName || "Toko Anda"}
                       </p>
-                      <span className="text-[9px] text-slate-500">QRIS Terverifikasi</span>
                     </div>
-                  </div>
-                  <span
-                    className="text-[9px] font-semibold px-2 py-0.5 rounded-full text-white"
-                    style={{ backgroundColor: branding.brandColor }}
-                  >
-                    Resmi
-                  </span>
-                </div>
 
-                {/* Simulated Content */}
-                <div className="py-4 space-y-3">
-                  <div className="text-center space-y-1">
-                    <p className="font-semibold text-xs text-slate-900 dark:text-white">
-                      {branding.checkoutHeadline || "Selesaikan Pembayaran"}
-                    </p>
-                    <p className="text-[10px] text-slate-500 line-clamp-2 px-2">
-                      {branding.paymentDescription}
-                    </p>
-                  </div>
-
-                  {/* Simulated Amount */}
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-center space-y-1 shadow-2xs">
-                    <span className="text-[9px] text-slate-400 font-medium uppercase tracking-wider">
-                      Total Tagihan
-                    </span>
-                    <p
-                      className="font-mono text-lg font-black"
-                      style={{ color: branding.brandColor }}
+                    {/* Simulated Action Button */}
+                    <button
+                      type="button"
+                      className="w-full py-2 rounded-xl text-white font-medium text-xs shadow-xs transition-opacity hover:opacity-90"
+                      style={{ backgroundColor: branding.brandColor }}
                     >
-                      Rp 50.412
-                    </p>
-                    <span className="inline-block text-[9px] text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
-                      Termasuk kode unik +Rp 412
-                    </span>
-                  </div>
+                      Salin Nominal Pas (Rp 50.412)
+                    </button>
 
-                  {/* Simulated QR Box */}
-                  <div className="bg-white border border-slate-200 rounded-xl p-3 text-center max-w-[180px] mx-auto shadow-2xs">
-                    <div className="size-28 mx-auto bg-slate-100 rounded-lg grid place-items-center text-slate-400 border border-dashed border-slate-300">
-                      <QrCode className="size-16 text-slate-700" />
+                    {/* Simulated Footer */}
+                    <div className="pt-2 text-center text-[9px] text-slate-500 space-y-0.5 border-t border-slate-100 dark:border-slate-800">
+                      {branding.supportContact && (
+                        <p className="font-medium text-slate-700 dark:text-slate-300">
+                          {branding.supportContact}
+                        </p>
+                      )}
+                      <p className="text-[8px] text-slate-400">{branding.footerText}</p>
                     </div>
-                    <p className="text-[9px] font-mono text-slate-600 font-semibold mt-1">
-                      NMID: ID1020021992019
-                    </p>
-                  </div>
-
-                  {/* Simulated Button */}
-                  <button
-                    type="button"
-                    className="w-full py-2 rounded-xl text-white font-medium text-xs shadow-2xs"
-                    style={{ backgroundColor: branding.brandColor }}
-                  >
-                    Salin Nominal Pas
-                  </button>
-
-                  {/* Simulated Footer */}
-                  <div className="pt-2 text-center text-[9px] text-slate-400 space-y-0.5 border-t border-slate-200/60 dark:border-slate-800">
-                    <p>{branding.supportContact}</p>
-                    <p className="text-[8px] text-slate-400">{branding.footerText}</p>
                   </div>
                 </div>
               </div>

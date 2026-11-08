@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { CheckoutBranding } from "@/lib/branding.server";
 
 export type PublicInvoice = {
   invoiceRef: string;
@@ -15,6 +16,7 @@ export type PublicInvoice = {
   paidAt: string | null;
   paidVia: string | null;
   createdAt: string;
+  branding?: CheckoutBranding | null;
 };
 
 /** Public: read-only invoice view for the payment page (no auth, no PII beyond the buyer label). */
@@ -24,11 +26,13 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }): Promise<PublicInvoice | null> => {
     const { getInvoiceByRef, getMerchantById } = await import("@/lib/invoices.server");
+    const { getBrandingForMerchant } = await import("@/lib/branding.server");
 
     const invoice = await getInvoiceByRef(data.ref.trim().toUpperCase());
     if (!invoice) return null;
 
     const merchant = await getMerchantById(invoice.merchant_id);
+    const branding = await getBrandingForMerchant(invoice.merchant_id);
 
     return {
       invoiceRef: invoice.invoice_ref,
@@ -44,6 +48,7 @@ export const getPublicInvoice = createServerFn({ method: "GET" })
       paidAt: invoice.paid_at,
       paidVia: invoice.paid_via ?? null,
       createdAt: invoice.created_at,
+      branding,
     };
   });
 
