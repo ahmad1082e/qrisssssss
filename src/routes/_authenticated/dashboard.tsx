@@ -2,11 +2,13 @@ import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tan
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Activity,
   ArrowLeftRight,
   BookOpen,
   Code2,
   ExternalLink,
   FileCheck2,
+  Globe,
   LayoutDashboard,
   LogOut,
   QrCode,
@@ -36,10 +38,12 @@ const NAV = [
   { to: "/dashboard/intelligence", label: "Joy Intelligence", icon: Sparkles },
   { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
   { to: "/dashboard/integrations", label: "Developer & API", icon: Code2 },
+  { to: "/dashboard/status", label: "Kelola Status", icon: Activity },
   { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },
 ] as const;
 
 const SECONDARY_NAV = [
+  { to: "/status" as const, label: "Status Publik", icon: Globe },
   { to: "/android" as const, label: "Aplikasi Forwarder", icon: Smartphone },
   { to: "/docs" as const, label: "Dokumentasi API", icon: BookOpen },
 ];

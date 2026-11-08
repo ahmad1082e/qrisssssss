@@ -15,6 +15,7 @@ import { Route as AndroidRouteImport } from './routes/android'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DocsRouteImport } from './routes/docs'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as StatusRouteImport } from './routes/status'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as PayInvoiceRefRouteImport } from './routes/pay.$invoiceRef'
@@ -24,6 +25,7 @@ import { Route as AuthenticatedDashboardIntelligenceRouteImport } from './routes
 import { Route as AuthenticatedDashboardQrisRouteImport } from './routes/_authenticated/dashboard.qris'
 import { Route as AuthenticatedDashboardReconciliationRouteImport } from './routes/_authenticated/dashboard.reconciliation'
 import { Route as AuthenticatedDashboardSettingsRouteImport } from './routes/_authenticated/dashboard.settings'
+import { Route as AuthenticatedDashboardStatusRouteImport } from './routes/_authenticated/dashboard.status'
 import { Route as AuthenticatedDashboardTelegramRouteImport } from './routes/_authenticated/dashboard.telegram'
 import { Route as AuthenticatedDashboardTransactionsRouteImport } from './routes/_authenticated/dashboard.transactions'
 import { Route as ApiPublicAppVersionRouteImport } from './routes/api/public/app-version'
@@ -58,6 +60,11 @@ const DocsRoute = DocsRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -111,6 +118,12 @@ const AuthenticatedDashboardSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const AuthenticatedDashboardStatusRoute =
+  AuthenticatedDashboardStatusRouteImport.update({
+    id: '/status',
+    path: '/status',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
 const AuthenticatedDashboardTelegramRoute =
   AuthenticatedDashboardTelegramRouteImport.update({
     id: '/telegram',
@@ -151,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRouteWithChildren
   '/docs': typeof DocsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/status': typeof StatusRoute
   '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
@@ -159,6 +173,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/dashboard/reconciliation': typeof AuthenticatedDashboardReconciliationRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
+  '/dashboard/status': typeof AuthenticatedDashboardStatusRoute
   '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
@@ -173,6 +188,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRouteWithChildren
   '/docs': typeof DocsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/status': typeof StatusRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
@@ -180,6 +196,7 @@ export interface FileRoutesByTo {
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/dashboard/reconciliation': typeof AuthenticatedDashboardReconciliationRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
+  '/dashboard/status': typeof AuthenticatedDashboardStatusRoute
   '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
@@ -196,6 +213,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRouteWithChildren
   '/docs': typeof DocsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/status': typeof StatusRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
@@ -204,6 +222,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/_authenticated/dashboard/reconciliation': typeof AuthenticatedDashboardReconciliationRoute
   '/_authenticated/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
+  '/_authenticated/dashboard/status': typeof AuthenticatedDashboardStatusRoute
   '/_authenticated/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/_authenticated/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
@@ -220,6 +239,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/reset-password'
+    | '/status'
     | '/dashboard'
     | '/auth/callback'
     | '/pay/$invoiceRef'
@@ -228,6 +248,7 @@ export interface FileRouteTypes {
     | '/dashboard/qris'
     | '/dashboard/reconciliation'
     | '/dashboard/settings'
+    | '/dashboard/status'
     | '/dashboard/telegram'
     | '/dashboard/transactions'
     | '/api/public/app-version'
@@ -242,6 +263,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/reset-password'
+    | '/status'
     | '/auth/callback'
     | '/pay/$invoiceRef'
     | '/dashboard/integrations'
@@ -249,6 +271,7 @@ export interface FileRouteTypes {
     | '/dashboard/qris'
     | '/dashboard/reconciliation'
     | '/dashboard/settings'
+    | '/dashboard/status'
     | '/dashboard/telegram'
     | '/dashboard/transactions'
     | '/api/public/app-version'
@@ -264,6 +287,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/docs'
     | '/reset-password'
+    | '/status'
     | '/_authenticated/dashboard'
     | '/auth/callback'
     | '/pay/$invoiceRef'
@@ -272,6 +296,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/qris'
     | '/_authenticated/dashboard/reconciliation'
     | '/_authenticated/dashboard/settings'
+    | '/_authenticated/dashboard/status'
     | '/_authenticated/dashboard/telegram'
     | '/_authenticated/dashboard/transactions'
     | '/api/public/app-version'
@@ -288,6 +313,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   DocsRoute: typeof DocsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  StatusRoute: typeof StatusRoute
   PayInvoiceRefRoute: typeof PayInvoiceRefRoute
   ApiPublicAppVersionRoute: typeof ApiPublicAppVersionRoute
   ApiPublicInvoicesRoute: typeof ApiPublicInvoicesRoute
@@ -337,6 +363,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/dashboard': {
@@ -402,6 +435,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardSettingsRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/status': {
+      id: '/_authenticated/dashboard/status'
+      path: '/status'
+      fullPath: '/dashboard/status'
+      preLoaderRoute: typeof AuthenticatedDashboardStatusRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/telegram': {
       id: '/_authenticated/dashboard/telegram'
       path: '/telegram'
@@ -453,6 +493,7 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardQrisRoute: typeof AuthenticatedDashboardQrisRoute
   AuthenticatedDashboardReconciliationRoute: typeof AuthenticatedDashboardReconciliationRoute
   AuthenticatedDashboardSettingsRoute: typeof AuthenticatedDashboardSettingsRoute
+  AuthenticatedDashboardStatusRoute: typeof AuthenticatedDashboardStatusRoute
   AuthenticatedDashboardTelegramRoute: typeof AuthenticatedDashboardTelegramRoute
   AuthenticatedDashboardTransactionsRoute: typeof AuthenticatedDashboardTransactionsRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -468,6 +509,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardReconciliationRoute:
       AuthenticatedDashboardReconciliationRoute,
     AuthenticatedDashboardSettingsRoute: AuthenticatedDashboardSettingsRoute,
+    AuthenticatedDashboardStatusRoute: AuthenticatedDashboardStatusRoute,
     AuthenticatedDashboardTelegramRoute: AuthenticatedDashboardTelegramRoute,
     AuthenticatedDashboardTransactionsRoute:
       AuthenticatedDashboardTransactionsRoute,
@@ -507,6 +549,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   DocsRoute: DocsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  StatusRoute: StatusRoute,
   PayInvoiceRefRoute: PayInvoiceRefRoute,
   ApiPublicAppVersionRoute: ApiPublicAppVersionRoute,
   ApiPublicInvoicesRoute: ApiPublicInvoicesRoute,

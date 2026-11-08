@@ -2021,3 +2021,102 @@ export const exportReconciliationReportCsvAction = createServerFn({ method: "GET
     const csv = await generateReconciliationCsvReport(merchant.id);
     return { csv };
   });
+
+export const getPublicSystemStatus = createServerFn({ method: "GET" }).handler(async () => {
+  const { getPublicMonitoringData } = await import("@/lib/monitoring.server");
+  return await getPublicMonitoringData();
+});
+
+export const triggerLiveHealthProbeAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { probeSystemHealth } = await import("@/lib/monitoring.server");
+    return await probeSystemHealth();
+  });
+
+export const createIncidentAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      title: string;
+      serviceId: "website" | "api" | "database" | "webhook" | "telegram" | "forwarder" | "workers";
+      severity: "MINOR" | "MAJOR" | "CRITICAL";
+      status: "INVESTIGATING" | "IDENTIFIED" | "MONITORING" | "RESOLVED";
+      initialMessage: string;
+    }) =>
+      z
+        .object({
+          title: z.string().min(3).max(120),
+          serviceId: z.enum([
+            "website",
+            "api",
+            "database",
+            "webhook",
+            "telegram",
+            "forwarder",
+            "workers",
+          ]),
+          severity: z.enum(["MINOR", "MAJOR", "CRITICAL"]),
+          status: z.enum(["INVESTIGATING", "IDENTIFIED", "MONITORING", "RESOLVED"]),
+          initialMessage: z.string().min(5).max(1000),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { createIncident } = await import("@/lib/monitoring.server");
+    return createIncident(data);
+  });
+
+export const updateIncidentAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      incidentId: string;
+      newStatus: "INVESTIGATING" | "IDENTIFIED" | "MONITORING" | "RESOLVED";
+      message: string;
+    }) =>
+      z
+        .object({
+          incidentId: z.string().min(3),
+          newStatus: z.enum(["INVESTIGATING", "IDENTIFIED", "MONITORING", "RESOLVED"]),
+          message: z.string().min(5).max(1000),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { updateIncident } = await import("@/lib/monitoring.server");
+    return updateIncident(data);
+  });
+
+export const scheduleMaintenanceAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      title: string;
+      serviceId: "website" | "api" | "database" | "webhook" | "telegram" | "forwarder" | "workers";
+      description: string;
+      scheduledStart: string;
+      scheduledEnd: string;
+    }) =>
+      z
+        .object({
+          title: z.string().min(3).max(120),
+          serviceId: z.enum([
+            "website",
+            "api",
+            "database",
+            "webhook",
+            "telegram",
+            "forwarder",
+            "workers",
+          ]),
+          description: z.string().min(5).max(1000),
+          scheduledStart: z.string(),
+          scheduledEnd: z.string(),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data }) => {
+    const { scheduleMaintenance } = await import("@/lib/monitoring.server");
+    return scheduleMaintenance(data);
+  });
