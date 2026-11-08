@@ -6,24 +6,36 @@ import {
   Activity,
   AlertCircle,
   ArrowRight,
+  BarChart3,
+  Calendar,
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   ExternalLink,
+  Layers,
   Plus,
+  Printer,
   QrCode,
-  Radio,
   Receipt,
+  RotateCcw,
   ShieldCheck,
   Smartphone,
   Store,
+  TrendingDown,
+  TrendingUp,
   Wallet,
   Webhook,
+  XCircle,
+  Zap,
 } from "lucide-react";
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -50,8 +62,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import {
   createInvoiceFromDashboard,
-  getWorkspace,
-  listInvoices,
+  getAdvancedAnalytics,
+  type AdvancedAnalyticsData,
 } from "@/lib/dashboard.functions";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -59,41 +71,63 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/")({
   head: () => ({
     meta: [
-      { title: "Ringkasan Merchant — Factqris Gateway" },
-      { name: "description", content: "Ringkasan transaksi dan status operasional QRIS gateway." },
+      { title: "Advanced Analytics Dashboard — Factqris Gateway" },
+      { name: "description", content: "Analitik omset terverifikasi, rekonsiliasi transaksi real-time, dan status operasional QRIS gateway." },
     ],
   }),
   component: DashboardOverview,
 });
 
-type ChartTimeframe = "7D" | "30D" | "MONTH";
+type TimeframeFilter = "TODAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
+type ChartGranularity = "DAILY" | "WEEKLY" | "MONTHLY";
 
 function DashboardOverview() {
   const queryClient = useQueryClient();
-  const fetchWorkspace = useServerFn(getWorkspace);
-  const fetchInvoices = useServerFn(listInvoices);
+  const fetchAnalytics = useServerFn(getAdvancedAnalytics);
   const createInvoice = useServerFn(createInvoiceFromDashboard);
 
+  // Timeframe & Filter State
+  const [timeframe, setTimeframe] = useState<TimeframeFilter>("7D");
+  const [customStart, setCustomStart] = useState(() => {
+    const d = new Date(Date.now() - 7 * 86_400_000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [customEnd, setCustomEnd] = useState(() => {
+    return new Date().toISOString().slice(0, 10);
+  });
+  const [appliedCustom, setAppliedCustom] = useState<{ start: string; end: string } | null>(null);
+
+  // Chart view granularity state
+  const [chartGranularity, setChartGranularity] = useState<ChartGranularity>("DAILY");
+
+  // Create Invoice Modal State
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [timeframe, setTimeframe] = useState<ChartTimeframe>("7D");
   const [createdPayUrl, setCreatedPayUrl] = useState<string | null>(null);
 
-  const workspace = useQuery({
-    queryKey: ["workspace"],
-    queryFn: () => fetchWorkspace({}),
+  // Advanced Analytics Query
+  const analyticsQuery = useQuery({
+    queryKey: [
+      "advanced-analytics",
+      timeframe,
+      timeframe === "CUSTOM" ? appliedCustom?.start : null,
+      timeframe === "CUSTOM" ? appliedCustom?.end : null,
+    ],
+    queryFn: () =>
+      fetchAnalytics({
+        data: {
+          timeframe,
+          ...(timeframe === "CUSTOM" && appliedCustom
+            ? { startDate: appliedCustom.start, endDate: appliedCustom.end }
+            : {}),
+        },
+      }),
     refetchInterval: 5_000,
   });
 
-  const invoices = useQuery({
-    queryKey: ["invoices", "ALL"],
-    queryFn: () => fetchInvoices({ data: { status: "ALL" } }),
-    refetchInterval: 5_000,
-  });
-
-  // Realtime subscription via Supabase
+  // Realtime Supabase Subscription
   useEffect(() => {
     const channel = supabase
       .channel("dashboard-realtime-invoices")
@@ -101,8 +135,9 @@ function DashboardOverview() {
         "postgres_changes",
         { event: "*", schema: "public", table: "invoices" },
         () => {
-          void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+          void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
           void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+          void queryClient.invalidateQueries({ queryKey: ["invoices"] });
         },
       )
       .subscribe();
@@ -112,6 +147,7 @@ function DashboardOverview() {
     };
   }, [queryClient]);
 
+  // Invoice creation mutation
   const mutation = useMutation({
     mutationFn: (input: { amount: number; description: string; customerName: string }) =>
       createInvoice({
@@ -128,71 +164,116 @@ function DashboardOverview() {
       setAmount("");
       setDescription("");
       setCustomerName("");
-      void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : "Gagal membuat invoice."),
   });
 
-  // Aggregate real transaction chart data
-  const chartData = useMemo(() => {
-    const rows = invoices.data ?? [];
-    const paidRows = rows.filter((r) => r.status === "PAID" && r.paidAt);
+  // CSV Report Generator
+  function handleExportCsv() {
+    if (!analyticsQuery.data) return;
+    const { merchant, stats, periodLabel, invoices } = analyticsQuery.data;
 
-    const now = new Date();
-    const daysCount = timeframe === "7D" ? 7 : timeframe === "30D" ? 30 : now.getDate();
+    const metadata = [
+      `# FACTQRIS GATEWAY - LAPORAN ANALITIK TRANSAKSI`,
+      `# Toko: ${merchant.storeName}`,
+      `# Periode Laporan: ${periodLabel}`,
+      `# Waktu Cetak: ${new Date().toISOString()}`,
+      `# Omset Terverifikasi: ${stats.totalVerifiedRevenue}`,
+      `# Tingkat Keberhasilan: ${stats.successRate}%`,
+      `# Total Transaksi: ${stats.totalTransactions}`,
+      `# Berhasil: ${stats.paidCount} | Pending: ${stats.pendingCount} | Kedaluwarsa: ${stats.expiredCount} | Gagal: ${stats.failedCount}`,
+      `# Rata-rata Transaksi (AOV): ${stats.averageOrderValue}`,
+      `# Transaksi Tertinggi: ${stats.highestTransaction}`,
+      ``,
+    ];
 
-    const points: Array<{ date: string; fullDate: string; volume: number; count: number }> = [];
+    const headers = [
+      "Invoice Ref",
+      "External ID",
+      "Pelanggan",
+      "Keterangan",
+      "Nominal Pokok (IDR)",
+      "Kode Unik (IDR)",
+      "Total Tagihan (IDR)",
+      "Status",
+      "Kanal Pembayaran",
+      "Waktu Dibuat",
+      "Waktu Lunas",
+      "Batas Kedaluwarsa",
+    ];
 
-    for (let i = daysCount - 1; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(d.getDate() - i);
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const dateNum = String(d.getDate()).padStart(2, "0");
-      const keyDate = `${year}-${month}-${dateNum}`;
+    const rows = invoices.map((inv) => [
+      `"${inv.invoiceRef}"`,
+      `"${inv.externalId ?? ""}"`,
+      `"${(inv.customerName ?? "").replace(/"/g, '""')}"`,
+      `"${(inv.description ?? "").replace(/"/g, '""')}"`,
+      inv.amountBase,
+      inv.uniqueCode,
+      inv.amountFinal,
+      inv.status,
+      `"${inv.paidVia ?? ""}"`,
+      `"${inv.createdAt}"`,
+      `"${inv.paidAt ?? ""}"`,
+      `"${inv.expiresAt}"`,
+    ]);
 
-      const dayTransactions = paidRows.filter((r) => r.paidAt?.startsWith(keyDate));
-      const dayVolume = dayTransactions.reduce((acc, curr) => acc + curr.amountFinal, 0);
+    const csvContent =
+      "data:text/csv;charset=utf-8," +
+      [...metadata, headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
 
-      const label = d.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: daysCount > 10 ? "numeric" : "short",
-      });
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute(
+      "download",
+      `factqris-analitik-${merchant.storeName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${timeframe.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Laporan analitik CSV berhasil diunduh.");
+  }
 
-      points.push({
-        date: label,
-        fullDate: d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }),
-        volume: dayVolume,
-        count: dayTransactions.length,
-      });
-    }
+  // Print to PDF trigger
+  function handlePrintPdf() {
+    window.print();
+  }
 
-    return points;
-  }, [invoices.data, timeframe]);
+  // Switch between Daily, Weekly, and Monthly charts
+  const activeChartData = useMemo(() => {
+    if (!analyticsQuery.data) return [];
+    if (chartGranularity === "WEEKLY") return analyticsQuery.data.charts.weekly;
+    if (chartGranularity === "MONTHLY") return analyticsQuery.data.charts.monthly;
+    return analyticsQuery.data.charts.daily;
+  }, [analyticsQuery.data, chartGranularity]);
 
-  if (workspace.isPending) {
+  if (analyticsQuery.isPending) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-8 w-72" />
+        <Skeleton className="h-10 w-80" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <Skeleton key={i} className="h-28 rounded-xl" />
           ))}
         </div>
-        <Skeleton className="h-80 w-full rounded-xl" />
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-80 lg:col-span-2 rounded-xl" />
+          <Skeleton className="h-80 rounded-xl" />
+        </div>
       </div>
     );
   }
 
-  if (workspace.isError || !workspace.data) {
+  if (analyticsQuery.isError || !analyticsQuery.data) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Gagal memuat Ringkasan</AlertTitle>
+        <AlertTitle>Gagal memuat Analitik</AlertTitle>
         <AlertDescription className="space-y-3">
-          <p>{workspace.error instanceof Error ? workspace.error.message : "Terjadi kesalahan sistem."}</p>
-          <Button size="sm" variant="outline" onClick={() => void workspace.refetch()}>
+          <p>{analyticsQuery.error instanceof Error ? analyticsQuery.error.message : "Terjadi kesalahan sistem."}</p>
+          <Button size="sm" variant="outline" onClick={() => void analyticsQuery.refetch()}>
             Coba lagi
           </Button>
         </AlertDescription>
@@ -200,27 +281,94 @@ function DashboardOverview() {
     );
   }
 
-  const { merchant, apiKey, stats } = workspace.data;
-  const recent = (invoices.data ?? []).slice(0, 7);
-  const totalInvoicesCount = (invoices.data ?? []).length;
+  const { merchant, apiKey, stats, charts, invoices, periodLabel } = analyticsQuery.data;
+  const recent = invoices.slice(0, 8);
   const lastActiveAgo = apiKey?.lastUsedAt
     ? Math.round((Date.now() - new Date(apiKey.lastUsedAt).getTime()) / 60_000)
     : null;
 
   return (
     <div className="space-y-8">
-      {/* Header & Quick Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Printable Report Header (Visible only when printing to PDF / paper) */}
+      <div className="hidden print:block p-6 mb-4 border-b border-slate-300">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">FACTQRIS GATEWAY</h1>
+            <p className="text-xs text-slate-500 font-medium">
+              LAPORAN ANALITIK TRANSAKSI & REKONSILIASI RESMI
+            </p>
+          </div>
+          <div className="text-right text-xs text-slate-700">
+            <p className="font-semibold text-slate-900">{merchant.storeName}</p>
+            <p>Periode: {periodLabel}</p>
+            <p>Dicetak: {formatDateTime(new Date().toISOString())}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-4 gap-4 mt-4 pt-4 border-t border-slate-200 text-xs">
+          <div>
+            <span className="text-slate-500">Omset Terverifikasi:</span>
+            <p className="font-bold text-sm">{formatIDR(stats.totalVerifiedRevenue)}</p>
+          </div>
+          <div>
+            <span className="text-slate-500">Total Transaksi:</span>
+            <p className="font-bold text-sm">{stats.totalTransactions} tagihan</p>
+          </div>
+          <div>
+            <span className="text-slate-500">Tingkat Keberhasilan:</span>
+            <p className="font-bold text-sm">{stats.successRate}%</p>
+          </div>
+          <div>
+            <span className="text-slate-500">Status Pembayaran:</span>
+            <p className="font-medium text-xs">
+              {stats.paidCount} Lunas · {stats.pendingCount} Pending · {stats.expiredCount} Expired
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Screen Header & Top Actions */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Ringkasan Toko
-          </h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Analitik Merchant
+            </h1>
+            <Badge
+              variant="outline"
+              className="px-2 py-0.5 text-[10px] font-semibold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
+            >
+              Advanced Analytics
+            </Badge>
+          </div>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Pemantauan transaksi QRIS dinamis dan status koneksi gateway secara real-time.
+            Pemantauan omset terverifikasi, rekonsiliasi pembayaran, dan performa transaksi real-time.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center flex-wrap gap-2">
+          {/* Export CSV Button */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            className="text-xs h-9 px-3 gap-1.5 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+          >
+            <Download className="size-3.5" />
+            <span>Ekspor CSV</span>
+          </Button>
+
+          {/* Export PDF / Print Button */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrintPdf}
+            className="text-xs h-9 px-3 gap-1.5 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+          >
+            <Printer className="size-3.5" />
+            <span>Cetak PDF</span>
+          </Button>
+
+          {/* Create Invoice Dialog */}
           <Dialog
             open={open}
             onOpenChange={(v) => {
@@ -241,7 +389,7 @@ function DashboardOverview() {
               <DialogHeader>
                 <DialogTitle className="text-base font-semibold">Buat Invoice Pembayaran</DialogTitle>
                 <DialogDescription className="text-xs text-slate-500">
-                  Tagihan akan dibuat dengan nominal terkunci dan siap dibayar pembeli.
+                  Tagihan akan dibuat dengan nominal terkunci dan kode unik verifikasi otomatis.
                 </DialogDescription>
               </DialogHeader>
 
@@ -363,9 +511,85 @@ function DashboardOverview() {
         </div>
       </div>
 
+      {/* Date Range Filter Bar */}
+      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-3 sm:p-4 print:hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+            <span className="text-xs font-medium text-slate-500 flex items-center gap-1 shrink-0">
+              <Calendar className="size-3.5 text-slate-400" />
+              <span>Periode:</span>
+            </span>
+
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg shrink-0">
+              {(
+                [
+                  { key: "TODAY", label: "Hari Ini" },
+                  { key: "7D", label: "7 Hari" },
+                  { key: "30D", label: "30 Hari" },
+                  { key: "MONTH", label: "Bulan Ini" },
+                  { key: "CUSTOM", label: "Kustom" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setTimeframe(t.key);
+                    if (t.key === "CUSTOM" && !appliedCustom) {
+                      setAppliedCustom({ start: customStart, end: customEnd });
+                    }
+                  }}
+                  className={cn(
+                    "px-2.5 py-1 text-xs font-medium rounded-md transition-colors",
+                    timeframe === t.key
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white",
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <Badge variant="outline" className="hidden sm:inline-flex text-[11px] text-slate-600 dark:text-slate-300">
+              {periodLabel}
+            </Badge>
+          </div>
+
+          {/* Inline Custom Date Picker when CUSTOM is selected */}
+          {timeframe === "CUSTOM" && (
+            <div className="flex items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="h-8 text-xs font-mono w-36"
+                />
+                <span className="text-xs text-slate-400">s/d</span>
+                <Input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="h-8 text-xs font-mono w-36"
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => setAppliedCustom({ start: customStart, end: customEnd })}
+                className="h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+              >
+                Terapkan
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
+
       {/* Warning jika QRIS statis belum terpasang */}
       {!merchant.hasQris && (
-        <Alert className="rounded-xl border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200">
+        <Alert className="rounded-xl border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200 print:hidden">
           <AlertCircle className="size-4 text-amber-600 dark:text-amber-400" />
           <AlertTitle className="text-xs sm:text-sm font-semibold">QRIS Toko Belum Dikonfigurasi</AlertTitle>
           <AlertDescription className="text-xs text-amber-700 dark:text-amber-300/90 mt-1">
@@ -377,83 +601,165 @@ function DashboardOverview() {
         </Alert>
       )}
 
-      {/* 4 Financial Metrics Cards */}
+      {/* 4 Fintech Metrics Cards with Delta Comparisons */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard
-          label="Total Volume Berhasil"
-          value={formatIDR(stats?.totalPaidAmount ?? 0)}
-          hint={`Hari ini: ${formatIDR(stats?.amountToday ?? 0)}`}
-          icon={Wallet}
-        />
-        <MetricCard
-          label="Pembayaran Berhasil"
-          value={String(stats?.totalPaidCount ?? 0)}
-          hint={`Hari ini: ${stats?.paidToday ?? 0} lunas`}
-          icon={CheckCircle2}
-          iconColor="text-emerald-600 dark:text-emerald-400"
-        />
-        <MetricCard
-          label="Menunggu Pembayaran"
-          value={String(stats?.pendingCount ?? 0)}
-          hint="Tagihan aktif saat ini"
-          icon={Clock}
-          iconColor="text-amber-600 dark:text-amber-400"
-        />
-        <MetricCard
-          label="Total Transaksi"
-          value={String(stats?.totalInvoices ?? totalInvoicesCount)}
-          hint="Keseluruhan tagihan terbuat"
-          icon={Receipt}
-        />
+        {/* Card 1: Total Verified Revenue */}
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Omset Terverifikasi</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
+                {formatIDR(stats.totalVerifiedRevenue)}
+              </p>
+              <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                <DeltaBadge delta={stats.revenueDeltaPercent} />
+                <span className="text-[11px] text-slate-400">vs periode lalu</span>
+              </div>
+            </div>
+            <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/40">
+              <Wallet className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/60 pt-2">
+            Lalu: {formatIDR(stats.previousPeriodRevenue)} (hanya transaksi sah Lunas)
+          </p>
+        </Card>
+
+        {/* Card 2: Payment Success Rate */}
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Tingkat Keberhasilan</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
+                {stats.successRate}%
+              </p>
+              <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                <DeltaBadge delta={stats.successRateDelta} unit="%" />
+                <span className="text-[11px] text-slate-400">vs periode lalu</span>
+              </div>
+            </div>
+            <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/40">
+              <CheckCircle2 className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+            </div>
+          </div>
+          {/* Progress bar */}
+          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/60 space-y-1">
+            <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(100, Math.max(0, stats.successRate))}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-slate-500">
+              {stats.paidCount} dari {stats.totalTransactions} tagihan berhasil lunas
+            </p>
+          </div>
+        </Card>
+
+        {/* Card 3: Total Transactions Breakdown */}
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Transaksi</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
+                {stats.totalTransactions}
+              </p>
+              <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                <DeltaBadge delta={stats.transactionsDeltaPercent} />
+                <span className="text-[11px] text-slate-400">vs periode lalu</span>
+              </div>
+            </div>
+            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <Receipt className="size-4.5 text-slate-600 dark:text-slate-400" />
+            </div>
+          </div>
+          <div className="mt-3 border-t border-slate-100 dark:border-slate-800/60 pt-2 flex items-center justify-between text-[11px]">
+            <span className="text-emerald-600 dark:text-emerald-400 font-medium">{stats.paidCount} Lunas</span>
+            <span className="text-amber-600 dark:text-amber-400 font-medium">{stats.pendingCount} Pending</span>
+            <span className="text-slate-500">{stats.expiredCount} Expired</span>
+            <span className="text-rose-500">{stats.failedCount} Gagal</span>
+          </div>
+        </Card>
+
+        {/* Card 4: Average Order Value (AOV) */}
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Rata-rata Transaksi (AOV)</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
+                {formatIDR(stats.averageOrderValue)}
+              </p>
+              <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                <DeltaBadge delta={stats.aovDeltaPercent} />
+                <span className="text-[11px] text-slate-400">vs periode lalu</span>
+              </div>
+            </div>
+            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <Activity className="size-4.5 text-slate-600 dark:text-slate-400" />
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/60 pt-2">
+            Transaksi tertinggi: {formatIDR(stats.highestTransaction)}
+          </p>
+        </Card>
       </div>
 
-      {/* Analytics Chart & Gateway Health Grid */}
+      {/* Main Analytics Charts: Revenue Trend & Peak Hours */}
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Real Transaction Volume Chart (2 Cols) */}
+        {/* Chart 1: Verified Revenue Trend (2 Cols) */}
         <Card className="lg:col-span-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
           <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800/80">
             <div>
-              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-                Tren Volume Transaksi
+              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <BarChart3 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Tren Pendapatan Terverifikasi</span>
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                Data mutasi pembayaran lunas berdasarkan nominal riil.
+                Data mutasi pembayaran sah lunas berdasarkan nominal riil.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg self-start sm:self-auto">
-              {(["7D", "30D", "MONTH"] as const).map((t) => (
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg self-start sm:self-auto print:hidden">
+              {(
+                [
+                  { key: "DAILY", label: "Harian" },
+                  { key: "WEEKLY", label: "Mingguan" },
+                  { key: "MONTHLY", label: "Bulanan" },
+                ] as const
+              ).map((g) => (
                 <button
-                  key={t}
+                  key={g.key}
                   type="button"
-                  onClick={() => setTimeframe(t)}
+                  onClick={() => setChartGranularity(g.key)}
                   className={cn(
                     "px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors",
-                    timeframe === t
-                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs"
+                    chartGranularity === g.key
+                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900",
                   )}
                 >
-                  {t === "7D" ? "7 Hari" : t === "30D" ? "30 Hari" : "Bulan Ini"}
+                  {g.label}
                 </button>
               ))}
             </div>
           </CardHeader>
           <CardContent className="pt-4 px-2 sm:px-6">
-            <div className="h-64 w-full">
-              {chartData.every((d) => d.volume === 0) ? (
+            <div className="h-64 sm:h-72 w-full">
+              {activeChartData.every((d) => d.volume === 0) ? (
                 <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-400">
                   <Activity className="size-8 stroke-[1.5] mb-2 text-slate-300 dark:text-slate-600" />
-                  <p className="text-xs font-medium text-slate-600 dark:text-slate-400">Belum ada transaksi pada periode ini</p>
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Belum ada pembayaran lunas pada rentang ini
+                  </p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Grafik otomatis terisi saat pembayaran QRIS pertama berhasil diverifikasi.
+                    Grafik otomatis terisi saat transaksi QRIS berhasil diverifikasi.
                   </p>
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <AreaChart data={activeChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="colorVolume" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} />
+                      <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
                         <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                       </linearGradient>
                     </defs>
@@ -485,7 +791,7 @@ function DashboardOverview() {
                         return (
                           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 shadow-md text-xs">
                             <p className="font-medium text-slate-500 dark:text-slate-400">{data.fullDate}</p>
-                            <p className="mt-1 font-bold text-slate-900 dark:text-white text-sm">
+                            <p className="mt-1 font-bold text-slate-900 dark:text-white text-sm font-mono">
                               {formatIDR(data.volume)}
                             </p>
                             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -501,7 +807,7 @@ function DashboardOverview() {
                       stroke="#10b981"
                       strokeWidth={2}
                       fillOpacity={1}
-                      fill="url(#colorVolume)"
+                      fill="url(#colorRevenue)"
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -510,23 +816,195 @@ function DashboardOverview() {
           </CardContent>
         </Card>
 
-        {/* Gateway & Forwarder Status Widget (1 Col) */}
+        {/* Chart 2: Peak Transaction Hours (1 Col) */}
         <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
           <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
-            <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-              Status Koneksi Gateway
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Clock className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>Jam Transaksi Tersibuk</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Distribusi 24 jam transaksi pembayaran lunas.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+
+          <CardContent className="pt-4 px-2 sm:px-4">
+            <div className="h-56 sm:h-60 w-full">
+              {charts.hourly.every((h) => h.count === 0) ? (
+                <div className="h-full flex flex-col items-center justify-center text-center p-4 text-slate-400">
+                  <Clock className="size-8 stroke-[1.5] mb-2 text-slate-300 dark:text-slate-600" />
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Belum ada pola jam transaksi
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Histogram otomatis terbentuk saat pembayaran masuk.
+                  </p>
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={charts.hourly} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" opacity={0.6} />
+                    <XAxis
+                      dataKey="label"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 10, fill: "#64748b" }}
+                      interval={2}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fontSize: 10, fill: "#64748b" }}
+                    />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload || !payload.length) return null;
+                        const item = payload[0];
+                        if (!item) return null;
+                        const data = item.payload as {
+                          label: string;
+                          count: number;
+                          volume: number;
+                          isPeak: boolean;
+                        };
+                        return (
+                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 shadow-md text-xs">
+                            <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                              <span>Pukul {data.label} WIB</span>
+                              {data.isPeak && (
+                                <span className="text-[10px] bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 px-1 rounded font-normal">
+                                  Peak
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-1 font-bold text-emerald-600 dark:text-emerald-400 font-mono text-xs">
+                              {formatIDR(data.volume)}
+                            </p>
+                            <p className="text-[11px] text-slate-500 mt-0.5">{data.count} transaksi lunas</p>
+                          </div>
+                        );
+                      }}
+                    />
+                    <Bar dataKey="count" radius={[3, 3, 0, 0]}>
+                      {charts.hourly.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.isPeak ? "#059669" : "#10b981"}
+                          fillOpacity={entry.isPeak ? 1 : entry.count > 0 ? 0.75 : 0.25}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+
+            {/* Peak Hour Banner */}
+            <div className="mt-3 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+              <span className="text-slate-500 text-[11px]">Puncak Aktivitas:</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100 text-[11px]">
+                {charts.peakHour
+                  ? `${charts.peakHour.label} (${charts.peakHour.count}x)`
+                  : "Menunggu transaksi"}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Top Performing Merchant & Gateway Connectivity */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Top Performing Merchant Profile */}
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Store className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>Profil & Performa Merchant</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Ringkasan identitas toko dan tolok ukur operasional.
+                </CardDescription>
+              </div>
+              <Badge
+                variant="outline"
+                className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 text-[10px]"
+              >
+                Terverifikasi
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-4 space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                <p className="text-[11px] text-slate-500">Nama Toko</p>
+                <p className="font-semibold text-slate-900 dark:text-white truncate mt-0.5">
+                  {merchant.storeName}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                <p className="text-[11px] text-slate-500">Rekening QRIS Terdaftar</p>
+                <p className="font-semibold text-slate-900 dark:text-white truncate mt-0.5">
+                  {merchant.qrisMerchantName || "QRIS Standar"}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                <p className="text-[11px] text-slate-500">Kecepatan Verifikasi</p>
+                <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
+                  {stats.averageSettlementSeconds !== null
+                    ? `${stats.averageSettlementSeconds} detik`
+                    : "Instan (< 1 mnt)"}
+                </p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
+                <p className="text-[11px] text-slate-500">Transaksi Terbesar</p>
+                <p className="font-semibold text-slate-900 dark:text-white mt-0.5 font-mono">
+                  {formatIDR(stats.highestTransaction)}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] text-slate-500">Kanal Pembayaran Utama</p>
+                <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
+                  {stats.topPaymentChannel || "QRIS Dinamis Nasional (BCA/Mandiri/E-Wallet)"}
+                </p>
+              </div>
+              <Badge variant="outline" className="text-[10px] text-slate-600 dark:text-slate-400">
+                Prioritas
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Gateway Health & Connectivity Status */}
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
+          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+            <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <Zap className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <span>Status Koneksi Gateway</span>
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Kesiapan penerimaan dan verifikasi otomatis.
+              Kesiapan penerimaan forwarder dan webhook callback.
             </CardDescription>
           </CardHeader>
-          <CardContent className="pt-4 space-y-3.5 text-xs">
-            {/* Status Forwarder APK */}
+          <CardContent className="pt-4 space-y-3 text-xs">
+            {/* Forwarder Status */}
             <div className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <Smartphone className="size-4 text-slate-600 dark:text-slate-400" />
                 <div>
-                  <p className="font-medium text-slate-900 dark:text-slate-100">Forwarder Notifikasi</p>
+                  <p className="font-medium text-slate-900 dark:text-slate-100">Forwarder Notifikasi APK</p>
                   <p className="text-[11px] text-slate-500">
                     {lastActiveAgo !== null && lastActiveAgo <= 15
                       ? `Aktif ${lastActiveAgo} menit lalu`
@@ -549,14 +1027,14 @@ function DashboardOverview() {
               </Badge>
             </div>
 
-            {/* Status QRIS Payload */}
+            {/* QRIS Dynamic Engine */}
             <div className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <QrCode className="size-4 text-slate-600 dark:text-slate-400" />
                 <div>
                   <p className="font-medium text-slate-900 dark:text-slate-100">QRIS Dinamis Engine</p>
                   <p className="text-[11px] text-slate-500">
-                    {merchant.hasQris ? merchant.qrisMerchantName || "Toko Siap" : "Belum diatur"}
+                    {merchant.hasQris ? merchant.qrisMerchantName || "Siap Generate" : "Belum diatur"}
                   </p>
                 </div>
               </div>
@@ -573,13 +1051,13 @@ function DashboardOverview() {
               </Badge>
             </div>
 
-            {/* Status Webhook Notification */}
+            {/* Webhook Callback */}
             <div className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <Webhook className="size-4 text-slate-600 dark:text-slate-400" />
                 <div>
                   <p className="font-medium text-slate-900 dark:text-slate-100">Webhook HTTP Callback</p>
-                  <p className="text-[11px] text-slate-500 truncate max-w-[130px]">
+                  <p className="text-[11px] text-slate-500 truncate max-w-[140px]">
                     {apiKey?.webhookUrl ? apiKey.webhookUrl.replace(/^https?:\/\//, "") : "Belum diatur"}
                   </p>
                 </div>
@@ -598,7 +1076,7 @@ function DashboardOverview() {
             </div>
           </CardContent>
 
-          <div className="p-4 pt-0">
+          <div className="p-4 pt-0 print:hidden">
             <Button
               variant="outline"
               size="sm"
@@ -614,18 +1092,23 @@ function DashboardOverview() {
         </Card>
       </div>
 
-      {/* Recent Transactions Table */}
+      {/* Filtered Transactions Activity Table */}
       <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800/80 p-5">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
-              Aktivitas Transaksi Terbaru
+              Aktivitas Transaksi ({periodLabel})
             </CardTitle>
             <CardDescription className="text-xs text-slate-500">
-              Riwayat tagihan invoice dan status penyelesaian pembayaran.
+              Riwayat tagihan invoice pada periode yang difilter.
             </CardDescription>
           </div>
-          <Button asChild variant="ghost" size="sm" className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 print:hidden"
+          >
             <Link to="/dashboard/transactions" className="flex items-center gap-1">
               <span>Buka Semua Transaksi</span>
               <ArrowRight className="size-3" />
@@ -635,7 +1118,7 @@ function DashboardOverview() {
         <CardContent className="p-0">
           {recent.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              Belum ada transaksi dibuat pada akun ini.
+              Belum ada transaksi pada periode yang dipilih.
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -711,33 +1194,54 @@ function DashboardOverview() {
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  iconColor = "text-slate-600 dark:text-slate-400",
+function DeltaBadge({
+  delta,
+  unit = "%",
+  invert = false,
 }: {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconColor?: string;
+  delta: number | null;
+  unit?: string;
+  invert?: boolean;
 }) {
+  if (delta === null) {
+    return (
+      <span className="inline-flex items-center text-[10px] text-slate-400 font-medium">
+        Periode awal
+      </span>
+    );
+  }
+
+  const isPositive = delta > 0;
+  const isZero = delta === 0;
+  const isGood = invert ? !isPositive : isPositive;
+
+  if (isZero) {
+    return (
+      <span className="inline-flex items-center text-[10px] font-medium text-slate-500 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+        0.0{unit}
+      </span>
+    );
+  }
+
   return (
-    <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
-      <div className="flex items-start justify-between">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
-          <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
-            {value}
-          </p>
-          {hint && <p className="text-[11px] text-slate-500">{hint}</p>}
-        </div>
-        <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-          <Icon className={cn("size-4.5", iconColor)} />
-        </div>
-      </div>
-    </Card>
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded",
+        isGood
+          ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40"
+          : "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/40",
+      )}
+    >
+      {isPositive ? (
+        <TrendingUp className="size-3 shrink-0" />
+      ) : (
+        <TrendingDown className="size-3 shrink-0" />
+      )}
+      <span>
+        {isPositive ? "+" : ""}
+        {delta}
+        {unit}
+      </span>
+    </span>
   );
 }
