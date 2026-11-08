@@ -220,7 +220,7 @@ export async function ingestNotification(
   const nowIso = new Date().toISOString();
   const { data: invoice } = await supabaseAdmin
     .from("invoices")
-    .select("id, invoice_ref, status, expires_at")
+    .select("id, invoice_ref, status, expires_at, description, external_id")
     .eq("merchant_id", merchantId)
     .eq("amount_final", amount)
     .eq("status", "PENDING")
@@ -228,6 +228,27 @@ export async function ingestNotification(
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
+
+  // Isolasi Sandbox: Notifikasi mutasi riil perbankan tidak boleh menyelesaikan invoice sandbox
+  if (
+    invoice &&
+    (invoice.description?.includes("[SANDBOX]") || invoice.external_id?.startsWith("SANDBOX"))
+  ) {
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: merchantId,
+      source,
+      raw_text: rawText.slice(0, 2000),
+      parsed_amount: amount,
+      matched_invoice_id: invoice.id,
+      match_result: "SANDBOX_PROTECTED_IGNORED",
+    });
+    return {
+      matched: false,
+      invoiceRef: invoice.invoice_ref,
+      amount,
+      reason: "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
+    };
+  }
 
   if (!invoice) {
     // Periksa apakah invoice dengan nominal ini sudah kedaluwarsa

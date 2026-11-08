@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { checkRateLimit } from "@/lib/ratelimit.server";
 
 const createSchema = z.object({
   amount: z.number().int().min(100).max(500_000_000),
@@ -13,7 +14,24 @@ async function authenticate(request: Request) {
   const { resolveMerchantByLicenseKey } = await import("@/lib/merchant.server");
   const licenseKey = readBearerKey(request);
   if (!licenseKey) return null;
-  return resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
+  const resolved = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
+  if (!resolved) return null;
+  const isSandbox = licenseKey.startsWith("csk_test_");
+  return { ...resolved, licenseKey, isSandbox };
+}
+
+function buildHeaders(
+  rateLimit: { limit: number; remaining: number; resetSeconds: number },
+  isSandbox: boolean,
+  extra?: Record<string, string>,
+): HeadersInit {
+  return {
+    "X-RateLimit-Limit": String(rateLimit.limit),
+    "X-RateLimit-Remaining": String(rateLimit.remaining),
+    "X-RateLimit-Reset": String(rateLimit.resetSeconds),
+    "X-Environment": isSandbox ? "sandbox" : "live",
+    ...(extra ?? {}),
+  };
 }
 
 export const Route = createFileRoute("/api/public/invoices")({
@@ -21,27 +39,72 @@ export const Route = createFileRoute("/api/public/invoices")({
     handlers: {
       POST: async ({ request }) => {
         const owner = await authenticate(request);
-        if (!owner) return Response.json({ error: "License key tidak valid." }, { status: 401 });
+        if (!owner) {
+          return Response.json({ error: "License key tidak valid." }, { status: 401 });
+        }
+
+        // Rate limiting check
+        const limitMax = owner.isSandbox ? 120 : 60;
+        const rateLimit = checkRateLimit(owner.apiKeyId, limitMax, 60);
+        if (!rateLimit.allowed) {
+          return Response.json(
+            {
+              error: "Terlalu banyak permintaan (Rate limit exceeded). Silakan coba lagi.",
+              limit: rateLimit.limit,
+              retry_after_seconds: rateLimit.resetSeconds,
+            },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(rateLimit.resetSeconds),
+                "X-RateLimit-Limit": String(rateLimit.limit),
+                "X-RateLimit-Remaining": "0",
+                "X-RateLimit-Reset": String(rateLimit.resetSeconds),
+              },
+            },
+          );
+        }
 
         let body: z.infer<typeof createSchema>;
         try {
           body = createSchema.parse(await request.json());
         } catch {
-          return Response.json({ error: "Field amount wajib berupa angka." }, { status: 400 });
+          return Response.json(
+            { error: "Field amount wajib berupa angka valid." },
+            { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
         }
 
         const { getMerchantById, createInvoice, notifyPendingInvoice } = await import(
           "@/lib/invoices.server"
         );
         const merchant = await getMerchantById(owner.merchantId);
-        if (!merchant) return Response.json({ error: "Merchant tidak ditemukan." }, { status: 404 });
+        if (!merchant) {
+          return Response.json(
+            { error: "Merchant tidak ditemukan." },
+            { status: 404, headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
+        }
 
         try {
+          // If in sandbox mode, tag invoice to guarantee safety isolation from production banking
+          const desc = owner.isSandbox
+            ? body.description?.includes("[SANDBOX]")
+              ? body.description
+              : `[SANDBOX] ${body.description || "Sandbox Payment Test"}`
+            : body.description ?? null;
+
+          const extId = owner.isSandbox
+            ? body.external_id?.startsWith("SANDBOX-")
+              ? body.external_id
+              : `SANDBOX-${body.external_id || Date.now()}`
+            : body.external_id ?? null;
+
           const invoice = await createInvoice(merchant, {
             amountBase: body.amount,
-            description: body.description ?? null,
+            description: desc,
             customerName: body.customer_name ?? null,
-            externalId: body.external_id ?? null,
+            externalId: extId,
           });
           await notifyPendingInvoice(merchant, invoice);
 
@@ -54,21 +117,50 @@ export const Route = createFileRoute("/api/public/invoices")({
               unique_code: invoice.unique_code,
               qr_payload: invoice.qr_payload,
               status: invoice.status,
+              environment: owner.isSandbox ? "sandbox" : "live",
               expires_at: invoice.expires_at,
               pay_url: `${origin}/pay/${invoice.invoice_ref}`,
             },
-            { status: 201 },
+            {
+              status: 201,
+              headers: buildHeaders(rateLimit, owner.isSandbox),
+            },
           );
         } catch (error) {
           return Response.json(
             { error: error instanceof Error ? error.message : "Gagal membuat invoice." },
-            { status: 400 },
+            { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
           );
         }
       },
+
       GET: async ({ request }) => {
         const owner = await authenticate(request);
-        if (!owner) return Response.json({ error: "API key tidak valid." }, { status: 401 });
+        if (!owner) {
+          return Response.json({ error: "API key tidak valid." }, { status: 401 });
+        }
+
+        // Rate limiting check
+        const limitMax = owner.isSandbox ? 120 : 60;
+        const rateLimit = checkRateLimit(owner.apiKeyId, limitMax, 60);
+        if (!rateLimit.allowed) {
+          return Response.json(
+            {
+              error: "Terlalu banyak permintaan (Rate limit exceeded).",
+              limit: rateLimit.limit,
+              retry_after_seconds: rateLimit.resetSeconds,
+            },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(rateLimit.resetSeconds),
+                "X-RateLimit-Limit": String(rateLimit.limit),
+                "X-RateLimit-Remaining": "0",
+                "X-RateLimit-Reset": String(rateLimit.resetSeconds),
+              },
+            },
+          );
+        }
 
         const url = new URL(request.url);
         const origin = url.origin;
@@ -85,72 +177,106 @@ export const Route = createFileRoute("/api/public/invoices")({
             .eq("merchant_id", owner.merchantId)
             .eq("status", "PAID");
           const total = (data ?? []).reduce((acc, row) => acc + (row.amount_final || 0), 0);
-          return Response.json({ balance: total });
+          return Response.json(
+            { balance: total, environment: owner.isSandbox ? "sandbox" : "live" },
+            { headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
         }
 
-        // Cancel invoice via GET ?action=cancel&invoice_id=...
+        // 2. Cancel invoice via GET ?action=cancel&invoice_id=...
         if ((action === "cancel" || url.searchParams.get("action") === "batal") && ref) {
           const { cancelInvoice } = await import("@/lib/invoices.server");
           const cancelled = await cancelInvoice(ref.trim().toUpperCase(), owner.merchantId);
           if (!cancelled) {
             return Response.json(
               { error: "Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa." },
-              { status: 400 },
+              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
             );
           }
-          return Response.json({
-            success: true,
-            message: "Invoice berhasil dibatalkan.",
-            invoice_id: cancelled.invoice_ref,
-            status: "cancelled",
-          });
+          return Response.json(
+            {
+              success: true,
+              message: "Invoice berhasil dibatalkan.",
+              invoice_id: cancelled.invoice_ref,
+              status: "cancelled",
+            },
+            { headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
         }
 
-        // 2. Create invoice via GET (Cloud Pay style)
+        // 3. Create invoice via GET (Cloud Pay style)
         if (amountParam) {
           const parsedAmount = parseInt(amountParam, 10);
           if (isNaN(parsedAmount) || parsedAmount < 100 || parsedAmount > 500_000_000) {
-            return Response.json({ error: "Field amount wajib berupa angka valid." }, { status: 400 });
+            return Response.json(
+              { error: "Field amount wajib berupa angka valid." },
+              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
           }
 
-          const { getMerchantById, createInvoice, notifyPendingInvoice } = await import("@/lib/invoices.server");
+          const { getMerchantById, createInvoice, notifyPendingInvoice } = await import(
+            "@/lib/invoices.server"
+          );
           const merchant = await getMerchantById(owner.merchantId);
-          if (!merchant) return Response.json({ error: "Merchant tidak ditemukan." }, { status: 404 });
+          if (!merchant) {
+            return Response.json(
+              { error: "Merchant tidak ditemukan." },
+              { status: 404, headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
+          }
 
           try {
+            const rawDesc = url.searchParams.get("description");
+            const desc = owner.isSandbox
+              ? rawDesc?.includes("[SANDBOX]")
+                ? rawDesc
+                : `[SANDBOX] ${rawDesc || "Sandbox Payment Test"}`
+              : rawDesc ?? null;
+
+            const rawExt = url.searchParams.get("external_id");
+            const extId = owner.isSandbox
+              ? rawExt?.startsWith("SANDBOX-")
+                ? rawExt
+                : `SANDBOX-${rawExt || Date.now()}`
+              : rawExt ?? null;
+
             const invoice = await createInvoice(merchant, {
               amountBase: parsedAmount,
-              description: url.searchParams.get("description") ?? null,
+              description: desc,
               customerName: url.searchParams.get("customer_name") ?? null,
-              externalId: url.searchParams.get("external_id") ?? null,
+              externalId: extId,
             });
             await notifyPendingInvoice(merchant, invoice);
 
-            return Response.json({
-              success: true,
-              invoice_id: invoice.invoice_ref,
-              invoice_ref: invoice.invoice_ref,
-              amount: invoice.amount_base,
-              fee: invoice.unique_code,
-              total: invoice.amount_final,
-              status: invoice.status.toLowerCase(),
-              qris_image: `${origin}/pay/${invoice.invoice_ref}`,
-              pay_url: `${origin}/pay/${invoice.invoice_ref}`,
-              expired_at: invoice.expires_at,
-            });
+            return Response.json(
+              {
+                success: true,
+                invoice_id: invoice.invoice_ref,
+                invoice_ref: invoice.invoice_ref,
+                amount: invoice.amount_base,
+                fee: invoice.unique_code,
+                total: invoice.amount_final,
+                status: invoice.status.toLowerCase(),
+                environment: owner.isSandbox ? "sandbox" : "live",
+                qris_image: `${origin}/pay/${invoice.invoice_ref}`,
+                pay_url: `${origin}/pay/${invoice.invoice_ref}`,
+                expired_at: invoice.expires_at,
+              },
+              { headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
           } catch (error) {
             return Response.json(
               { error: error instanceof Error ? error.message : "Gagal membuat invoice." },
-              { status: 400 },
+              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
             );
           }
         }
 
-        // 3. Status check via invoice_ref or invoice_id
+        // 4. Status check via invoice_ref or invoice_id
         if (!ref) {
           return Response.json(
             { error: "Parameter invoice_id atau invoice_ref wajib diisi." },
-            { status: 400 },
+            { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
           );
         }
 
@@ -158,7 +284,10 @@ export const Route = createFileRoute("/api/public/invoices")({
         const invoice = await getInvoiceByRef(ref.trim().toUpperCase());
 
         if (!invoice || invoice.merchant_id !== owner.merchantId) {
-          return Response.json({ error: "Invoice tidak ditemukan." }, { status: 404 });
+          return Response.json(
+            { error: "Invoice tidak ditemukan." },
+            { status: 404, headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
         }
 
         return Response.json(
@@ -172,17 +301,18 @@ export const Route = createFileRoute("/api/public/invoices")({
             status: invoice.status.toLowerCase(),
             paid_at: invoice.paid_at,
             paid_via: invoice.paid_via,
+            environment: owner.isSandbox ? "sandbox" : "live",
             qris_image: `${origin}/pay/${invoice.invoice_ref}`,
             pay_url: `${origin}/pay/${invoice.invoice_ref}`,
             expired_at: invoice.expires_at,
             created_at: invoice.created_at,
           },
           {
-            headers: {
+            headers: buildHeaders(rateLimit, owner.isSandbox, {
               "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
               "Pragma": "no-cache",
               "Expires": "0",
-            },
+            }),
           },
         );
       },

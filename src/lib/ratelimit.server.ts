@@ -1,54 +1,108 @@
-/**
- * In-memory sliding window rate limiter for server endpoints.
- * Helps prevent brute-force attacks and request spamming on public endpoints.
- */
-
+// In-memory sliding window rate limiter for Factqris API
 type RateLimitRecord = {
-  timestamps: number[];
+  tokens: number;
+  lastRefill: number;
 };
 
-const memoryStore = new Map<string, RateLimitRecord>();
+const store = new Map<string, RateLimitRecord>();
 
-// Clean up stale entries every 5 minutes
-if (typeof globalThis !== "undefined") {
-  const timerKey = Symbol.for("ratelimit_cleanup_timer");
-  if (!(globalThis as unknown as Record<symbol, boolean>)[timerKey]) {
-    (globalThis as unknown as Record<symbol, boolean>)[timerKey] = true;
-    setInterval(() => {
-      const now = Date.now();
-      for (const [key, record] of memoryStore.entries()) {
-        record.timestamps = record.timestamps.filter((ts) => now - ts < 15 * 60 * 1000);
-        if (record.timestamps.length === 0) {
-          memoryStore.delete(key);
-        }
-      }
-    }, 5 * 60 * 1000);
-  }
-}
+export type RateLimitOptions = {
+  max?: number;
+  windowMs?: number;
+};
 
+export type RateLimitResult = {
+  allowed: boolean;
+  limit: number;
+  remaining: number;
+  resetSeconds: number;
+};
+
+/**
+ * Check rate limit for a specific identifier (API key hash or IP address).
+ * Supports both options object: { max, windowMs } and parameters: (limit, windowSeconds).
+ */
 export function checkRateLimit(
   identifier: string,
-  options: { max: number; windowMs: number } = { max: 20, windowMs: 60 * 1000 },
-): { allowed: boolean; remaining: number; resetMs: number } {
+  optionsOrLimit?: RateLimitOptions | number,
+  legacyWindowSeconds?: number,
+): RateLimitResult {
+  let limit = 60;
+  let windowMs = 60_000;
+
+  if (typeof optionsOrLimit === "number") {
+    limit = optionsOrLimit;
+    if (typeof legacyWindowSeconds === "number") {
+      windowMs = legacyWindowSeconds * 1000;
+    }
+  } else if (optionsOrLimit && typeof optionsOrLimit === "object") {
+    if (typeof optionsOrLimit.max === "number") limit = optionsOrLimit.max;
+    if (typeof optionsOrLimit.windowMs === "number") windowMs = optionsOrLimit.windowMs;
+  }
+
   const now = Date.now();
-  const windowStart = now - options.windowMs;
+  let record = store.get(identifier);
 
-  let record = memoryStore.get(identifier);
   if (!record) {
-    record = { timestamps: [] };
-    memoryStore.set(identifier, record);
+    record = { tokens: limit - 1, lastRefill: now };
+    store.set(identifier, record);
+    return {
+      allowed: true,
+      limit,
+      remaining: Math.max(0, limit - 1),
+      resetSeconds: Math.ceil(windowMs / 1000),
+    };
   }
 
-  // Retain timestamps within current window
-  record.timestamps = record.timestamps.filter((ts) => ts > windowStart);
-
-  if (record.timestamps.length >= options.max) {
-    const oldest = record.timestamps[0] ?? now;
-    const resetMs = Math.max(0, oldest + options.windowMs - now);
-    return { allowed: false, remaining: 0, resetMs };
+  // Refill tokens if the window has elapsed
+  const elapsed = now - record.lastRefill;
+  if (elapsed >= windowMs) {
+    record.tokens = limit - 1;
+    record.lastRefill = now;
+    return {
+      allowed: true,
+      limit,
+      remaining: Math.max(0, limit - 1),
+      resetSeconds: Math.ceil(windowMs / 1000),
+    };
   }
 
-  record.timestamps.push(now);
-  const remaining = Math.max(0, options.max - record.timestamps.length);
-  return { allowed: true, remaining, resetMs: options.windowMs };
+  // Deduct token if available
+  if (record.tokens > 0) {
+    record.tokens -= 1;
+    const remainingTime = Math.ceil((windowMs - elapsed) / 1000);
+    return {
+      allowed: true,
+      limit,
+      remaining: record.tokens,
+      resetSeconds: Math.max(1, remainingTime),
+    };
+  }
+
+  // Rate limit exceeded
+  const remainingTime = Math.ceil((windowMs - elapsed) / 1000);
+  return {
+    allowed: false,
+    limit,
+    remaining: 0,
+    resetSeconds: Math.max(1, remainingTime),
+  };
+}
+
+/**
+ * Periodically purge stale records to prevent memory leak
+ */
+if (typeof setInterval !== "undefined") {
+  const cleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, record] of store.entries()) {
+      if (now - record.lastRefill > 180_000) {
+        store.delete(key);
+      }
+    }
+  }, 60_000);
+
+  if (cleanupTimer && typeof cleanupTimer.unref === "function") {
+    cleanupTimer.unref();
+  }
 }

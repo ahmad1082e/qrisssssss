@@ -45,11 +45,12 @@ export async function ensureMerchant(userId: string, fallbackName?: string): Pro
 export async function createApiKeyForMerchant(
   merchantId: string,
   label: string,
+  environment: "live" | "test" = "live",
 ): Promise<{ key: string; prefix: string }> {
-  const { key, prefix, hash } = generateLicenseKey();
+  const { key, prefix, hash } = generateLicenseKey(environment);
   const { error } = await supabaseAdmin.from("api_keys").insert({
     merchant_id: merchantId,
-    label: label.trim() || "Default",
+    label: label.trim() || (environment === "test" ? "Sandbox Key" : "Default"),
     key_prefix: prefix,
     key_hash: hash,
     last_used_at: new Date().toISOString(),

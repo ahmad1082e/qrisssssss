@@ -1,8 +1,9 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 
-export function generateLicenseKey(): { key: string; prefix: string; hash: string } {
-  const key = `csk_${randomBytes(20).toString("hex")}`;
-  return { key, prefix: key.slice(0, 12), hash: hashLicenseKey(key) };
+export function generateLicenseKey(environment: "live" | "test" = "live"): { key: string; prefix: string; hash: string } {
+  const prefixTag = environment === "test" ? "csk_test_" : "csk_live_";
+  const key = `${prefixTag}${randomBytes(20).toString("hex")}`;
+  return { key, prefix: key.slice(0, 14), hash: hashLicenseKey(key) };
 }
 
 export function hashLicenseKey(key: string): string {
