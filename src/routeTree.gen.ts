@@ -21,6 +21,7 @@ import { Route as PayInvoiceRefRouteImport } from './routes/pay.$invoiceRef'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardIntegrationsRouteImport } from './routes/_authenticated/dashboard.integrations'
 import { Route as AuthenticatedDashboardQrisRouteImport } from './routes/_authenticated/dashboard.qris'
+import { Route as AuthenticatedDashboardSettingsRouteImport } from './routes/_authenticated/dashboard.settings'
 import { Route as AuthenticatedDashboardTransactionsRouteImport } from './routes/_authenticated/dashboard.transactions'
 import { Route as ApiPublicAppVersionRouteImport } from './routes/api/public/app-version'
 import { Route as ApiPublicInvoicesRouteImport } from './routes/api/public/invoices'
@@ -89,6 +90,12 @@ const AuthenticatedDashboardQrisRoute =
     path: '/qris',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const AuthenticatedDashboardSettingsRoute =
+  AuthenticatedDashboardSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
 const AuthenticatedDashboardTransactionsRoute =
   AuthenticatedDashboardTransactionsRouteImport.update({
     id: '/transactions',
@@ -128,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
+  '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
@@ -145,6 +153,7 @@ export interface FileRoutesByTo {
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
+  '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
@@ -165,6 +174,7 @@ export interface FileRoutesById {
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/_authenticated/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/_authenticated/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
+  '/_authenticated/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
   '/_authenticated/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/pay/$invoiceRef'
     | '/dashboard/integrations'
     | '/dashboard/qris'
+    | '/dashboard/settings'
     | '/dashboard/transactions'
     | '/api/public/app-version'
     | '/api/public/invoices'
@@ -202,6 +213,7 @@ export interface FileRouteTypes {
     | '/pay/$invoiceRef'
     | '/dashboard/integrations'
     | '/dashboard/qris'
+    | '/dashboard/settings'
     | '/dashboard/transactions'
     | '/api/public/app-version'
     | '/api/public/invoices'
@@ -221,6 +233,7 @@ export interface FileRouteTypes {
     | '/pay/$invoiceRef'
     | '/_authenticated/dashboard/integrations'
     | '/_authenticated/dashboard/qris'
+    | '/_authenticated/dashboard/settings'
     | '/_authenticated/dashboard/transactions'
     | '/api/public/app-version'
     | '/api/public/invoices'
@@ -329,6 +342,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardQrisRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/settings': {
+      id: '/_authenticated/dashboard/settings'
+      path: '/settings'
+      fullPath: '/dashboard/settings'
+      preLoaderRoute: typeof AuthenticatedDashboardSettingsRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/transactions': {
       id: '/_authenticated/dashboard/transactions'
       path: '/transactions'
@@ -370,6 +390,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardIntegrationsRoute: typeof AuthenticatedDashboardIntegrationsRoute
   AuthenticatedDashboardQrisRoute: typeof AuthenticatedDashboardQrisRoute
+  AuthenticatedDashboardSettingsRoute: typeof AuthenticatedDashboardSettingsRoute
   AuthenticatedDashboardTransactionsRoute: typeof AuthenticatedDashboardTransactionsRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
 }
@@ -379,6 +400,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardIntegrationsRoute:
       AuthenticatedDashboardIntegrationsRoute,
     AuthenticatedDashboardQrisRoute: AuthenticatedDashboardQrisRoute,
+    AuthenticatedDashboardSettingsRoute: AuthenticatedDashboardSettingsRoute,
     AuthenticatedDashboardTransactionsRoute:
       AuthenticatedDashboardTransactionsRoute,
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,

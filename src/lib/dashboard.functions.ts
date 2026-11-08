@@ -190,6 +190,108 @@ export const rotateLicenseKey = createServerFn({ method: "POST" })
     return { key: created.key };
   });
 
+export type ApiKeyItem = {
+  id: string;
+  label: string;
+  prefix: string;
+  isActive: boolean;
+  lastUsedAt: string | null;
+  createdAt: string;
+};
+
+export const listApiKeys = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ApiKeyItem[]> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { data } = await supabaseAdmin
+      .from("api_keys")
+      .select("id, label, key_prefix, is_active, last_used_at, created_at")
+      .eq("merchant_id", merchant.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false });
+
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      label: row.label,
+      prefix: row.key_prefix,
+      isActive: row.is_active,
+      lastUsedAt: row.last_used_at,
+      createdAt: row.created_at,
+    }));
+  });
+
+export const createApiKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { label?: string } | undefined) =>
+    z.object({ label: z.string().max(60).optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant, createApiKeyForMerchant } = await import("@/lib/merchant.server");
+    const merchant = await ensureMerchant(context.userId);
+    const created = await createApiKeyForMerchant(merchant.id, data.label || "Kunci Produksi");
+    return { key: created.key, prefix: created.prefix, label: data.label || "Kunci Produksi" };
+  });
+
+export const revokeApiKey = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { apiKeyId: string }) =>
+    z.object({ apiKeyId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { error } = await supabaseAdmin
+      .from("api_keys")
+      .update({ is_active: false })
+      .eq("id", data.apiKeyId)
+      .eq("merchant_id", merchant.id);
+
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export type WebhookDeliveryItem = {
+  id: string;
+  invoiceId: string | null;
+  targetUrl: string;
+  attempt: number;
+  responseStatus: number | null;
+  responseBody: string | null;
+  succeeded: boolean;
+  createdAt: string;
+};
+
+export const listWebhookDeliveries = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<WebhookDeliveryItem[]> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { data } = await supabaseAdmin
+      .from("webhook_deliveries")
+      .select("id, invoice_id, target_url, attempt, response_status, response_body, succeeded, created_at")
+      .eq("merchant_id", merchant.id)
+      .order("created_at", { ascending: false })
+      .limit(25);
+
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      invoiceId: row.invoice_id,
+      targetUrl: row.target_url,
+      attempt: row.attempt,
+      responseStatus: row.response_status,
+      responseBody: row.response_body,
+      succeeded: row.succeeded,
+      createdAt: row.created_at,
+    }));
+  });
+
 export const saveWebhookUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { url: string }) =>
@@ -217,10 +319,13 @@ export const saveWebhookUrl = createServerFn({ method: "POST" })
 export type DashboardInvoice = {
   id: string;
   invoiceRef: string;
+  externalId: string | null;
   description: string | null;
   customerName: string | null;
   amountBase: number;
+  uniqueCode: number;
   amountFinal: number;
+  qrPayload: string | null;
   status: string;
   paidAt: string | null;
   paidVia: string | null;
@@ -241,11 +346,11 @@ export const listInvoices = createServerFn({ method: "GET" })
     let query = supabaseAdmin
       .from("invoices")
       .select(
-        "id, invoice_ref, description, customer_name, amount_base, amount_final, status, paid_at, paid_via, expires_at, created_at",
+        "id, invoice_ref, external_id, description, customer_name, amount_base, unique_code, amount_final, qr_payload, status, paid_at, paid_via, expires_at, created_at",
       )
       .eq("merchant_id", merchant.id)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(300);
 
     if (data.status && data.status !== "ALL") {
       if (data.status === "CANCELLED") {
@@ -263,10 +368,13 @@ export const listInvoices = createServerFn({ method: "GET" })
     return (rows ?? []).map((row) => ({
       id: row.id,
       invoiceRef: row.invoice_ref,
+      externalId: row.external_id,
       description: row.description,
       customerName: row.customer_name,
       amountBase: row.amount_base,
+      uniqueCode: row.unique_code ?? 0,
       amountFinal: row.amount_final,
+      qrPayload: row.qr_payload,
       status: row.paid_via === "CANCELLED" ? "CANCELLED" : row.status,
       paidAt: row.paid_at,
       paidVia: row.paid_via,

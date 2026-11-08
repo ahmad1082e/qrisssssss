@@ -154,7 +154,7 @@ async function checkStatus(invoiceId, apiKey) {
   const data = await res.json();
   
   if (data.status === 'paid') {
-    console.log('✅ Pembayaran Lunas!');
+    console.log('[LUNAS] Pembayaran Berhasil!');
     return true;
   }
   return false;
@@ -177,7 +177,7 @@ url = '${endpointStatusUrl}'
 data = requests.get(url).json()
 
 if data.get("status") == "paid":
-    print("✅ Pembayaran Lunas!")
+    print("[LUNAS] Pembayaran Berhasil!")
 else:
     print("Status:", data.get("status"))`,
     },

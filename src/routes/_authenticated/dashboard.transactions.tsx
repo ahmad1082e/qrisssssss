@@ -1,23 +1,44 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AlertCircle,
+  ArrowUpDown,
   Ban,
+  Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
+  Download,
   ExternalLink,
+  Eye,
+  Filter,
   QrCode,
+  Receipt,
+  RotateCcw,
+  Search,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -28,61 +49,57 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 import {
   cancelInvoiceManually,
   clearTestNotifications,
+  type DashboardInvoice,
   listInvoices,
   listNotificationEvents,
   markInvoicePaidManually,
 } from "@/lib/dashboard.functions";
-import { supabase } from "@/integrations/supabase/client";
+import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
+  head: () => ({
+    meta: [
+      { title: "Manajemen Transaksi — Factqris Gateway" },
+      { name: "description", content: "Daftar tagihan invoice, pencarian, dan rekonsiliasi mutasi pembayaran." },
+    ],
+  }),
   component: TransactionsPage,
 });
 
-const FILTERS = ["ALL", "PENDING", "PAID", "CANCELLED", "EXPIRED", "FAILED"] as const;
+const STATUS_FILTERS = ["ALL", "PENDING", "PAID", "CANCELLED", "EXPIRED"] as const;
+type DateFilter = "ALL" | "TODAY" | "7D" | "30D";
 
 function getStatusBadge(status: string) {
   if (status === "PAID") {
     return {
-      label: "Pembayaran berhasil",
-      className:
-        "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-medium",
+      label: "Lunas",
+      className: "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-medium",
       icon: CheckCircle2,
-      iconClass:
-        "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20",
     };
   }
   if (status === "PENDING") {
     return {
-      label: "Menunggu pembayaran",
-      className:
-        "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-medium",
+      label: "Menunggu",
+      className: "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-medium",
       icon: Clock,
-      iconClass:
-        "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20",
     };
   }
   if (status === "CANCELLED") {
     return {
       label: "Dibatalkan",
-      className:
-        "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 font-medium",
+      className: "border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-500/10 font-medium",
       icon: Ban,
-      iconClass:
-        "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20",
     };
   }
   return {
-    label: status === "EXPIRED" ? "Kedaluwarsa" : "Pembayaran gagal",
-    className:
-      "bg-muted text-muted-foreground border border-border font-medium",
+    label: "Kedaluwarsa",
+    className: "border-slate-300 dark:border-slate-700 text-slate-500 bg-slate-100 dark:bg-slate-800 font-medium",
     icon: XCircle,
-    iconClass:
-      "bg-muted text-muted-foreground border border-border",
   };
 }
 
@@ -93,24 +110,35 @@ function TransactionsPage() {
   const markPaid = useServerFn(markInvoicePaidManually);
   const cancelInvoiceFn = useServerFn(cancelInvoiceManually);
   const clearTestFn = useServerFn(clearTestNotifications);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("ALL");
+
+  const [activeTab, setActiveTab] = useState<"invoices" | "notifications">("invoices");
+  const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]>("ALL");
+  const [dateFilter, setDateFilter] = useState<DateFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedInvoice, setSelectedInvoice] = useState<DashboardInvoice | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
   const invoices = useQuery({
-    queryKey: ["invoices", filter],
-    queryFn: () => fetchInvoices({ data: { status: filter } }),
-    refetchInterval: 2500,
+    queryKey: ["invoices", statusFilter],
+    queryFn: () => fetchInvoices({ data: { status: statusFilter } }),
+    refetchInterval: 3_000,
   });
 
   const events = useQuery({
     queryKey: ["notification-events"],
     queryFn: () => fetchEvents({}),
-    refetchInterval: 3000,
+    refetchInterval: 4_000,
   });
 
-  // Realtime subscription via Supabase untuk update instan tanpa menunggu polling
+  // Supabase Realtime
   useEffect(() => {
     const channel = supabase
-      .channel("transactions-live-realtime")
+      .channel("transactions-live-channel")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "invoices" },
@@ -133,417 +161,680 @@ function TransactionsPage() {
     };
   }, [queryClient]);
 
-  const mutation = useMutation({
+  const markPaidMutation = useMutation({
     mutationFn: (invoiceId: string) => markPaid({ data: { invoiceId } }),
     onSuccess: () => {
-      toast.success("Invoice ditandai lunas");
+      toast.success("Invoice berhasil ditandai Lunas");
+      setSelectedInvoice(null);
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal."),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Gagal memproses."),
   });
 
   const cancelMutation = useMutation({
     mutationFn: (invoiceId: string) => cancelInvoiceFn({ data: { invoiceId } }),
     onSuccess: () => {
       toast.success("Invoice berhasil dibatalkan");
+      setSelectedInvoice(null);
       void queryClient.invalidateQueries({ queryKey: ["invoices"] });
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Gagal membatalkan invoice."),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Gagal membatalkan."),
   });
 
   const clearTestMutation = useMutation({
     mutationFn: () => clearTestFn({}),
     onSuccess: () => {
-      toast.success("Notifikasi tes berhasil dihapus");
+      toast.success("Notifikasi simulasi/tes dibersihkan");
       void queryClient.invalidateQueries({ queryKey: ["notification-events"] });
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "Gagal menghapus."),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "Gagal membersihkan."),
   });
 
-  const invoiceList = invoices.data ?? [];
+  // Filter & Search computation
+  const filteredInvoices = useMemo(() => {
+    const list = invoices.data ?? [];
+    const query = searchQuery.trim().toLowerCase();
+    const now = Date.now();
+
+    return list.filter((inv) => {
+      // Date filter
+      if (dateFilter === "TODAY") {
+        const d = new Date(inv.createdAt);
+        const startOfDay = new Date();
+        startOfDay.setHours(0, 0, 0, 0);
+        if (d.getTime() < startOfDay.getTime()) return false;
+      } else if (dateFilter === "7D") {
+        const d = new Date(inv.createdAt);
+        if (now - d.getTime() > 7 * 86_400_000) return false;
+      } else if (dateFilter === "30D") {
+        const d = new Date(inv.createdAt);
+        if (now - d.getTime() > 30 * 86_400_000) return false;
+      }
+
+      // Search query
+      if (query) {
+        const matchRef = inv.invoiceRef.toLowerCase().includes(query);
+        const matchCust = (inv.customerName ?? "").toLowerCase().includes(query);
+        const matchDesc = (inv.description ?? "").toLowerCase().includes(query);
+        const matchExt = (inv.externalId ?? "").toLowerCase().includes(query);
+        const matchAmount = String(inv.amountFinal).includes(query);
+        if (!matchRef && !matchCust && !matchDesc && !matchExt && !matchAmount) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }, [invoices.data, searchQuery, dateFilter]);
+
+  // Pagination calculation
+  const totalItems = filteredInvoices.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedInvoices = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredInvoices.slice(start, start + pageSize);
+  }, [filteredInvoices, currentPage, pageSize]);
+
+  // Reset page when filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, dateFilter, statusFilter]);
+
+  // CSV Export
+  function handleExportCsv() {
+    if (filteredInvoices.length === 0) {
+      toast.error("Tidak ada data transaksi untuk diekspor.");
+      return;
+    }
+
+    const headers = [
+      "Invoice Ref",
+      "External ID",
+      "Pelanggan",
+      "Keterangan",
+      "Nominal Pokok (IDR)",
+      "Kode Unik (IDR)",
+      "Total Tagihan (IDR)",
+      "Status",
+      "Kanal Pembayaran",
+      "Waktu Dibuat",
+      "Waktu Lunas",
+      "Batas Kedaluwarsa",
+    ];
+
+    const rows = filteredInvoices.map((inv) => [
+      `"${inv.invoiceRef}"`,
+      `"${inv.externalId ?? ""}"`,
+      `"${(inv.customerName ?? "").replace(/"/g, '""')}"`,
+      `"${(inv.description ?? "").replace(/"/g, '""')}"`,
+      inv.amountBase,
+      inv.uniqueCode,
+      inv.amountFinal,
+      inv.status,
+      `"${inv.paidVia ?? ""}"`,
+      `"${inv.createdAt}"`,
+      `"${inv.paidAt ?? ""}"`,
+      `"${inv.expiresAt}"`,
+    ]);
+
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `factqris-transaksi-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast.success(`${filteredInvoices.length} baris transaksi diekspor ke CSV`);
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-          Riwayat Transaksi
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-          Semua tagihan invoice dan status pencocokan mutasi QRIS.
-        </p>
+      {/* Page Title & Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Manajemen Transaksi
+          </h1>
+          <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            Daftar seluruh tagihan, filter tanggal, rekonsiliasi mutasi, dan ekspor laporan.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            disabled={filteredInvoices.length === 0}
+            className="text-xs h-9 gap-1.5 border-slate-200 dark:border-slate-800"
+          >
+            <Download className="size-3.5" />
+            <span>Ekspor CSV</span>
+          </Button>
+        </div>
       </div>
 
-      {/* Filter Tabs with horizontal smooth touch scroll on mobile */}
-      <div className="overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
-        <Tabs value={filter} onValueChange={(value) => setFilter(value as typeof filter)}>
-          <TabsList className="inline-flex h-10 border border-border bg-muted/50 p-1 rounded-xl gap-1">
-            {FILTERS.map((item) => (
-              <TabsTrigger
-                key={item}
-                value={item}
-                className="text-xs font-medium whitespace-nowrap px-3.5 py-1.5 rounded-lg data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                {item === "ALL" ? "Semua" : statusLabel(item)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+      {/* Main Tabs: Invoices vs Notification Logs */}
+      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+        <div className="flex gap-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab("invoices")}
+            className={cn(
+              "pb-3 text-xs sm:text-sm font-medium transition-colors border-b-2 -mb-px flex items-center gap-1.5",
+              activeTab === "invoices"
+                ? "border-emerald-600 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400 font-semibold"
+                : "border-transparent text-slate-500 hover:text-slate-900",
+            )}
+          >
+            <Receipt className="size-4" />
+            <span>Tagihan Invoice ({invoices.data?.length ?? 0})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("notifications")}
+            className={cn(
+              "pb-3 text-xs sm:text-sm font-medium transition-colors border-b-2 -mb-px flex items-center gap-1.5",
+              activeTab === "notifications"
+                ? "border-emerald-600 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400 font-semibold"
+                : "border-transparent text-slate-500 hover:text-slate-900",
+            )}
+          >
+            <Clock className="size-4" />
+            <span>Log Notifikasi Bank/E-Wallet ({events.data?.length ?? 0})</span>
+          </button>
+        </div>
       </div>
 
-      {/* Main Transactions Container */}
-      <Card className="rounded-2xl border border-border bg-card shadow-xs overflow-hidden">
-        <CardContent className="p-0">
-          {invoices.isPending ? (
-            <div className="p-4 space-y-3">
-              <Skeleton className="h-16 w-full rounded-xl" />
-              <Skeleton className="h-16 w-full rounded-xl" />
-              <Skeleton className="h-16 w-full rounded-xl" />
+      {activeTab === "invoices" ? (
+        <div className="space-y-4">
+          {/* Search & Filter Toolbar */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari Ref, Pelanggan, Keterangan, Nominal..."
+                className="pl-9 h-8.5 text-xs bg-slate-50/60 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
             </div>
-          ) : invoiceList.length === 0 ? (
-            <div className="py-12 px-4 text-center">
-              <QrCode className="size-10 text-muted-foreground/40 mx-auto mb-3" />
-              <p className="text-sm font-bold text-muted-foreground">Belum ada data transaksi.</p>
-              <p className="text-xs text-muted-foreground/80 mt-1">
-                Transaksi baru akan otomatis muncul di sini begitu invoice dibuat.
-              </p>
-            </div>
-          ) : (
-            <>
-              {/* ── MOBILE CARD FEED VIEW (Visible on screens < md) ── */}
-              <div className="divide-y divide-border/60 md:hidden">
-                {invoiceList.map((invoice) => {
-                  const badge = getStatusBadge(invoice.status);
-                  const StatusIcon = badge.icon;
 
+            {/* Filter Buttons */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Date Filter */}
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg">
+                {(["ALL", "TODAY", "7D", "30D"] as const).map((df) => (
+                  <button
+                    key={df}
+                    type="button"
+                    onClick={() => setDateFilter(df)}
+                    className={cn(
+                      "px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
+                      dateFilter === df
+                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
+                        : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200",
+                    )}
+                  >
+                    {df === "ALL" ? "Semua Waktu" : df === "TODAY" ? "Hari Ini" : df === "7D" ? "7 Hari" : "30 Hari"}
+                  </button>
+                ))}
+              </div>
+
+              {/* Status Tabs */}
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg">
+                {STATUS_FILTERS.map((sf) => (
+                  <button
+                    key={sf}
+                    type="button"
+                    onClick={() => setStatusFilter(sf)}
+                    className={cn(
+                      "px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
+                      statusFilter === sf
+                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
+                        : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200",
+                    )}
+                  >
+                    {sf === "ALL" ? "Semua Status" : statusLabel(sf)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Transactions Table Container */}
+          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+            <CardContent className="p-0">
+              {invoices.isPending ? (
+                <div className="p-6 space-y-3">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Skeleton key={i} className="h-10 w-full rounded-lg" />
+                  ))}
+                </div>
+              ) : filteredInvoices.length === 0 ? (
+                <div className="p-12 text-center text-slate-500">
+                  <Receipt className="size-8 stroke-[1.5] mx-auto mb-2 text-slate-400" />
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Tidak ada transaksi ditemukan
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {searchQuery
+                      ? "Coba sesuaikan kata kunci pencarian atau filter yang Anda pilih."
+                      : "Belum ada transaksi pada kriteria filter ini."}
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-slate-50/75 dark:bg-slate-800/50">
+                      <TableRow className="border-b border-slate-200/80 dark:border-slate-800">
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Invoice Ref</TableHead>
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Pelanggan / Keterangan</TableHead>
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Nominal Pokok</TableHead>
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Kode Unik</TableHead>
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Total Tagihan</TableHead>
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Status</TableHead>
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Waktu Dibuat</TableHead>
+                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Aksi</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                      {paginatedInvoices.map((inv) => {
+                        const badge = getStatusBadge(inv.status);
+                        const StatusIcon = badge.icon;
+                        return (
+                          <TableRow
+                            key={inv.id}
+                            className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
+                          >
+                            <TableCell className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              {inv.invoiceRef}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-slate-600 dark:text-slate-300 max-w-xs truncate">
+                              <div>
+                                <span className="font-medium text-slate-900 dark:text-slate-100">
+                                  {inv.customerName || "—"}
+                                </span>
+                                {inv.description && (
+                                  <p className="text-[11px] text-slate-400 truncate">{inv.description}</p>
+                                )}
+                              </div>
+                            </TableCell>
+
+                            <TableCell className="text-xs text-right font-mono text-slate-600 dark:text-slate-400">
+                              {formatIDR(inv.amountBase)}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-right font-mono text-slate-500">
+                              +{inv.uniqueCode}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-right font-mono font-bold text-slate-900 dark:text-white">
+                              {formatIDR(inv.amountFinal)}
+                            </TableCell>
+
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={cn("inline-flex items-center gap-1 text-[10px] px-2 py-0.5", badge.className)}
+                              >
+                                <StatusIcon className="size-3" />
+                                <span>{badge.label}</span>
+                              </Badge>
+                            </TableCell>
+
+                            <TableCell className="text-[11px] text-slate-500 whitespace-nowrap">
+                              {formatDateTime(inv.createdAt)}
+                            </TableCell>
+
+                            <TableCell className="text-right">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setSelectedInvoice(inv)}
+                                className="h-7 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 gap-1 px-2"
+                              >
+                                <Eye className="size-3" />
+                                <span>Detail</span>
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+
+              {/* Pagination Controls */}
+              {filteredInvoices.length > 0 && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-500">
+                  <div className="flex items-center gap-2">
+                    <span>
+                      Menampilkan {(currentPage - 1) * pageSize + 1}–
+                      {Math.min(currentPage * pageSize, totalItems)} dari {totalItems} transaksi
+                    </span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => setPageSize(Number(e.target.value))}
+                      className="bg-transparent border border-slate-200 dark:border-slate-800 rounded px-1.5 py-0.5 text-xs text-slate-700 dark:text-slate-300"
+                    >
+                      <option value={10}>10 / hal</option>
+                      <option value={15}>15 / hal</option>
+                      <option value={25}>25 / hal</option>
+                      <option value={50}>50 / hal</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1 self-end sm:self-auto">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={currentPage <= 1}
+                      className="h-7 px-2 text-xs"
+                    >
+                      <ChevronLeft className="size-3.5" />
+                      <span className="sr-only">Sebelumnya</span>
+                    </Button>
+                    <span className="px-2 text-slate-600 dark:text-slate-400 font-medium">
+                      Halaman {currentPage} dari {totalPages}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={currentPage >= totalPages}
+                      className="h-7 px-2 text-xs"
+                    >
+                      <ChevronRight className="size-3.5" />
+                      <span className="sr-only">Berikutnya</span>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        /* Log Notifikasi Bank / E-Wallet Tab */
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800/80 p-4 sm:p-5">
+            <div>
+              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
+                Log Mutasi Masuk dari Forwarder
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-500">
+                Pencatatan mentah sinyal notifikasi masuk dari aplikasi mobile dan perbankan.
+              </CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => clearTestMutation.mutate()}
+              disabled={clearTestMutation.isPending}
+              className="text-xs h-8 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 gap-1.5"
+            >
+              <Trash2 className="size-3.5" />
+              <span>Bersihkan Notifikasi Tes</span>
+            </Button>
+          </CardHeader>
+          <CardContent className="p-0">
+            {events.isPending ? (
+              <div className="p-4 space-y-2">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            ) : (events.data ?? []).length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500">
+                Belum ada mutasi notifikasi yang tercatat.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/60 max-h-[600px] overflow-y-auto">
+                {(events.data ?? []).map((ev) => {
+                  const isMatched = ev.matchResult === "MATCHED";
                   return (
                     <div
-                      key={invoice.id}
-                      className="p-3.5 space-y-2.5 transition-colors hover:bg-muted/30"
+                      key={ev.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 text-xs"
                     >
-                      {/* Row 1: Status Icon + Ref + Amount */}
-                      <div className="flex items-start justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant="outline"
                             className={cn(
-                              "size-9 shrink-0 rounded-xl flex items-center justify-center",
-                              badge.iconClass,
+                              "text-[10px] font-mono",
+                              isMatched
+                                ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
+                                : "border-slate-300 dark:border-slate-700 text-slate-500",
                             )}
                           >
-                            <StatusIcon className="size-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono font-semibold text-xs text-foreground truncate">
-                                {invoice.invoiceRef}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  void navigator.clipboard.writeText(invoice.invoiceRef);
-                                  toast.success("No. invoice disalin");
-                                }}
-                                className="p-0.5 text-muted-foreground hover:text-foreground transition"
-                                title="Salin nomor invoice"
-                              >
-                                <Copy className="size-3" />
-                              </button>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
-                              {formatDateTime(invoice.createdAt)}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Amount */}
-                        <div className="text-right shrink-0">
-                          <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400 block">
-                            {formatIDR(invoice.amountFinal)}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            {invoice.amountFinal - invoice.amountBase > 0
-                              ? `Kode: +${invoice.amountFinal - invoice.amountBase}`
-                              : "Pas"}
+                            {ev.source || "Sistem"}
+                          </Badge>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {ev.parsedAmount ? formatIDR(ev.parsedAmount) : "Nominal tidak terbaca"}
                           </span>
                         </div>
+                        <p className="text-slate-600 dark:text-slate-400 font-mono text-[11px] break-all">
+                          {ev.rawText}
+                        </p>
                       </div>
 
-                      {/* Row 2: Status Badge + Description / Channel */}
-                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40">
-                        <div className="min-w-0 text-xs">
-                          {invoice.paidVia ? (
-                            <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                              <span className="size-1.5 rounded-full bg-emerald-500" />
-                              {invoice.paidVia}
-                            </span>
-                          ) : invoice.description || invoice.customerName ? (
-                            <span className="text-muted-foreground truncate block max-w-[170px]">
-                              {invoice.description || invoice.customerName}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground text-[11px] italic">QRIS Dinamis</span>
+                      <div className="text-right shrink-0">
+                        <span
+                          className={cn(
+                            "inline-block text-[10px] font-medium px-2 py-0.5 rounded",
+                            isMatched
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-500",
                           )}
-                        </div>
-
-                        <Badge variant="outline" className={badge.className}>{statusLabel(invoice.status)}</Badge>
-                      </div>
-
-                      {/* Row 3: Quick Action Buttons */}
-                      <div className="flex items-center justify-between pt-1 gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg h-7 text-[11px] px-2.5 font-medium"
-                            onClick={() => {
-                              void navigator.clipboard.writeText(
-                                `${window.location.origin}/pay/${invoice.invoiceRef}`,
-                              );
-                              toast.success("Link pembayaran disalin");
-                            }}
-                          >
-                            <Copy className="size-3 mr-1" /> Link
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg h-7 text-[11px] px-2.5 font-medium"
-                            asChild
-                          >
-                            <a
-                              href={`/pay/${invoice.invoiceRef}`}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              <ExternalLink className="size-3 mr-1" /> Bayar
-                            </a>
-                          </Button>
-                        </div>
-
-                        {invoice.status === "PENDING" && (
-                          <div className="flex items-center gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border-rose-500/30 h-7 text-[11px] px-2 font-medium"
-                              disabled={cancelMutation.isPending || mutation.isPending}
-                              onClick={() => {
-                                if (window.confirm(`Batalkan invoice ${invoice.invoiceRef}?`)) {
-                                  cancelMutation.mutate(invoice.id);
-                                }
-                              }}
-                            >
-                              <Ban className="size-3 mr-1" /> Batal
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white h-7 text-[11px] px-2.5 font-medium transition-colors shadow-xs"
-                              disabled={mutation.isPending || cancelMutation.isPending}
-                              onClick={() => mutation.mutate(invoice.id)}
-                            >
-                              <Check className="size-3 mr-1" /> Lunas
-                            </Button>
-                          </div>
-                        )}
+                        >
+                          {ev.matchResult}
+                        </span>
+                        <p className="text-[10px] text-slate-400 mt-0.5">{formatDateTime(ev.createdAt)}</p>
                       </div>
                     </div>
                   );
                 })}
               </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-              {/* ── DESKTOP TABLE VIEW (Visible on screens >= md) ── */}
-              <div className="hidden md:block overflow-x-auto">
-                <Table>
-                  <TableHeader className="border-b border-border/80 bg-muted/40">
-                    <TableRow className="border-b border-border/80">
-                      <TableHead className="font-semibold text-xs text-muted-foreground">
-                        Invoice
-                      </TableHead>
-                      <TableHead className="font-semibold text-xs text-muted-foreground">
-                        Nominal
-                      </TableHead>
-                      <TableHead className="font-semibold text-xs text-muted-foreground">
-                        Status
-                      </TableHead>
-                      <TableHead className="font-semibold text-xs text-muted-foreground">
-                        Dibuat
-                      </TableHead>
-                      <TableHead className="text-right font-semibold text-xs text-muted-foreground">
-                        Aksi
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {invoiceList.map((invoice) => {
-                      const badge = getStatusBadge(invoice.status);
-                      return (
-                        <TableRow
-                          key={invoice.id}
-                          className="border-b border-border/50 hover:bg-muted/30 transition-colors"
-                        >
-                          <TableCell>
-                            <p className="font-mono font-semibold text-xs text-foreground">
-                              {invoice.invoiceRef}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {invoice.description || invoice.customerName || "-"}
-                            </p>
-                          </TableCell>
-                          <TableCell className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
-                            {formatIDR(invoice.amountFinal)}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className={badge.className}>
-                              {statusLabel(invoice.status)}
-                            </Badge>
-                            {invoice.paidVia && (
-                              <p className="mt-1 text-xs text-muted-foreground font-medium">
-                                {invoice.paidVia}
-                              </p>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {formatDateTime(invoice.createdAt)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-1.5">
-                              <Button
-                                size="icon"
-                                variant="outline"
-                                className="rounded-lg size-8"
-                                title="Salin link pembayaran"
-                                onClick={() => {
-                                  void navigator.clipboard.writeText(
-                                    `${window.location.origin}/pay/${invoice.invoiceRef}`,
-                                  );
-                                  toast.success("Link pembayaran disalin");
-                                }}
-                              >
-                                <Copy className="size-3.5" />
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="outline"
-                                className="rounded-lg size-8"
-                                asChild
-                                title="Buka halaman bayar"
-                              >
-                                <a
-                                  href={`/pay/${invoice.invoiceRef}`}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  <ExternalLink className="size-3.5" />
-                                </a>
-                              </Button>
-                              {invoice.status === "PENDING" && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 border-rose-500/30 h-8 text-xs px-2.5 font-medium"
-                                    title="Batalkan invoice"
-                                    disabled={cancelMutation.isPending || mutation.isPending}
-                                    onClick={() => {
-                                      if (window.confirm(`Batalkan invoice ${invoice.invoiceRef}?`)) {
-                                        cancelMutation.mutate(invoice.id);
-                                      }
-                                    }}
-                                  >
-                                    <Ban className="size-3.5 mr-1" /> Batal
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    className="rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white h-8 text-xs px-2.5 font-medium transition-colors shadow-xs"
-                                    disabled={mutation.isPending || cancelMutation.isPending}
-                                    onClick={() => mutation.mutate(invoice.id)}
-                                  >
-                                    <Check className="size-3.5 mr-1" /> Lunas
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Notifications Ingest Feed */}
-      <Card className="rounded-2xl border border-border bg-card shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between border-b border-border/60 pb-5 p-5 sm:p-6">
-          <CardTitle className="text-base sm:text-lg font-bold text-foreground">
-            Notifikasi Masuk
-          </CardTitle>
-          <Button
-            size="sm"
-            variant="outline"
-            className="rounded-xl border border-border text-xs font-medium h-9 hover:bg-muted"
-            onClick={() => clearTestMutation.mutate()}
-            disabled={clearTestMutation.isPending}
-          >
-            <Trash2 className="size-3.5 mr-1" />
-            {clearTestMutation.isPending ? "Hapus…" : "Hapus Notifikasi Tes"}
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-3 pt-5">
-          {(events.data ?? []).filter((event) => {
-            const src = (event.source ?? "").toUpperCase();
-            const text = (event.rawText ?? "").toUpperCase();
-            return (
-              src !== "TEST" &&
-              !src.includes("TEST") &&
-              !text.startsWith("TES ") &&
-              !text.includes("TES FACTQRIS")
-            );
-          }).length === 0 && (
-            <p className="py-6 text-center text-xs sm:text-sm text-muted-foreground">
-              Belum ada notifikasi mutasi yang diterima.
-            </p>
-          )}
-          {(events.data ?? [])
-            .filter((event) => {
-              const src = (event.source ?? "").toUpperCase();
-              const text = (event.rawText ?? "").toUpperCase();
-              return (
-                src !== "TEST" &&
-                !src.includes("TEST") &&
-                !text.startsWith("TES ") &&
-                !text.includes("TES FACTQRIS")
-              );
-            })
-            .map((event) => (
-              <div
-                key={event.id}
-                className="rounded-xl border border-border bg-background/50 p-4 shadow-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground text-sm">
-                    {event.source ?? "Tidak diketahui"}
-                  </span>
-                  <Badge variant="outline" className="rounded-full font-mono text-[11px]">
-                    {event.matchResult}
-                  </Badge>
+      {/* Transaction Detail Dialog */}
+      <Dialog open={Boolean(selectedInvoice)} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
+        {selectedInvoice && (
+          <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-lg">
+            <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                    Detail Transaksi
+                  </DialogTitle>
+                  <DialogDescription className="text-xs text-slate-500 font-mono mt-0.5">
+                    {selectedInvoice.invoiceRef}
+                  </DialogDescription>
                 </div>
-                <p className="mt-2 text-xs font-mono text-muted-foreground bg-muted/40 p-2.5 rounded-lg border border-border break-words">
-                  {event.rawText}
-                </p>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {event.parsedAmount ? formatIDR(event.parsedAmount) : "Nominal tidak terbaca"} ·{" "}
-                  {formatDateTime(event.createdAt)}
-                </p>
+                {(() => {
+                  const b = getStatusBadge(selectedInvoice.status);
+                  const Icon = b.icon;
+                  return (
+                    <Badge variant="outline" className={cn("text-xs gap-1 px-2 py-0.5", b.className)}>
+                      <Icon className="size-3" />
+                      <span>{b.label}</span>
+                    </Badge>
+                  );
+                })()}
               </div>
-            ))}
-        </CardContent>
-      </Card>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2 text-xs">
+              {/* Financial Breakdown Card */}
+              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-2">
+                <div className="flex justify-between text-slate-500">
+                  <span>Nominal Pokok</span>
+                  <span className="font-mono text-slate-900 dark:text-slate-100">
+                    {formatIDR(selectedInvoice.amountBase)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>Kode Verifikasi Unik</span>
+                  <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                    +{selectedInvoice.uniqueCode}
+                  </span>
+                </div>
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between font-semibold text-slate-900 dark:text-white text-sm">
+                  <span>Total Tagihan Final</span>
+                  <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                    {formatIDR(selectedInvoice.amountFinal)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Customer & Order Metadata */}
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
+                <div>
+                  <span className="text-slate-400">Nama Pelanggan:</span>
+                  <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
+                    {selectedInvoice.customerName || "—"}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-slate-400">External ID:</span>
+                  <p className="font-mono font-medium text-slate-800 dark:text-slate-200 mt-0.5">
+                    {selectedInvoice.externalId || "—"}
+                  </p>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-400">Keterangan:</span>
+                  <p className="text-slate-700 dark:text-slate-300 mt-0.5">
+                    {selectedInvoice.description || "—"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Timestamps & Payment Method */}
+              <div className="space-y-1.5 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Waktu Pembuatan:</span>
+                  <span className="text-slate-700 dark:text-slate-300 font-mono">
+                    {formatDateTime(selectedInvoice.createdAt)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Batas Kedaluwarsa:</span>
+                  <span className="text-slate-700 dark:text-slate-300 font-mono">
+                    {formatDateTime(selectedInvoice.expiresAt)}
+                  </span>
+                </div>
+                {selectedInvoice.paidAt && (
+                  <div className="flex justify-between pt-1 border-t border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 font-medium">
+                    <span>Waktu Lunas Terverifikasi:</span>
+                    <span className="font-mono">{formatDateTime(selectedInvoice.paidAt)}</span>
+                  </div>
+                )}
+                {selectedInvoice.paidVia && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Kanal Mutasi:</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {selectedInvoice.paidVia}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Public Pay Link */}
+              <div className="space-y-1.5">
+                <span className="text-slate-500 font-medium">Tautan Pembayaran Pelanggan:</span>
+                <div className="flex items-center gap-2">
+                  <Input
+                    readOnly
+                    value={`${window.location.origin}/pay/${selectedInvoice.invoiceRef}`}
+                    className="h-8 text-xs font-mono bg-slate-50 dark:bg-slate-950"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(
+                        `${window.location.origin}/pay/${selectedInvoice.invoiceRef}`,
+                      );
+                      setCopiedLink(true);
+                      toast.success("Tautan disalin ke clipboard");
+                      setTimeout(() => setCopiedLink(false), 2000);
+                    }}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    {copiedLink ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                  </Button>
+                  <Button size="sm" asChild className="h-8 px-2.5 bg-slate-900 text-white hover:bg-slate-800">
+                    <a
+                      href={`/pay/${selectedInvoice.invoiceRef}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Buka halaman pembayaran"
+                    >
+                      <ExternalLink className="size-3" />
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2">
+              {selectedInvoice.status === "PENDING" && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => cancelMutation.mutate(selectedInvoice.id)}
+                    disabled={cancelMutation.isPending}
+                    className="text-xs text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/40 hover:bg-rose-50"
+                  >
+                    <Ban className="size-3.5 mr-1" />
+                    <span>Batalkan Tagihan</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => markPaidMutation.mutate(selectedInvoice.id)}
+                    disabled={markPaidMutation.isPending}
+                    className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                  >
+                    <CheckCircle2 className="size-3.5 mr-1" />
+                    <span>Tandai Lunas Manual</span>
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedInvoice(null)}
+                className="text-xs"
+              >
+                Tutup
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }
