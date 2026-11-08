@@ -216,7 +216,36 @@ export async function ingestNotification(
     };
   }
 
-  // 5. Cari invoice PENDING yang masih berlaku (belum kedaluwarsa)
+  // 5. Cek duplikasi: Apakah notifikasi dengan teks & nominal sama baru saja diterima?
+  const tenMinutesAgo = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { data: existingDuplicate } = await supabaseAdmin
+    .from("notification_events")
+    .select("id, matched_invoice_id")
+    .eq("merchant_id", merchantId)
+    .eq("parsed_amount", amount)
+    .eq("raw_text", rawText.slice(0, 2000))
+    .gte("created_at", tenMinutesAgo)
+    .limit(1)
+    .maybeSingle();
+
+  if (existingDuplicate) {
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: merchantId,
+      source,
+      raw_text: rawText.slice(0, 2000),
+      parsed_amount: amount,
+      matched_invoice_id: existingDuplicate.matched_invoice_id,
+      match_result: "DUPLICATE_CANDIDATE",
+    });
+    return {
+      matched: false,
+      invoiceRef: null,
+      amount,
+      reason: "Terdeteksi kandidat duplikasi notifikasi dalam jendela waktu 10 menit.",
+    };
+  }
+
+  // 6. Cari kandidat invoice PENDING yang masih berlaku (nominal & waktu cocok)
   const nowIso = new Date().toISOString();
   const { data: invoice } = await supabaseAdmin
     .from("invoices")
@@ -246,57 +275,92 @@ export async function ingestNotification(
       matched: false,
       invoiceRef: invoice.invoice_ref,
       amount,
-      reason: "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
+      reason:
+        "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
     };
   }
 
-  if (!invoice) {
-    // Periksa apakah invoice dengan nominal ini sudah kedaluwarsa
-    const { data: expiredInvoice } = await supabaseAdmin
-      .from("invoices")
-      .select("id, invoice_ref, status")
-      .eq("merchant_id", merchantId)
-      .eq("amount_final", amount)
-      .order("created_at", { ascending: false })
+  if (invoice) {
+    // Cek apakah invoice ini sudah pernah dicocokkan sebelumnya
+    const { data: priorMatch } = await supabaseAdmin
+      .from("notification_events")
+      .select("id, match_result")
+      .eq("matched_invoice_id", invoice.id)
+      .in("match_result", ["MATCHED", "VERIFIED"])
       .limit(1)
       .maybeSingle();
 
-    const isExpired = expiredInvoice?.status === "EXPIRED";
+    const status = priorMatch ? "DUPLICATE_CANDIDATE" : "MATCHED";
 
+    // PENTING: Matching hanya menghasilkan kandidat pencocokan (MATCHED).
+    // Invoice tidak otomatis diubah menjadi PAID di sini.
+    // Status PAID harus berasal dari verifikasi sah yang tercatat dalam audit log.
     await supabaseAdmin.from("notification_events").insert({
       merchant_id: merchantId,
       source,
       raw_text: rawText.slice(0, 2000),
       parsed_amount: amount,
-      match_result: isExpired ? "EXPIRED_MISMATCH" : "UNMATCHED",
+      matched_invoice_id: invoice.id,
+      match_result: status,
+    });
+
+    return {
+      matched: status === "MATCHED",
+      invoiceRef: invoice.invoice_ref,
+      amount,
+      reason:
+        status === "MATCHED"
+          ? "Kandidat pencocokan teridentifikasi. Menunggu verifikasi sah rekonsiliasi."
+          : "Kandidat duplikat: invoice sudah memiliki kandidat pencocokan sebelumnya.",
+    };
+  }
+
+  // 7. Jika tidak ada yang cocok tepat: Deteksi Amount Mismatch atau Invoice Expired (NEEDS_REVIEW)
+  const oneDayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const { data: recentInvoices } = await supabaseAdmin
+    .from("invoices")
+    .select("id, invoice_ref, amount_final, status, expires_at")
+    .eq("merchant_id", merchantId)
+    .gte("created_at", oneDayAgo)
+    .order("created_at", { ascending: false })
+    .limit(15);
+
+  const candidate = (recentInvoices ?? []).find(
+    (cand) => Math.abs(cand.amount_final - amount) <= 1500 || cand.status === "EXPIRED",
+  );
+
+  if (candidate) {
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: merchantId,
+      source,
+      raw_text: rawText.slice(0, 2000),
+      parsed_amount: amount,
+      matched_invoice_id: candidate.id,
+      match_result: "NEEDS_REVIEW",
     });
 
     return {
       matched: false,
-      invoiceRef: expiredInvoice?.invoice_ref ?? null,
+      invoiceRef: candidate.invoice_ref,
       amount,
-      reason: isExpired
-        ? "Invoice dengan nominal ini sudah kedaluwarsa."
-        : "Tidak ada invoice aktif dengan nominal itu.",
+      reason:
+        "Terdeteksi potensi selisih nominal atau tagihan kedaluwarsa. Memerlukan review manual.",
     };
   }
 
-  // 6. Tandai invoice lunas secara idempoten
-  const paid = await markInvoicePaid(invoice.id, source);
-
+  // 8. UNMATCHED (Tidak ada kandidat)
   await supabaseAdmin.from("notification_events").insert({
     merchant_id: merchantId,
     source,
     raw_text: rawText.slice(0, 2000),
     parsed_amount: amount,
-    matched_invoice_id: invoice.id,
-    match_result: paid ? "MATCHED" : "ALREADY_PAID",
+    match_result: "UNMATCHED",
   });
 
   return {
-    matched: Boolean(paid),
-    invoiceRef: invoice.invoice_ref,
+    matched: false,
+    invoiceRef: null,
     amount,
-    reason: paid ? "Invoice ditandai lunas." : "Invoice sudah lunas sebelumnya.",
+    reason: "Tidak ditemukan invoice yang cocok dengan nominal mutasi ini.",
   };
 }

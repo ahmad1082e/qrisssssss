@@ -6,6 +6,7 @@ import {
   BookOpen,
   Code2,
   ExternalLink,
+  FileCheck2,
   LayoutDashboard,
   LogOut,
   QrCode,
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 const NAV = [
   { to: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
   { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
+  { to: "/dashboard/reconciliation", label: "Rekonsiliasi", icon: FileCheck2 },
   { to: "/dashboard/qris", label: "QRIS Gateway", icon: QrCode },
   { to: "/dashboard/intelligence", label: "Joy Intelligence", icon: Sparkles },
   { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },

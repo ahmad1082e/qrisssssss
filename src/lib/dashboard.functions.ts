@@ -1885,3 +1885,139 @@ export const askJoyIntelligence = createServerFn({ method: "POST" })
     );
     return answer;
   });
+
+export const getSmartReconciliationData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (
+      input:
+        | {
+            status?: string | undefined;
+            search?: string | undefined;
+            limit?: number | undefined;
+          }
+        | undefined,
+    ) =>
+      z
+        .object({
+          status: z.string().optional(),
+          search: z.string().optional(),
+          limit: z.number().int().min(1).max(300).optional(),
+        })
+        .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { getReconciliationSummary, listReconciliationItems } =
+      await import("@/lib/reconciliation.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const [summary, items] = await Promise.all([
+      getReconciliationSummary(merchant.id),
+      listReconciliationItems(merchant.id, {
+        status: data.status,
+        search: data.search,
+        limit: data.limit,
+      }),
+    ]);
+
+    return { summary, items };
+  });
+
+export const verifyReconciliationItemAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { eventId: string; invoiceId: string; note?: string | undefined }) =>
+    z
+      .object({
+        eventId: z.string().uuid(),
+        invoiceId: z.string().uuid(),
+        note: z.string().max(250).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { verifyReconciliationPayment } = await import("@/lib/reconciliation.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await verifyReconciliationPayment(
+      merchant.id,
+      data.eventId,
+      data.invoiceId,
+      data.note,
+      "Merchant Dashboard",
+    );
+
+    return result;
+  });
+
+export const batchVerifyMatchedCandidatesAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { batchVerifyMatchedCandidates } = await import("@/lib/reconciliation.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await batchVerifyMatchedCandidates(merchant.id, "Merchant Dashboard (Batch)");
+    return result;
+  });
+
+export const linkInvoiceToEventAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { eventId: string; invoiceId: string }) =>
+    z
+      .object({
+        eventId: z.string().uuid(),
+        invoiceId: z.string().uuid(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { linkInvoiceToEvent } = await import("@/lib/reconciliation.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await linkInvoiceToEvent(merchant.id, data.eventId, data.invoiceId);
+    return result;
+  });
+
+export const dismissReconciliationItemAction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { eventId: string; reason: string }) =>
+    z
+      .object({
+        eventId: z.string().uuid(),
+        reason: z.string().min(2).max(250),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { dismissReconciliationItem } = await import("@/lib/reconciliation.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await dismissReconciliationItem(merchant.id, data.eventId, data.reason);
+    return result;
+  });
+
+export const getReconciliationAuditLogsAction = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { listReconciliationAuditLogs } = await import("@/lib/reconciliation.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const logs = await listReconciliationAuditLogs(merchant.id);
+    return logs;
+  });
+
+export const exportReconciliationReportCsvAction = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { generateReconciliationCsvReport } = await import("@/lib/reconciliation.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const csv = await generateReconciliationCsvReport(merchant.id);
+    return { csv };
+  });
