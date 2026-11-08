@@ -44,6 +44,16 @@ data class SyncHistoryItem(
     val message: String
 )
 
+/**
+ * Model ringkasan performa finansial dan sinkronisasi hari ini.
+ */
+data class TodayMetricsBreakdown(
+    val totalToday: Int,
+    val successToday: Int,
+    val pendingCount: Int,
+    val failedToday: Int
+)
+
 class OfflineQueueHelper(context: Context) :
     SQLiteOpenHelper(context, "factqris_forwarder.db", null, 2) {
 
@@ -391,6 +401,166 @@ object OfflineQueue {
                             successCount = c.getInt(scIdx),
                             statusCode = c.getInt(stIdx),
                             message = c.getString(msgIdx)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+        return list
+    }
+
+    // ──────────────── METRIK & FILTER AKTIVITAS ────────────────
+
+    @Synchronized
+    fun getTodayMetricsBreakdown(context: Context): TodayMetricsBreakdown {
+        val pending = count(context)
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val startOfToday = cal.timeInMillis
+
+        var totalToday = 0
+        var successToday = 0
+        var failedToday = 0
+
+        try {
+            val db = getDb(context)
+            val cursor = db.rawQuery(
+                """
+                SELECT 
+                    COUNT(*),
+                    SUM(CASE WHEN status LIKE '%SUCCESS%' THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN status LIKE '%ERROR%' OR status LIKE '%FAIL%' THEN 1 ELSE 0 END)
+                FROM notification_history
+                WHERE timestamp >= ?
+                """.trimIndent(),
+                arrayOf(startOfToday.toString())
+            )
+            cursor.use { c ->
+                if (c.moveToFirst()) {
+                    totalToday = c.getInt(0)
+                    successToday = c.getInt(1)
+                    failedToday = c.getInt(2)
+                }
+            }
+        } catch (_: Exception) {}
+
+        // Fallback jika database riwayat baru diinisiasi tapi Prefs sudah mencatat
+        val prefsToday = Prefs.getProcessedCountToday(context)
+        if (totalToday < prefsToday) {
+            totalToday = prefsToday
+            if (successToday == 0) successToday = prefsToday
+        }
+
+        return TodayMetricsBreakdown(
+            totalToday = totalToday,
+            successToday = successToday,
+            pendingCount = pending,
+            failedToday = failedToday
+        )
+    }
+
+    @Synchronized
+    fun searchAndFilterHistory(
+        context: Context,
+        query: String = "",
+        statusFilter: String = "ALL", // "ALL", "SUCCESS", "QUEUED", "ERROR", "IGNORED"
+        dateFilter: String = "ALL",   // "ALL", "TODAY", "YESTERDAY", "WEEK"
+        limit: Int = 100
+    ): List<NotificationHistoryItem> {
+        val list = mutableListOf<NotificationHistoryItem>()
+        try {
+            val db = getDb(context)
+            val whereClauses = mutableListOf<String>()
+            val args = mutableListOf<String>()
+
+            // 1. Text Search
+            if (query.trim().isNotEmpty()) {
+                val q = "%${query.trim()}%"
+                whereClauses.add("(snippet LIKE ? OR source_name LIKE ? OR pkg LIKE ?)")
+                args.add(q)
+                args.add(q)
+                args.add(q)
+            }
+
+            // 2. Status Filter
+            when (statusFilter.uppercase()) {
+                "SUCCESS" -> {
+                    whereClauses.add("status LIKE '%SUCCESS%'")
+                }
+                "QUEUED", "PENDING" -> {
+                    whereClauses.add("(status LIKE '%QUEUED%' OR status LIKE '%PENDING%')")
+                }
+                "ERROR", "FAILED" -> {
+                    whereClauses.add("(status LIKE '%ERROR%' OR status LIKE '%FAIL%')")
+                }
+                "IGNORED" -> {
+                    whereClauses.add("status LIKE '%IGNORED%'")
+                }
+            }
+
+            // 3. Date Filter
+            val cal = java.util.Calendar.getInstance()
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+            cal.set(java.util.Calendar.MINUTE, 0)
+            cal.set(java.util.Calendar.SECOND, 0)
+            cal.set(java.util.Calendar.MILLISECOND, 0)
+            val startOfToday = cal.timeInMillis
+
+            when (dateFilter.uppercase()) {
+                "TODAY" -> {
+                    whereClauses.add("timestamp >= ?")
+                    args.add(startOfToday.toString())
+                }
+                "YESTERDAY" -> {
+                    val startOfYesterday = startOfToday - 86400000L
+                    whereClauses.add("timestamp >= ? AND timestamp < ?")
+                    args.add(startOfYesterday.toString())
+                    args.add(startOfToday.toString())
+                }
+                "WEEK" -> {
+                    val startOfWeek = startOfToday - 6 * 86400000L
+                    whereClauses.add("timestamp >= ?")
+                    args.add(startOfWeek.toString())
+                }
+            }
+
+            val whereSql = if (whereClauses.isEmpty()) null else whereClauses.joinToString(" AND ")
+            val argsArray = if (args.isEmpty()) null else args.toTypedArray()
+
+            val cursor = db.query(
+                "notification_history",
+                null,
+                whereSql,
+                argsArray,
+                null,
+                null,
+                "timestamp DESC",
+                limit.toString()
+            )
+
+            cursor.use { c ->
+                val idIdx = c.getColumnIndexOrThrow("id")
+                val tsIdx = c.getColumnIndexOrThrow("timestamp")
+                val pkgIdx = c.getColumnIndexOrThrow("pkg")
+                val amtIdx = c.getColumnIndexOrThrow("amount")
+                val stIdx = c.getColumnIndexOrThrow("status")
+                val snpIdx = c.getColumnIndexOrThrow("snippet")
+                val srcIdx = c.getColumnIndexOrThrow("source_name")
+
+                while (c.moveToNext()) {
+                    list.add(
+                        NotificationHistoryItem(
+                            id = c.getLong(idIdx),
+                            timestamp = c.getLong(tsIdx),
+                            pkg = c.getString(pkgIdx),
+                            amount = c.getLong(amtIdx),
+                            status = c.getString(stIdx),
+                            snippet = c.getString(snpIdx),
+                            sourceName = c.getString(srcIdx)
                         )
                     )
                 }

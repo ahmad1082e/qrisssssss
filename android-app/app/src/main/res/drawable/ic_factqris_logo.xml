@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF101828"
+        android:pathData="M8,4h32a4,4 0 0,1 4,4v32a4,4 0 0,1 -4,4H8a4,4 0 0,1 -4,-4V8a4,4 0 0,1 4,-4z" />
+    <!-- Modern geometric QR and Joy slash in Emerald -->
+    <path
+        android:fillColor="#FF10B981"
+        android:pathData="M14,14h8v8h-8zM26,14h8v8h-8zM14,26h8v8h-8z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FF10B981"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M26,26h4v4h-4zM34,26v8h-4" />
+</vector>

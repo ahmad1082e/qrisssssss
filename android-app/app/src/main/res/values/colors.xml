@@ -1,33 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_start">#059669</color>
-    <color name="brand_end">#047857</color>
-    <color name="brand_ink">#022C22</color>
+    <!-- Fintech Joy Palette (Light Mode Default) -->
+    <color name="color_primary">#101828</color>
+    <color name="color_secondary">#10B981</color>
+    <color name="color_background">#F7F9FC</color>
+    <color name="color_surface">#FFFFFF</color>
+    <color name="color_surface_subtle">#F1F5F9</color>
+    <color name="color_text_primary">#172033</color>
+    <color name="color_text_secondary">#667085</color>
+    <color name="color_text_muted">#94A3B8</color>
+    <color name="color_stroke">#E2E8F0</color>
+    <color name="color_stroke_active">#10B981</color>
+    <color name="color_ripple">#1A101828</color>
+
+    <!-- Semantic Alerts & Badges -->
+    <color name="color_emerald_bg">#ECFDF5</color>
+    <color name="color_emerald_text">#047857</color>
+    <color name="color_amber_bg">#FFFBEB</color>
+    <color name="color_amber_text">#B45309</color>
+    <color name="color_rose_bg">#FEF2F2</color>
+    <color name="color_rose_text">#B91C1C</color>
+    <color name="color_blue_bg">#EFF6FF</color>
+    <color name="color_blue_text">#1D4ED8</color>
+
+    <!-- Legacy / Compatibility Colors -->
+    <color name="brand_start">#101828</color>
+    <color name="brand_end">#10B981</color>
+    <color name="brand_ink">#101828</color>
     <color name="on_brand">#FFFFFF</color>
-
-    <!-- Sleek Dark Zinc/Slate Palette -->
-    <color name="bg_dark">#0A0E17</color>
-    <color name="card_bg">#111827</color>
-    <color name="card_stroke">#1F2937</color>
-    <color name="card_stroke_active">#059669</color>
-    <color name="neo_black">#000000</color>
-
-    <!-- Refined Accents -->
+    <color name="bg_dark">#F7F9FC</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="card_stroke">#E2E8F0</color>
+    <color name="card_stroke_active">#10B981</color>
+    <color name="neo_black">#101828</color>
     <color name="accent_emerald">#10B981</color>
-    <color name="accent_emerald_subtle">#064E3B</color>
+    <color name="accent_emerald_subtle">#ECFDF5</color>
     <color name="accent_yellow">#EAB308</color>
-    <color name="accent_cyan">#38BDF8</color>
-    <color name="accent_purple">#8B5CF6</color>
+    <color name="accent_cyan">#0284C7</color>
+    <color name="accent_purple">#7C3AED</color>
     <color name="accent_red">#EF4444</color>
-
-    <!-- Typography -->
-    <color name="text_primary">#F9FAFB</color>
-    <color name="text_secondary">#9CA3AF</color>
-    <color name="text_muted">#6B7280</color>
-
-    <!-- Modern Dark Console -->
-    <color name="terminal_bg">#030712</color>
-    <color name="terminal_header">#0B0F19</color>
-    <color name="terminal_stroke">#1F2937</color>
+    <color name="text_primary">#172033</color>
+    <color name="text_secondary">#667085</color>
+    <color name="text_muted">#94A3B8</color>
+    <color name="terminal_bg">#101828</color>
+    <color name="terminal_header">#1E293B</color>
+    <color name="terminal_stroke">#334155</color>
     <color name="terminal_green">#10B981</color>
 </resources>

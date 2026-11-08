@@ -1,15 +1,20 @@
 package id.qrisku.forwarder
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -22,9 +27,9 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * Layar penghubung Factqris Forwarder.
- * Mendukung pairing instan 1-klik memakai Kunci Gateway (tanpa password)
- * atau Login memakai Email & Password akun merchant.
+ * Layar otentikasi Factqris Joy Forwarder dengan desain fintech modern (Stripe/Revolut).
+ * Mendukung pairing instan Kunci Gateway (1-klik) dan Login Email Merchant
+ * dengan proteksi perangkat Android Keystore hardware-backed.
  */
 class LoginActivity : AppCompatActivity() {
 
@@ -35,6 +40,11 @@ class LoginActivity : AppCompatActivity() {
     private lateinit var statusView: TextView
     private lateinit var versionView: TextView
     private lateinit var progressBar: ProgressBar
+    private lateinit var errorBanner: LinearLayout
+    private lateinit var loadingLayout: LinearLayout
+    private lateinit var loadingText: TextView
+    private lateinit var btnTogglePassword: ImageView
+    private lateinit var btnForgotPassword: TextView
 
     private lateinit var keyContainer: LinearLayout
     private lateinit var emailContainer: LinearLayout
@@ -43,10 +53,12 @@ class LoginActivity : AppCompatActivity() {
     private lateinit var connectKeyButton: Button
     private lateinit var loginEmailButton: Button
 
+    private var isPasswordVisible = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Jika sudah tersambung sebelumnya, langsung buka halaman utama
+        // Jika lisensi tersimpan di Android Keystore, langsung arahkan ke Dashboard
         if (Prefs.getLicense(this).isNotBlank()) {
             goToMain()
             return
@@ -61,6 +73,11 @@ class LoginActivity : AppCompatActivity() {
         statusView = findViewById(R.id.statusView)
         versionView = findViewById(R.id.versionView)
         progressBar = findViewById(R.id.progressBar)
+        errorBanner = findViewById(R.id.errorBanner)
+        loadingLayout = findViewById(R.id.loadingLayout)
+        loadingText = findViewById(R.id.loadingText)
+        btnTogglePassword = findViewById(R.id.btnTogglePassword)
+        btnForgotPassword = findViewById(R.id.btnForgotPassword)
 
         keyContainer = findViewById(R.id.keyContainer)
         emailContainer = findViewById(R.id.emailContainer)
@@ -78,7 +95,22 @@ class LoginActivity : AppCompatActivity() {
         connectKeyButton.setOnClickListener { doConnectWithKey() }
         loginEmailButton.setOnClickListener { doLoginEmail() }
 
-        // Cek jika ada JSON pairing di clipboard atau input
+        btnTogglePassword.setOnClickListener {
+            isPasswordVisible = !isPasswordVisible
+            if (isPasswordVisible) {
+                passwordInput.transformationMethod = HideReturnsTransformationMethod.getInstance()
+                btnTogglePassword.setImageResource(R.drawable.ic_visibility_off)
+            } else {
+                passwordInput.transformationMethod = PasswordTransformationMethod.getInstance()
+                btnTogglePassword.setImageResource(R.drawable.ic_visibility)
+            }
+            passwordInput.setSelection(passwordInput.text.length)
+        }
+
+        btnForgotPassword.setOnClickListener {
+            showForgotPasswordInfo()
+        }
+
         keyInput.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) tryParsePastedConfig()
         }
@@ -87,20 +119,21 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun switchTab(isKeyTab: Boolean) {
+        errorBanner.visibility = View.GONE
         if (isKeyTab) {
             keyContainer.visibility = View.VISIBLE
             emailContainer.visibility = View.GONE
-            tabKeyButton.setBackgroundResource(R.drawable.bg_neo_button_emerald)
+            tabKeyButton.setBackgroundResource(R.drawable.bg_button_primary)
             tabKeyButton.setTextColor(0xFFFFFFFF.toInt())
             tabEmailButton.setBackgroundColor(0)
-            tabEmailButton.setTextColor(getColor(R.color.text_secondary))
+            tabEmailButton.setTextColor(getColor(R.color.color_text_secondary))
         } else {
             keyContainer.visibility = View.GONE
             emailContainer.visibility = View.VISIBLE
-            tabEmailButton.setBackgroundResource(R.drawable.bg_neo_button_emerald)
+            tabEmailButton.setBackgroundResource(R.drawable.bg_button_primary)
             tabEmailButton.setTextColor(0xFFFFFFFF.toInt())
             tabKeyButton.setBackgroundColor(0)
-            tabKeyButton.setTextColor(getColor(R.color.text_secondary))
+            tabKeyButton.setTextColor(getColor(R.color.color_text_secondary))
         }
     }
 
@@ -113,7 +146,7 @@ class LoginActivity : AppCompatActivity() {
                 val key = json.optString("key")
                 if (url.isNotBlank()) urlInput.setText(url)
                 if (key.isNotBlank()) keyInput.setText(key)
-                toast("Konfigurasi URL & Kunci Gateway berhasil diekstrak!")
+                toast("Konfigurasi URL & Kunci Gateway berhasil disalin!")
             } catch (_: Exception) {}
         }
     }
@@ -127,34 +160,44 @@ class LoginActivity : AppCompatActivity() {
         var raw = urlInput.text.toString().trim().trimEnd('/')
         if (raw.isBlank()) return ""
         if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
-            raw = "http://$raw"
+            raw = "https://$raw"
         }
         return raw
     }
 
     private fun appVersion(): String =
-        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
+        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "2.1.0" } catch (_: Exception) { "2.1.0" }
 
     private fun deviceName(): String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
+    private fun showError(msg: String) {
+        errorBanner.visibility = View.VISIBLE
+        statusView.text = msg
+    }
+
+    private fun hideError() {
+        errorBanner.visibility = View.GONE
+    }
+
     /** Mode 1: Menghubungkan cepat menggunakan Kunci Gateway (tanpa perlu password) */
     private fun doConnectWithKey() {
+        hideError()
         tryParsePastedConfig()
         val key = keyInput.text.toString().trim()
         if (key.length < 8) {
-            toast("Masukkan License Key / Kunci Gateway dari menu Integrasi di Dashboard.")
+            showError("Masukkan License Key valid dari menu Developer & API pada Dashboard Web.")
             return
         }
         val base = baseUrl()
         if (base.isBlank()) {
-            toast("Silakan isi URL Server Gateway terlebih dahulu.")
+            showError("Silakan isi URL Server Gateway terlebih dahulu.")
             return
         }
         Prefs.setBaseUrl(this, base)
 
         connectKeyButton.isEnabled = false
-        progressBar.visibility = View.VISIBLE
-        statusView.text = "Memverifikasi Kunci Gateway..."
+        loadingLayout.visibility = View.VISIBLE
+        loadingText.text = "Memverifikasi Kunci Gateway ke server..."
 
         val url = "$base/api/public/ingest/notification?key=${URLEncoder.encode(key, "UTF-8")}&source=HEARTBEAT&text=VERIFY_LOGIN"
 
@@ -183,12 +226,12 @@ class LoginActivity : AppCompatActivity() {
                     Prefs.setAccount(applicationContext, "Kunci Gateway", storeName)
                     DeviceManager.registerDeviceAsync(applicationContext, key, base) { _, _ -> }
                     ok = true
-                    message = "KONEKSI SUKSES | $storeName"
+                    message = "Koneksi Berhasil | $storeName"
                 } else {
-                    message = "KUNCI TIDAK VALID ($code) | ${json.optString("error", body.take(120))}"
+                    message = "Kunci gateway tidak valid ($code): ${json.optString("error", body.take(120))}"
                 }
             } catch (e: Exception) {
-                message = "GAGAL TERHUBUNG KE SERVER | ${e.message}"
+                message = "Gagal terhubung ke server: ${e.message}"
             }
 
             val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
@@ -196,13 +239,12 @@ class LoginActivity : AppCompatActivity() {
 
             runOnUiThread {
                 connectKeyButton.isEnabled = true
-                progressBar.visibility = View.GONE
-                statusView.text = message.take(160)
+                loadingLayout.visibility = View.GONE
                 if (ok) {
                     toast("Perangkat Berhasil Terhubung!")
                     goToMain()
                 } else {
-                    toast(message.take(120))
+                    showError(message)
                 }
             }
         }
@@ -210,22 +252,23 @@ class LoginActivity : AppCompatActivity() {
 
     /** Mode 2: Login memakai Email & Password akun website */
     private fun doLoginEmail() {
+        hideError()
         val email = emailInput.text.toString().trim()
         val password = passwordInput.text.toString()
         if (email.isBlank() || password.length < 6) {
-            toast("Isi Email dan Password (minimal 6 karakter)")
+            showError("Isi Email dan Password dengan benar (minimal 6 karakter).")
             return
         }
         val base = baseUrl()
         if (base.isBlank()) {
-            toast("Silakan isi URL Server Gateway terlebih dahulu.")
+            showError("Silakan isi URL Server Gateway terlebih dahulu.")
             return
         }
         Prefs.setBaseUrl(this, base)
 
         loginEmailButton.isEnabled = false
-        progressBar.visibility = View.VISIBLE
-        statusView.text = "Memverifikasi akun..."
+        loadingLayout.visibility = View.VISIBLE
+        loadingText.text = "Mengotentikasi akun merchant..."
 
         val payload = JSONObject()
             .put("email", email)
@@ -264,12 +307,12 @@ class LoginActivity : AppCompatActivity() {
                     )
                     DeviceManager.registerDeviceAsync(applicationContext, lic, base) { _, _ -> }
                     ok = true
-                    message = "LOGIN SUKSES | Akun: ${json.optString("email", email)}"
+                    message = "Login Berhasil | Akun: ${json.optString("email", email)}"
                 } else {
-                    message = "LOGIN GAGAL ($code) | ${json.optString("error", body.take(160))}"
+                    message = "Login gagal ($code): ${json.optString("error", body.take(160))}"
                 }
             } catch (e: Exception) {
-                message = "KONEKSI GAGAL | ${e.message}"
+                message = "Koneksi gagal: ${e.message}"
             }
 
             val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
@@ -277,22 +320,37 @@ class LoginActivity : AppCompatActivity() {
 
             runOnUiThread {
                 loginEmailButton.isEnabled = true
-                progressBar.visibility = View.GONE
-                statusView.text = message.take(160)
+                loadingLayout.visibility = View.GONE
                 if (ok) {
                     passwordInput.setText("")
                     toast("Login Berhasil! Selamat Datang.")
                     goToMain()
                 } else {
-                    toast(message.take(120))
+                    showError(message)
                 }
             }
         }
     }
 
+    private fun showForgotPasswordInfo() {
+        AlertDialog.Builder(this)
+            .setTitle("Reset Password Akun")
+            .setMessage("Untuk keamanan akun perbankan Anda, pemulihan password dilakukan melalui Dashboard Web Factqris menggunakan email yang terdaftar.")
+            .setPositiveButton("Buka Halaman Reset") { _, _ ->
+                val base = baseUrl()
+                if (base.isNotBlank()) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$base/reset-password")))
+                    } catch (_: Exception) {}
+                }
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
     private fun checkVersion() {
         val local = appVersion()
-        versionView.text = "Versi APK v$local"
+        versionView.text = "v$local Enterprise"
         val base = Prefs.getBaseUrl(this).trimEnd('/')
         if (base.isBlank()) return
         thread {
@@ -307,10 +365,10 @@ class LoginActivity : AppCompatActivity() {
                 val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
                 conn.disconnect()
                 val server = JSONObject(body).optString("version", "?")
-                if (server == local) "Versi APK v$local (Sinkron Server)"
-                else "Versi APK v$local (Server v$server)"
+                if (server == local) "v$local (Terkini)"
+                else "v$local (Tersedia v$server)"
             } catch (_: Exception) {
-                "Versi APK v$local"
+                "v$local Enterprise"
             }
             runOnUiThread { versionView.text = text }
         }

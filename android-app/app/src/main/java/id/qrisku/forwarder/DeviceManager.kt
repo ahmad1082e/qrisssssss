@@ -64,7 +64,7 @@ object DeviceManager {
     }
 
     fun getAppVersion(): String {
-        return "v2.1.0"
+        return "v2.2.0"
     }
 
     fun getBatteryInfo(context: Context): Pair<Int, Boolean> {
