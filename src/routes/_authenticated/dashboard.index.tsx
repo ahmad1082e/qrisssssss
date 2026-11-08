@@ -480,7 +480,9 @@ function DashboardOverview() {
                     <Tooltip
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;
-                        const data = payload[0].payload as { fullDate: string; volume: number; count: number };
+                        const item = payload[0];
+                        if (!item) return null;
+                        const data = item.payload as { fullDate: string; volume: number; count: number };
                         return (
                           <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 shadow-md text-xs">
                             <p className="font-medium text-slate-500 dark:text-slate-400">{data.fullDate}</p>
