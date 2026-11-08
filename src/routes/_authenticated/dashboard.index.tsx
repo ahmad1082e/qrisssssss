@@ -6,7 +6,6 @@ import {
   Activity,
   AlertCircle,
   ArrowRight,
-  ArrowUpRight,
   CheckCircle2,
   Clock,
   Copy,
@@ -388,8 +387,8 @@ function DashboardOverview() {
         />
         <MetricCard
           label="Pembayaran Berhasil"
-          value={String(stats?.paidToday ?? 0)}
-          hint={`Dari total ${totalInvoicesCount} invoice`}
+          value={String(stats?.totalPaidCount ?? 0)}
+          hint={`Hari ini: ${stats?.paidToday ?? 0} lunas`}
           icon={CheckCircle2}
           iconColor="text-emerald-600 dark:text-emerald-400"
         />
@@ -401,10 +400,10 @@ function DashboardOverview() {
           iconColor="text-amber-600 dark:text-amber-400"
         />
         <MetricCard
-          label="Tingkat Keberhasilan"
-          value={`${stats?.successRate ?? 0}%`}
-          hint="Rasio lunas dari total invoice"
-          icon={ArrowUpRight}
+          label="Total Transaksi"
+          value={String(stats?.totalInvoices ?? totalInvoicesCount)}
+          hint="Keseluruhan tagihan terbuat"
+          icon={Receipt}
         />
       </div>
 

@@ -24,7 +24,8 @@ export type WorkspaceSummary = {
     paidToday: number;
     amountToday: number;
     pendingCount: number;
-    successRate: number;
+    totalInvoices: number;
+    totalPaidCount: number;
     totalPaidAmount: number;
   };
 };
@@ -99,7 +100,8 @@ export const getWorkspace = createServerFn({ method: "GET" })
         paidToday: paidToday.length,
         amountToday: paidToday.reduce((sum, row) => sum + row.amount_final, 0),
         pendingCount: rows.filter((row) => row.status === "PENDING").length,
-        successRate: rows.length === 0 ? 0 : Math.round((paid.length / rows.length) * 100),
+        totalInvoices: rows.length,
+        totalPaidCount: paid.length,
         totalPaidAmount: paid.reduce((sum, row) => sum + row.amount_final, 0),
       },
     };
