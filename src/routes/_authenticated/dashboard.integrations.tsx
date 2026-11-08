@@ -75,11 +75,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/integrations")({
   head: () => ({
     meta: [
-      { title: "Developer Portal — Factqris Gateway" },
+      { title: "Developer Portal — QRIS Joy Gateway" },
       {
         name: "description",
         content:
-          "Portal developer profesional Factqris: kelola API key, API Playground interaktif, webhook callback, dan statistik rate limit.",
+          "Portal developer profesional QRIS Joy: kelola API key, API Playground interaktif, webhook callback, dan statistik rate limit.",
       },
     ],
   }),

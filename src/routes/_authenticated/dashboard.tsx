@@ -72,19 +72,19 @@ function DashboardLayout() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-3.5">
           <div className="flex items-center gap-6">
             <Link to="/dashboard" className="flex items-center gap-2.5 group">
-              <div className="grid size-8 place-items-center rounded-lg bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 shadow-sm transition-transform group-hover:scale-105">
+              <div className="grid size-8 place-items-center rounded-lg bg-[#101828] dark:bg-emerald-500 text-white dark:text-slate-950 shadow-xs transition-transform group-hover:scale-105">
                 <QrCode className="size-4.5 stroke-[2.2]" />
               </div>
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-base tracking-tight text-slate-900 dark:text-white">
-                    Factqris
+                  <span className="font-bold text-base tracking-tight text-slate-900 dark:text-white">
+                    QRIS Joy
                   </span>
                   <Badge
                     variant="outline"
                     className="px-1.5 py-0 text-[10px] font-medium border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
                   >
-                    Live
+                    Gateway
                   </Badge>
                 </div>
               </div>

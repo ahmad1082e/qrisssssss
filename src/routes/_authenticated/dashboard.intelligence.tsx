@@ -56,7 +56,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/intelligence")({
   head: () => ({
     meta: [
-      { title: "Joy Intelligence AI — Factqris Gateway" },
+      { title: "Joy Intelligence AI — QRIS Joy Gateway" },
       {
         name: "description",
         content:

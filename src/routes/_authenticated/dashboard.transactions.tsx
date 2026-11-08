@@ -64,7 +64,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
   head: () => ({
     meta: [
-      { title: "Manajemen Transaksi — Factqris Gateway" },
+      { title: "Manajemen Transaksi — QRIS Joy Gateway" },
       { name: "description", content: "Daftar tagihan invoice, pencarian, dan rekonsiliasi mutasi pembayaran." },
     ],
   }),

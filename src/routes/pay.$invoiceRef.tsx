@@ -47,13 +47,13 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/pay/$invoiceRef")({
   head: ({ params }) => ({
     meta: [
-      { title: `Pembayaran ${params.invoiceRef} — Factqris Gateway` },
+      { title: `Pembayaran ${params.invoiceRef} — QRIS Joy Gateway` },
       {
         name: "description",
         content:
           "Selesaikan pembayaran QRIS dengan nominal yang sudah terkunci. Status pembayaran diperbarui otomatis seketika.",
       },
-      { property: "og:title", content: `Bayar ${params.invoiceRef} — Factqris Gateway` },
+      { property: "og:title", content: `Bayar ${params.invoiceRef} — QRIS Joy Gateway` },
       {
         property: "og:description",
         content: "Scan QRIS via BCA, Mandiri, BRI, DANA, GoPay, OVO, ShopeePay. Terverifikasi otomatis.",
@@ -86,6 +86,25 @@ function PayPage() {
   const [isCheckingManual, setIsCheckingManual] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const audioPlayedRef = useRef(false);
+
+  // Custom checkout branding state
+  const [branding, setBranding] = useState<{
+    logoUrl?: string;
+    brandColor?: string;
+    checkoutHeadline?: string;
+    paymentDescription?: string;
+    footerText?: string;
+    supportContact?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("qris_joy_checkout_branding");
+      if (stored) setBranding(JSON.parse(stored));
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const { data, isPending, refetch } = useQuery({
     queryKey: ["public-invoice", invoiceRef],
@@ -246,17 +265,39 @@ function PayPage() {
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-4xl space-y-5">
-        {/* Top Navbar / Brand Bar (DealTech SimpleHeader style) */}
-        <header className="flex items-center justify-between border-b border-border/80 pb-4">
+        {/* Top Navbar / Brand Bar */}
+        <header className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-4">
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="grid size-9 place-items-center rounded-xl bg-emerald-500 text-white shadow-sm transition-transform group-hover:scale-105">
-              <QrCode className="size-5 stroke-[2.2]" />
-            </div>
+            {branding?.logoUrl ? (
+              <img
+                src={branding.logoUrl}
+                alt="Logo Merchant"
+                className="size-9 rounded-xl object-contain bg-white border border-slate-200 dark:border-slate-800 shadow-xs"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            ) : (
+              <div
+                className="grid size-9 place-items-center rounded-xl bg-[#101828] dark:bg-emerald-500 text-white dark:text-slate-950 shadow-xs transition-transform group-hover:scale-105"
+                style={branding?.brandColor ? { backgroundColor: branding.brandColor } : undefined}
+              >
+                <QrCode className="size-5 stroke-[2.2]" />
+              </div>
+            )}
             <div>
-              <span className="font-display text-base font-bold text-foreground">
-                Factqris<span className="text-emerald-600 dark:text-emerald-400">Gateway</span>
-              </span>
-              <p className="text-[10px] text-muted-foreground font-mono">Snap Checkout</p>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-base text-slate-900 dark:text-white">
+                  {data.storeName || "QRIS Joy"}
+                </span>
+                <Badge
+                  variant="outline"
+                  className="px-1.5 py-0 text-[10px] font-medium border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
+                >
+                  Terverifikasi
+                </Badge>
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Checkout Resmi</p>
             </div>
           </Link>
 
@@ -300,7 +341,7 @@ function PayPage() {
               {isPaid
                 ? "Pembayaran telah terverifikasi lunas oleh sistem."
                 : isPendingStatus
-                  ? "Selesaikan pembayaran sebelum batas waktu berakhir."
+                  ? branding?.checkoutHeadline || "Selesaikan pembayaran sebelum batas waktu berakhir."
                   : isCancelled
                     ? "Transaksi pembayaran ini telah dibatalkan."
                     : "Waktu pembayaran telah habis (Invoice Expired)."}
@@ -720,10 +761,17 @@ function PayPage() {
           </div>
         )}
 
-        {/* Footer Security Note */}
-        <footer className="text-center text-[11px] text-muted-foreground flex items-center justify-center gap-1.5 pt-4">
-          <ShieldCheck className="size-3.5 text-emerald-500" />
-          <span>Infrastruktur pembayaran diproses aman oleh Factqris Gateway Engine</span>
+        {/* Footer Security Note & Support Contact */}
+        <footer className="text-center text-[11px] text-slate-500 dark:text-slate-400 space-y-1 pt-4">
+          {branding?.supportContact && (
+            <p className="font-medium text-slate-600 dark:text-slate-300">
+              {branding.supportContact}
+            </p>
+          )}
+          <div className="flex items-center justify-center gap-1.5">
+            <ShieldCheck className="size-3.5 text-emerald-500" />
+            <span>{branding?.footerText || "Infrastruktur pembayaran diproses aman oleh QRIS Joy Gateway"}</span>
+          </div>
         </footer>
       </div>
     </main>

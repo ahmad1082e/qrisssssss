@@ -71,8 +71,8 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/")({
   head: () => ({
     meta: [
-      { title: "Advanced Analytics Dashboard — Factqris Gateway" },
-      { name: "description", content: "Analitik omset terverifikasi, rekonsiliasi transaksi real-time, dan status operasional QRIS gateway." },
+      { title: "Dashboard — QRIS Joy Gateway" },
+      { name: "description", content: "Pemantauan pendapatan terverifikasi, rekonsiliasi transaksi real-time, dan status operasional QRIS gateway." },
     ],
   }),
   component: DashboardOverview,
@@ -177,12 +177,12 @@ function DashboardOverview() {
     const { merchant, stats, periodLabel, invoices } = analyticsQuery.data;
 
     const metadata = [
-      `# FACTQRIS GATEWAY - LAPORAN ANALITIK TRANSAKSI`,
+      `# QRIS JOY GATEWAY - LAPORAN TRANSAKSI & ANALITIK`,
       `# Toko: ${merchant.storeName}`,
       `# Periode Laporan: ${periodLabel}`,
       `# Waktu Cetak: ${new Date().toISOString()}`,
-      `# Omset Terverifikasi: ${stats.totalVerifiedRevenue}`,
-      `# Tingkat Keberhasilan: ${stats.successRate}%`,
+      `# Pendapatan Terverifikasi: ${stats.totalVerifiedRevenue}`,
+      `# Transaksi Lunas: ${stats.paidCount}`,
       `# Total Transaksi: ${stats.totalTransactions}`,
       `# Berhasil: ${stats.paidCount} | Pending: ${stats.pendingCount} | Kedaluwarsa: ${stats.expiredCount} | Gagal: ${stats.failedCount}`,
       `# Rata-rata Transaksi (AOV): ${stats.averageOrderValue}`,
@@ -229,7 +229,7 @@ function DashboardOverview() {
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `factqris-analitik-${merchant.storeName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${timeframe.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
+      `qris-joy-laporan-${merchant.storeName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${timeframe.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
     );
     document.body.appendChild(link);
     link.click();
@@ -293,9 +293,9 @@ function DashboardOverview() {
       <div className="hidden print:block p-6 mb-4 border-b border-slate-300">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">FACTQRIS GATEWAY</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">QRIS JOY GATEWAY</h1>
             <p className="text-xs text-slate-500 font-medium">
-              LAPORAN ANALITIK TRANSAKSI & REKONSILIASI RESMI
+              LAPORAN TRANSAKSI & REKONSILIASI PEMBAYARAN RESMI
             </p>
           </div>
           <div className="text-right text-xs text-slate-700">
@@ -306,22 +306,20 @@ function DashboardOverview() {
         </div>
         <div className="grid grid-cols-4 gap-4 mt-4 pt-4 border-t border-slate-200 text-xs">
           <div>
-            <span className="text-slate-500">Omset Terverifikasi:</span>
+            <span className="text-slate-500">Pendapatan Terverifikasi:</span>
             <p className="font-bold text-sm">{formatIDR(stats.totalVerifiedRevenue)}</p>
+          </div>
+          <div>
+            <span className="text-slate-500">Transaksi Lunas:</span>
+            <p className="font-bold text-sm">{stats.paidCount} tagihan</p>
+          </div>
+          <div>
+            <span className="text-slate-500">Invoice Menunggu:</span>
+            <p className="font-bold text-sm">{stats.pendingCount} tagihan</p>
           </div>
           <div>
             <span className="text-slate-500">Total Transaksi:</span>
             <p className="font-bold text-sm">{stats.totalTransactions} tagihan</p>
-          </div>
-          <div>
-            <span className="text-slate-500">Tingkat Keberhasilan:</span>
-            <p className="font-bold text-sm">{stats.successRate}%</p>
-          </div>
-          <div>
-            <span className="text-slate-500">Status Pembayaran:</span>
-            <p className="font-medium text-xs">
-              {stats.paidCount} Lunas · {stats.pendingCount} Pending · {stats.expiredCount} Expired
-            </p>
           </div>
         </div>
       </div>
@@ -331,17 +329,17 @@ function DashboardOverview() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Analitik Merchant
+              Ringkasan Transaksi
             </h1>
             <Badge
               variant="outline"
               className="px-2 py-0.5 text-[10px] font-semibold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
             >
-              Advanced Analytics
+              Real-time
             </Badge>
           </div>
           <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Pemantauan omset terverifikasi, rekonsiliasi pembayaran, dan performa transaksi real-time.
+            Pemantauan pendapatan terverifikasi, rekonsiliasi mutasi, dan performa transaksi merchant.
           </p>
         </div>
 
@@ -607,7 +605,7 @@ function DashboardOverview() {
         <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Omset Terverifikasi</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Pendapatan Terverifikasi</p>
               <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
                 {formatIDR(stats.totalVerifiedRevenue)}
               </p>
@@ -620,43 +618,62 @@ function DashboardOverview() {
               <Wallet className="size-4.5 text-emerald-600 dark:text-emerald-400" />
             </div>
           </div>
-          <p className="mt-3 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/60 pt-2">
-            Lalu: {formatIDR(stats.previousPeriodRevenue)} (hanya transaksi sah Lunas)
+          <p className="mt-3 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/60 pt-2 truncate">
+            Periode lalu: {formatIDR(stats.previousPeriodRevenue)}
           </p>
         </Card>
 
-        {/* Card 2: Payment Success Rate */}
+        {/* Card 2: Transaksi Lunas */}
         <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Tingkat Keberhasilan</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Transaksi Lunas</p>
               <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
-                {stats.successRate}%
+                {stats.paidCount}
               </p>
               <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-                <DeltaBadge delta={stats.successRateDelta} unit="%" />
-                <span className="text-[11px] text-slate-400">vs periode lalu</span>
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40">
+                  <CheckCircle2 className="size-3 shrink-0" />
+                  <span>Terverifikasi</span>
+                </span>
+                <span className="text-[11px] text-slate-400">mutasi cocok</span>
               </div>
             </div>
             <div className="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/40">
               <CheckCircle2 className="size-4.5 text-emerald-600 dark:text-emerald-400" />
             </div>
           </div>
-          {/* Progress bar */}
-          <div className="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800/60 space-y-1">
-            <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.max(0, stats.successRate))}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-slate-500">
-              {stats.paidCount} dari {stats.totalTransactions} tagihan berhasil lunas
-            </p>
-          </div>
+          <p className="mt-3 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/60 pt-2 truncate">
+            Rata-rata: {formatIDR(stats.averageOrderValue)} / transaksi
+          </p>
         </Card>
 
-        {/* Card 3: Total Transactions Breakdown */}
+        {/* Card 3: Invoice Pending */}
+        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Invoice Pending</p>
+              <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
+                {stats.pendingCount}
+              </p>
+              <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40">
+                  <Clock className="size-3 shrink-0" />
+                  <span>Menunggu</span>
+                </span>
+                <span className="text-[11px] text-slate-400">pembayaran QRIS</span>
+              </div>
+            </div>
+            <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-100 dark:border-amber-800/40">
+              <Clock className="size-4.5 text-amber-600 dark:text-amber-400" />
+            </div>
+          </div>
+          <p className="mt-3 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/60 pt-2 truncate">
+            {stats.expiredCount} kedaluwarsa · {stats.failedCount} gagal
+          </p>
+        </Card>
+
+        {/* Card 4: Total Transaksi */}
         <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
@@ -673,34 +690,11 @@ function DashboardOverview() {
               <Receipt className="size-4.5 text-slate-600 dark:text-slate-400" />
             </div>
           </div>
-          <div className="mt-3 border-t border-slate-100 dark:border-slate-800/60 pt-2 flex items-center justify-between text-[11px]">
+          <div className="mt-3 border-t border-slate-100 dark:border-slate-800/60 pt-2 flex items-center justify-between text-[11px] truncate">
             <span className="text-emerald-600 dark:text-emerald-400 font-medium">{stats.paidCount} Lunas</span>
             <span className="text-amber-600 dark:text-amber-400 font-medium">{stats.pendingCount} Pending</span>
-            <span className="text-slate-500">{stats.expiredCount} Expired</span>
-            <span className="text-rose-500">{stats.failedCount} Gagal</span>
+            <span className="text-slate-500">{stats.expiredCount} Exp</span>
           </div>
-        </Card>
-
-        {/* Card 4: Average Order Value (AOV) */}
-        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
-          <div className="flex items-start justify-between">
-            <div className="space-y-1">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Rata-rata Transaksi (AOV)</p>
-              <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
-                {formatIDR(stats.averageOrderValue)}
-              </p>
-              <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-                <DeltaBadge delta={stats.aovDeltaPercent} />
-                <span className="text-[11px] text-slate-400">vs periode lalu</span>
-              </div>
-            </div>
-            <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-              <Activity className="size-4.5 text-slate-600 dark:text-slate-400" />
-            </div>
-          </div>
-          <p className="mt-3 text-[11px] text-slate-500 border-t border-slate-100 dark:border-slate-800/60 pt-2">
-            Transaksi tertinggi: {formatIDR(stats.highestTransaction)}
-          </p>
         </Card>
       </div>
 

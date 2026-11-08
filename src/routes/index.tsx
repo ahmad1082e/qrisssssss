@@ -38,13 +38,13 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Factqris Gateway — Payment Gateway QRIS Dinamis Otomatis" },
+      { title: "QRIS Joy Gateway — Payment Gateway QRIS Dinamis Otomatis" },
       {
         name: "description",
         content:
           "Payment gateway QRIS dinamis otomatis untuk bisnis dan pengembang. 0% komisi transaksi, dana langsung ke rekening pribadi, verifikasi mutasi via Android Forwarder dan Webhook HMAC-SHA256.",
       },
-      { property: "og:title", content: "Factqris Gateway — Payment Gateway QRIS Dinamis Otomatis" },
+      { property: "og:title", content: "QRIS Joy Gateway — Payment Gateway QRIS Dinamis Otomatis" },
       {
         property: "og:description",
         content:
@@ -305,11 +305,11 @@ function LandingPage() {
       <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="grid size-8 place-items-center rounded-lg bg-emerald-600 text-white shadow-sm">
+            <div className="grid size-8 place-items-center rounded-lg bg-[#101828] dark:bg-emerald-600 text-white shadow-xs">
               <QrCode className="size-4.5 stroke-[2.2]" />
             </div>
             <span className="font-display text-base font-bold tracking-tight text-foreground">
-              Factqris<span className="text-emerald-600 dark:text-emerald-400">Gateway</span>
+              QRIS Joy<span className="text-emerald-600 dark:text-emerald-400"> Gateway</span>
             </span>
           </Link>
 
@@ -1150,10 +1150,10 @@ function LandingPage() {
             {/* Brand column */}
             <div>
               <Link to="/" className="flex items-center gap-2 mb-2.5">
-                <div className="grid size-7 place-items-center rounded-lg bg-emerald-600 text-white shadow-2xs">
+                <div className="grid size-7 place-items-center rounded-lg bg-[#101828] dark:bg-emerald-600 text-white shadow-2xs">
                   <QrCode className="size-3.5 stroke-[2.2]" />
                 </div>
-                <span className="font-display font-bold text-foreground text-sm">Factqris Gateway</span>
+                <span className="font-display font-bold text-foreground text-sm">QRIS Joy Gateway</span>
               </Link>
               <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mb-3.5">
                 Platform pembayaran QRIS dinamis otomatis untuk merchant dan pengembang di Indonesia. 0% komisi transaksi, dana langsung ke rekening pribadi.
@@ -1232,7 +1232,7 @@ function LandingPage() {
           </div>
 
           <div className="mt-8 pt-5 border-t border-border flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
-            <p>© {new Date().getFullYear()} Factqris Gateway. Platform Pembayaran QRIS Otomatis.</p>
+            <p>© {new Date().getFullYear()} QRIS Joy Gateway. Platform Pembayaran QRIS Dinamis Otomatis.</p>
             <div className="flex items-center gap-2.5 text-[11px]">
               <span className="flex items-center gap-1">
                 <Lock className="size-3 text-emerald-500" />

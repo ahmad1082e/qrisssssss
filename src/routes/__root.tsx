@@ -78,13 +78,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Factqris Gateway — QRIS Statis Jadi Payment Gateway Otomatis" },
+      { title: "QRIS Joy Gateway — Platform Pembayaran QRIS Dinamis Otomatis" },
       {
         name: "description",
         content:
           "Ubah QRIS statis jadi pembayaran otomatis: QR dinamis per pesanan, verifikasi lewat notifikasi aplikasi HP, dan webhook real-time.",
       },
-      { property: "og:title", content: "Factqris Gateway — QRIS Statis Jadi Payment Gateway Otomatis" },
+      { property: "og:title", content: "QRIS Joy Gateway — Platform Pembayaran QRIS Dinamis Otomatis" },
       {
         property: "og:description",
         content: "Terima QRIS tanpa potongan gateway. Verifikasi otomatis lewat aplikasi HP, status invoice instan.",

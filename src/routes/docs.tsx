@@ -32,11 +32,11 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/docs")({
   head: () => ({
     meta: [
-      { title: "Dokumentasi API · Factqris Gateway" },
+      { title: "Dokumentasi API · QRIS Joy Gateway" },
       {
         name: "description",
         content:
-          "Dokumentasi API Factqris Gateway: cek saldo, buat invoice QRIS instan, dan pantau status pembayaran lewat endpoint JSON sederhana.",
+          "Dokumentasi API QRIS Joy Gateway: cek saldo, buat invoice QRIS instan, dan pantau status pembayaran lewat endpoint JSON sederhana.",
       },
     ],
   }),
@@ -232,7 +232,7 @@ if data.get("success"):
                 <QrCode className="relative size-4 text-white stroke-[2.5]" />
               </div>
               <span className="text-lg font-bold text-foreground">
-                Factqris<span className="text-emerald-600 dark:text-emerald-400">Gateway</span>
+                QRIS Joy<span className="text-emerald-600 dark:text-emerald-400"> Gateway</span>
               </span>
             </Link>
 
@@ -926,7 +926,7 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
       {/* ── FOOTER ── */}
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
         <div className="mx-auto max-w-4xl px-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>&copy; 2026 Factqris Gateway &middot; Cloud Pay Integration</p>
+          <p>&copy; {new Date().getFullYear()} QRIS Joy Gateway &middot; Cloud Pay Integration</p>
           <div className="flex items-center gap-4">
             <Link to="/docs" className="hover:text-foreground">Docs API</Link>
             <Link to="/auth" className="hover:text-foreground">Masuk</Link>

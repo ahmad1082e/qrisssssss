@@ -35,7 +35,7 @@ import { buildDynamicQris, validateStaticQris } from "@/lib/qris";
 export const Route = createFileRoute("/_authenticated/dashboard/qris")({
   head: () => ({
     meta: [
-      { title: "QRIS Gateway Engine — Factqris Gateway" },
+      { title: "QRIS Gateway Engine — QRIS Joy Gateway" },
       { name: "description", content: "Konfigurasi payload QRIS statis dan pengujian generator QR dinamis." },
     ],
   }),
@@ -296,7 +296,7 @@ function QrisEnginePage() {
           <span>Bagaimana Cara Kerja QRIS Dinamis?</span>
         </p>
         <p>
-          Sistem Factqris membaca tag EMVCo pada QRIS Anda, mengubah tag inisiasi (<code className="font-mono">01</code>) dari statis menjadi dinamis (<code className="font-mono">12</code>), menyisipkan nominal tagihan pada tag <code className="font-mono">54</code>, dan menghitung ulang checksum <code className="font-mono">CRC-16/CCITT</code> pada tag <code className="font-mono">63</code>. Hasilnya adalah QR resmi yang dapat discan oleh seluruh aplikasi m-banking dan e-wallet di Indonesia tanpa pembeli perlu mengetik nominal secara manual.
+          Sistem QRIS Joy membaca tag EMVCo pada QRIS Anda, mengubah tag inisiasi (<code className="font-mono">01</code>) dari statis menjadi dinamis (<code className="font-mono">12</code>), menyisipkan nominal tagihan pada tag <code className="font-mono">54</code>, dan menghitung ulang checksum <code className="font-mono">CRC-16/CCITT</code> pada tag <code className="font-mono">63</code>. Hasilnya adalah QR resmi yang dapat discan oleh seluruh aplikasi m-banking dan e-wallet di Indonesia tanpa pembeli perlu mengetik nominal secara manual.
         </p>
       </div>
     </div>

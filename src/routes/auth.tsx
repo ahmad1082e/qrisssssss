@@ -8,13 +8,13 @@ import "@/styles/auth-split.css";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Masuk Merchant — Factqris Gateway" },
+      { title: "Masuk Merchant — QRIS Joy Gateway" },
       {
         name: "description",
         content:
-          "Masuk atau daftar akun merchant Factqris Gateway untuk mengelola QRIS dinamis, integrasi webhook, dan license key.",
+          "Masuk atau daftar akun merchant QRIS Joy Gateway untuk mengelola QRIS dinamis, integrasi webhook, dan license key.",
       },
-      { property: "og:title", content: "Masuk Merchant — Factqris Gateway" },
+      { property: "og:title", content: "Masuk Merchant — QRIS Joy Gateway" },
       {
         property: "og:description",
         content: "Masuk akun merchant, reset password, kelola invoice QRIS dan license key.",

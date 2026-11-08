@@ -47,11 +47,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/status")({
   head: () => ({
     meta: [
-      { title: "Status Sistem & Layanan — Factqris Gateway" },
+      { title: "Status Sistem & Layanan — QRIS Joy Gateway" },
       {
         name: "description",
         content:
-          "Status operasional real-time, persentase uptime 90 hari, latensi respon API, dan riwayat pemeliharaan Factqris QRIS Gateway.",
+          "Status operasional real-time, persentase uptime 90 hari, latensi respon API, dan riwayat pemeliharaan QRIS Joy Gateway.",
       },
     ],
   }),
@@ -88,11 +88,11 @@ function PublicStatusPage() {
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2 group">
-              <div className="size-7 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
-                FQ
+              <div className="size-7 rounded-lg bg-[#101828] dark:bg-emerald-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
+                QJ
               </div>
               <span className="font-bold text-base tracking-tight text-slate-900 dark:text-white">
-                Factqris
+                QRIS Joy
               </span>
             </Link>
             <span className="text-slate-300 dark:text-slate-700">/</span>

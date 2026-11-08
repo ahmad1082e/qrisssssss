@@ -13,13 +13,13 @@ export const Route = createFileRoute("/reset-password")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Buat Password Baru — Factqris Gateway" },
+      { title: "Buat Password Baru — QRIS Joy Gateway" },
       {
         name: "description",
-        content: "Buat password baru untuk akun merchant Factqris Gateway setelah membuka link reset dari email.",
+        content: "Buat password baru untuk akun merchant QRIS Joy Gateway setelah membuka link reset dari email.",
       },
-      { property: "og:title", content: "Buat Password Baru — Factqris Gateway" },
-      { property: "og:description", content: "Atur ulang password akun merchant Factqris Gateway." },
+      { property: "og:title", content: "Buat Password Baru — QRIS Joy Gateway" },
+      { property: "og:description", content: "Atur ulang password akun merchant QRIS Joy Gateway." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

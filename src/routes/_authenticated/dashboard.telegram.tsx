@@ -70,7 +70,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/telegram")({
   head: () => ({
     meta: [
-      { title: "Integrasi Bot Telegram — Factqris Gateway" },
+      { title: "Integrasi Bot Telegram — QRIS Joy Gateway" },
       {
         name: "description",
         content:

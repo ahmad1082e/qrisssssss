@@ -68,7 +68,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/status")({
   head: () => ({
     meta: [
-      { title: "Pusat Kontrol Status & Insiden — Factqris Gateway" },
+      { title: "Pusat Kontrol Status & Insiden — QRIS Joy Gateway" },
       {
         name: "description",
         content:
