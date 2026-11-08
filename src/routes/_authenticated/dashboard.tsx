@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   QrCode,
+  Send,
   Settings,
   ShieldCheck,
   Smartphone,
@@ -29,6 +30,7 @@ const NAV = [
   { to: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
   { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
   { to: "/dashboard/qris", label: "QRIS Gateway", icon: QrCode },
+  { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
   { to: "/dashboard/integrations", label: "Developer & API", icon: Code2 },
   { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },
 ] as const;
@@ -70,7 +72,10 @@ function DashboardLayout() {
                   <span className="font-semibold text-base tracking-tight text-slate-900 dark:text-white">
                     Factqris
                   </span>
-                  <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-medium border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5">
+                  <Badge
+                    variant="outline"
+                    className="px-1.5 py-0 text-[10px] font-medium border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
+                  >
                     Live
                   </Badge>
                 </div>
@@ -138,7 +143,8 @@ function DashboardLayout() {
                   to={item.to}
                   className={cn(
                     "flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors rounded-md hover:bg-slate-100 dark:hover:bg-slate-800/60",
-                    pathname.startsWith(item.to) && "text-emerald-600 dark:text-emerald-400 font-semibold",
+                    pathname.startsWith(item.to) &&
+                      "text-emerald-600 dark:text-emerald-400 font-semibold",
                   )}
                 >
                   <item.icon className="size-3.5" />

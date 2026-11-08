@@ -3,11 +3,13 @@ import { generateLicenseKey } from "@/lib/keys.server";
 import type { MerchantRow } from "@/lib/invoices.server";
 
 const MERCHANT_SELECT =
-  "id, user_id, store_name, qris_static, qris_merchant_name, unique_code_enabled, qr_ttl_minutes, created_at";
+  "id, user_id, store_name, qris_static, qris_merchant_name, unique_code_enabled, qr_ttl_minutes, telegram_chat_id, telegram_link_token, created_at";
 
 export type FullMerchant = MerchantRow & {
   user_id: string;
   qris_merchant_name: string | null;
+  telegram_chat_id: string | null;
+  telegram_link_token: string | null;
   created_at: string;
 };
 
@@ -40,7 +42,6 @@ export async function ensureMerchant(userId: string, fallbackName?: string): Pro
   await createApiKeyForMerchant(created.id, "Default");
   return created as FullMerchant;
 }
-
 
 export async function createApiKeyForMerchant(
   merchantId: string,

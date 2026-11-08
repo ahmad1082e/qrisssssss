@@ -287,7 +287,9 @@ export const listWebhookDeliveries = createServerFn({ method: "GET" })
 
     const { data } = await supabaseAdmin
       .from("webhook_deliveries")
-      .select("id, invoice_id, target_url, attempt, response_status, response_body, succeeded, created_at")
+      .select(
+        "id, invoice_id, target_url, attempt, response_status, response_body, succeeded, created_at",
+      )
       .eq("merchant_id", merchant.id)
       .order("created_at", { ascending: false })
       .limit(25);
@@ -306,9 +308,7 @@ export const listWebhookDeliveries = createServerFn({ method: "GET" })
 
 export const saveWebhookUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: { url: string }) =>
-    z.object({ url: z.string().max(500) }).parse(input),
-  )
+  .validator((input: { url: string }) => z.object({ url: z.string().max(500) }).parse(input))
   .handler(async ({ data, context }) => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -490,7 +490,12 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
       const src = (row.source ?? "").toUpperCase();
       const text = (row.raw_text ?? "").toUpperCase();
       if (src === "TEST" || src.includes("TEST")) return false;
-      if (text.startsWith("TES ") || text.includes("TES FACTQRIS") || text.includes("TEST FACTQRIS")) return false;
+      if (
+        text.startsWith("TES ") ||
+        text.includes("TES FACTQRIS") ||
+        text.includes("TEST FACTQRIS")
+      )
+        return false;
       return true;
     });
 
@@ -638,6 +643,7 @@ export type PlaygroundRequestInput = {
   method: "GET" | "POST";
   environment: "live" | "test";
   queryParams?: Record<string, string>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   body?: Record<string, any>;
 };
 
@@ -646,12 +652,14 @@ export type PlaygroundResponseOutput = {
   statusText: string;
   latencyMs: number;
   headers: Record<string, string>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data: any;
   requestDetails: {
     method: string;
     endpoint: string;
     environment: "live" | "test";
     headers: Record<string, string>;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     body?: any;
     timestamp: string;
   };
@@ -691,8 +699,8 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
     const maskedKey = matchingKey
       ? `${matchingKey.key_prefix}••••••••••••••••••••`
       : isTest
-      ? "csk_test_developer_key"
-      : "csk_live_developer_key";
+        ? "csk_test_developer_key"
+        : "csk_live_developer_key";
     const startTime = performance.now();
 
     // 1. Endpoint: POST /api/public/invoices
@@ -725,14 +733,13 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
 
         const rawDesc = typeof body["description"] === "string" ? body["description"] : undefined;
         const rawExtId = typeof body["external_id"] === "string" ? body["external_id"] : undefined;
-        const rawCust = typeof body["customer_name"] === "string" ? body["customer_name"] : undefined;
+        const rawCust =
+          typeof body["customer_name"] === "string" ? body["customer_name"] : undefined;
 
         const desc = isTest
           ? `[SANDBOX] ${rawDesc || "Simulasi Tagihan Playground"}`
-          : rawDesc ?? null;
-        const extId = isTest
-          ? `SANDBOX-${rawExtId || Date.now()}`
-          : rawExtId ?? null;
+          : (rawDesc ?? null);
+        const extId = isTest ? `SANDBOX-${rawExtId || Date.now()}` : (rawExtId ?? null);
 
         const inv = await createInvoice(merchant, {
           amountBase: amount,
@@ -1152,11 +1159,15 @@ export type AdvancedAnalyticsData = {
 export const getAdvancedAnalytics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(
-    (input: {
-      timeframe?: "TODAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
-      startDate?: string;
-      endDate?: string;
-    } | undefined) =>
+    (
+      input:
+        | {
+            timeframe?: "TODAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
+            startDate?: string;
+            endDate?: string;
+          }
+        | undefined,
+    ) =>
       z
         .object({
           timeframe: z.enum(["TODAY", "7D", "30D", "MONTH", "CUSTOM"]).optional(),
@@ -1289,13 +1300,21 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
       return tPaid >= prevStart.getTime() && tPaid < rangeStart.getTime();
     });
 
-    const totalVerifiedRevenue = currentPaidInvoices.reduce((sum, inv) => sum + inv.amount_final, 0);
-    const previousPeriodRevenue = previousPaidInvoices.reduce((sum, inv) => sum + inv.amount_final, 0);
+    const totalVerifiedRevenue = currentPaidInvoices.reduce(
+      (sum, inv) => sum + inv.amount_final,
+      0,
+    );
+    const previousPeriodRevenue = previousPaidInvoices.reduce(
+      (sum, inv) => sum + inv.amount_final,
+      0,
+    );
 
     let revenueDeltaPercent: number | null = null;
     if (previousPeriodRevenue > 0) {
       revenueDeltaPercent =
-        Math.round(((totalVerifiedRevenue - previousPeriodRevenue) / previousPeriodRevenue) * 1000) / 10;
+        Math.round(
+          ((totalVerifiedRevenue - previousPeriodRevenue) / previousPeriodRevenue) * 1000,
+        ) / 10;
     } else if (totalVerifiedRevenue > 0) {
       revenueDeltaPercent = 100;
     }
@@ -1306,7 +1325,9 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     let transactionsDeltaPercent: number | null = null;
     if (previousPeriodTransactions > 0) {
       transactionsDeltaPercent =
-        Math.round(((totalTransactions - previousPeriodTransactions) / previousPeriodTransactions) * 1000) / 10;
+        Math.round(
+          ((totalTransactions - previousPeriodTransactions) / previousPeriodTransactions) * 1000,
+        ) / 10;
     } else if (totalTransactions > 0) {
       transactionsDeltaPercent = 100;
     }
@@ -1320,7 +1341,8 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
       (r) => r.status === "FAILED" || r.paid_via === "CANCELLED",
     ).length;
 
-    const successRate = totalTransactions > 0 ? Math.round((paidCount / totalTransactions) * 100) : 0;
+    const successRate =
+      totalTransactions > 0 ? Math.round((paidCount / totalTransactions) * 100) : 0;
     const previousSuccessRate =
       previousPeriodTransactions > 0
         ? Math.round((previousPaidInvoices.length / previousPeriodTransactions) * 100)
@@ -1336,7 +1358,9 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     let aovDeltaPercent: number | null = null;
     if (previousAverageOrderValue > 0) {
       aovDeltaPercent =
-        Math.round(((averageOrderValue - previousAverageOrderValue) / previousAverageOrderValue) * 1000) / 10;
+        Math.round(
+          ((averageOrderValue - previousAverageOrderValue) / previousAverageOrderValue) * 1000,
+        ) / 10;
     } else if (averageOrderValue > 0) {
       aovDeltaPercent = 100;
     }
@@ -1345,7 +1369,10 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     let settlementSamples = 0;
     for (const inv of currentPaidInvoices) {
       if (inv.paid_at && inv.created_at) {
-        const diff = Math.max(0, (new Date(inv.paid_at).getTime() - new Date(inv.created_at).getTime()) / 1000);
+        const diff = Math.max(
+          0,
+          (new Date(inv.paid_at).getTime() - new Date(inv.created_at).getTime()) / 1000,
+        );
         totalSettlementSec += diff;
         settlementSamples++;
       }
@@ -1353,7 +1380,10 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     const averageSettlementSeconds =
       settlementSamples > 0 ? Math.round(totalSettlementSec / settlementSamples) : null;
 
-    const highestTransaction = currentPaidInvoices.reduce((max, r) => Math.max(max, r.amount_final), 0);
+    const highestTransaction = currentPaidInvoices.reduce(
+      (max, r) => Math.max(max, r.amount_final),
+      0,
+    );
 
     const channelCounts: Record<string, number> = {};
     for (const inv of currentPaidInvoices) {
@@ -1406,7 +1436,8 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     }
 
     // Daily points
-    const dailyPoints: Array<{ date: string; fullDate: string; volume: number; count: number }> = [];
+    const dailyPoints: Array<{ date: string; fullDate: string; volume: number; count: number }> =
+      [];
     const stepDay = new Date(rangeStart);
     let daySafety = 0;
     while (stepDay.getTime() <= rangeEnd.getTime() && daySafety < 60) {
@@ -1438,7 +1469,8 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     }
 
     // Weekly points (8 weeks)
-    const weeklyPoints: Array<{ date: string; fullDate: string; volume: number; count: number }> = [];
+    const weeklyPoints: Array<{ date: string; fullDate: string; volume: number; count: number }> =
+      [];
     for (let w = 7; w >= 0; w--) {
       const wEnd = new Date(now.getTime() - w * 7 * 86_400_000);
       const wStart = new Date(wEnd.getTime() - 7 * 86_400_000);
@@ -1458,11 +1490,20 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     }
 
     // Monthly points (6 months)
-    const monthlyPoints: Array<{ date: string; fullDate: string; volume: number; count: number }> = [];
+    const monthlyPoints: Array<{ date: string; fullDate: string; volume: number; count: number }> =
+      [];
     for (let m = 5; m >= 0; m--) {
       const targetMonth = new Date(now.getFullYear(), now.getMonth() - m, 1);
       const mStart = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1, 0, 0, 0, 0);
-      const mEnd = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0, 23, 59, 59, 999);
+      const mEnd = new Date(
+        targetMonth.getFullYear(),
+        targetMonth.getMonth() + 1,
+        0,
+        23,
+        59,
+        59,
+        999,
+      );
 
       const monthMatches = invoices.filter((r) => {
         if (r.status !== "PAID") return false;
@@ -1472,8 +1513,16 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
       const monthVolume = monthMatches.reduce((acc, curr) => acc + curr.amount_final, 0);
 
       monthlyPoints.push({
-        date: targetMonth.toLocaleDateString("id-ID", { month: "short", year: "2-digit", timeZone: "Asia/Jakarta" }),
-        fullDate: targetMonth.toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" }),
+        date: targetMonth.toLocaleDateString("id-ID", {
+          month: "short",
+          year: "2-digit",
+          timeZone: "Asia/Jakarta",
+        }),
+        fullDate: targetMonth.toLocaleDateString("id-ID", {
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Jakarta",
+        }),
         volume: monthVolume,
         count: monthMatches.length,
       });
@@ -1548,4 +1597,250 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
       },
       invoices: mappedInvoices,
     };
+  });
+
+export type TelegramSettingsSummary = {
+  isConnected: boolean;
+  chatId: string | null;
+  linkToken: string;
+  botUsername: string;
+  preferences: {
+    notify_invoice_created: boolean;
+    notify_payment_verified: boolean;
+    notify_invoice_expired: boolean;
+    notify_webhook_failed: boolean;
+    notify_device_offline: boolean;
+    notify_api_error: boolean;
+    notify_daily_summary: boolean;
+  };
+  hasCustomToken: boolean;
+};
+
+export const getTelegramSettings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<TelegramSettingsSummary> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getPreferences, getBotToken } = await import("@/lib/telegram.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const { data } = await supabaseAdmin
+      .from("merchants")
+      .select("telegram_chat_id, telegram_link_token")
+      .eq("id", merchant.id)
+      .maybeSingle();
+
+    const isConnected = Boolean(data?.telegram_chat_id);
+    const linkToken = data?.telegram_link_token || "factqris";
+    const botToken = getBotToken(merchant.id);
+    const botUsername = process.env["TELEGRAM_BOT_USERNAME"] || "FactqrisNotificationBot";
+
+    return {
+      isConnected,
+      chatId: data?.telegram_chat_id ?? null,
+      linkToken,
+      botUsername,
+      preferences: getPreferences(merchant.id),
+      hasCustomToken: Boolean(botToken && botToken !== process.env["TELEGRAM_BOT_TOKEN"]),
+    };
+  });
+
+export const updateTelegramPreferences = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      notify_invoice_created?: boolean;
+      notify_payment_verified?: boolean;
+      notify_invoice_expired?: boolean;
+      notify_webhook_failed?: boolean;
+      notify_device_offline?: boolean;
+      notify_api_error?: boolean;
+      notify_daily_summary?: boolean;
+    }) =>
+      z
+        .object({
+          notify_invoice_created: z.boolean().optional(),
+          notify_payment_verified: z.boolean().optional(),
+          notify_invoice_expired: z.boolean().optional(),
+          notify_webhook_failed: z.boolean().optional(),
+          notify_device_offline: z.boolean().optional(),
+          notify_api_error: z.boolean().optional(),
+          notify_daily_summary: z.boolean().optional(),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { savePreferences } = await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const updated = savePreferences(merchant.id, data);
+    return { ok: true, preferences: updated };
+  });
+
+export const requestTelegramVerificationCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { chatId: string; customBotToken?: string }) =>
+    z
+      .object({
+        chatId: z.string().min(3).max(64),
+        customBotToken: z.string().max(120).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { sendChatVerificationCode } = await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await sendChatVerificationCode(
+      merchant.id,
+      merchant.store_name,
+      data.chatId,
+      data.customBotToken,
+    );
+
+    if (!result.success) {
+      throw new Error(result.error || "Gagal mengirimkan kode verifikasi ke Telegram.");
+    }
+
+    return { ok: true, latencyMs: result.latencyMs };
+  });
+
+export const verifyTelegramCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { code: string }) => z.object({ code: z.string().length(6) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { verifyAndBindChat } = await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await verifyAndBindChat(merchant.id, data.code);
+    if (!result.success) {
+      throw new Error(result.error || "Kode verifikasi salah atau kedaluwarsa.");
+    }
+
+    return { ok: true, chatId: result.chatId };
+  });
+
+export const connectTelegramDirect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { chatId: string; customBotToken?: string }) =>
+    z
+      .object({
+        chatId: z.string().min(3).max(64),
+        customBotToken: z.string().max(120).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { bindChatDirectly, sendTelegramNotification, formatTestNotificationMessage } =
+      await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const bound = await bindChatDirectly(merchant.id, data.chatId, data.customBotToken);
+    if (!bound.success) {
+      throw new Error(bound.error || "Gagal menghubungkan chat Telegram.");
+    }
+
+    const msg = formatTestNotificationMessage(merchant.store_name);
+    await sendTelegramNotification(merchant.id, "verification", msg, {
+      overrideChatId: data.chatId,
+      ...(data.customBotToken ? { overrideToken: data.customBotToken } : {}),
+    });
+
+    return { ok: true };
+  });
+
+export const disconnectTelegram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { disconnectTelegramChat } = await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const result = await disconnectTelegramChat(merchant.id);
+    if (!result.success) {
+      throw new Error(result.error || "Gagal memutuskan Telegram bot.");
+    }
+
+    return { ok: true };
+  });
+
+export const sendTelegramTestNotification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { sendTelegramNotification, formatTestNotificationMessage } =
+      await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const message = formatTestNotificationMessage(merchant.store_name);
+    const result = await sendTelegramNotification(merchant.id, "notify_payment_verified", message);
+
+    if (!result.success) {
+      throw new Error(result.error || "Gagal mengirimkan notifikasi uji coba ke Telegram.");
+    }
+
+    return { ok: true, latencyMs: result.latencyMs };
+  });
+
+export const listTelegramDeliveryLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { getTelegramDeliveryHistory } = await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    return getTelegramDeliveryHistory(merchant.id);
+  });
+
+export const sendDailySummaryNotification = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { sendTelegramNotification, formatDailySummaryMessage } =
+      await import("@/lib/telegram.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const { data: rows } = await supabaseAdmin
+      .from("invoices")
+      .select("status, amount_final, created_at, paid_at")
+      .eq("merchant_id", merchant.id)
+      .gte("created_at", startOfDay.toISOString());
+
+    const invoices = rows ?? [];
+    const paid = invoices.filter((i) => i.status === "PAID");
+    const pending = invoices.filter((i) => i.status === "PENDING");
+    const totalRev = paid.reduce((s, i) => s + i.amount_final, 0);
+    const successRate = invoices.length > 0 ? Math.round((paid.length / invoices.length) * 100) : 0;
+
+    const todayDate = new Date().toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+
+    const msg = formatDailySummaryMessage(merchant.store_name, {
+      date: todayDate,
+      totalRevenue: totalRev,
+      paidCount: paid.length,
+      pendingCount: pending.length,
+      successRate,
+    });
+
+    const result = await sendTelegramNotification(merchant.id, "notify_daily_summary", msg, {
+      dedupeKey: `daily_${merchant.id}_${new Date().toISOString().slice(0, 10)}`,
+    });
+
+    if (!result.success) {
+      throw new Error(result.error || "Gagal mengirim ringkasan harian.");
+    }
+
+    return { ok: true, latencyMs: result.latencyMs };
   });

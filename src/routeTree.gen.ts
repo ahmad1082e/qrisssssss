@@ -22,6 +22,7 @@ import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedDashboardIntegrationsRouteImport } from './routes/_authenticated/dashboard.integrations'
 import { Route as AuthenticatedDashboardQrisRouteImport } from './routes/_authenticated/dashboard.qris'
 import { Route as AuthenticatedDashboardSettingsRouteImport } from './routes/_authenticated/dashboard.settings'
+import { Route as AuthenticatedDashboardTelegramRouteImport } from './routes/_authenticated/dashboard.telegram'
 import { Route as AuthenticatedDashboardTransactionsRouteImport } from './routes/_authenticated/dashboard.transactions'
 import { Route as ApiPublicAppVersionRouteImport } from './routes/api/public/app-version'
 import { Route as ApiPublicInvoicesRouteImport } from './routes/api/public/invoices'
@@ -96,6 +97,12 @@ const AuthenticatedDashboardSettingsRoute =
     path: '/settings',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const AuthenticatedDashboardTelegramRoute =
+  AuthenticatedDashboardTelegramRouteImport.update({
+    id: '/telegram',
+    path: '/telegram',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
 const AuthenticatedDashboardTransactionsRoute =
   AuthenticatedDashboardTransactionsRouteImport.update({
     id: '/transactions',
@@ -136,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
+  '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
@@ -154,6 +162,7 @@ export interface FileRoutesByTo {
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
+  '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
@@ -175,6 +184,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/_authenticated/dashboard/qris': typeof AuthenticatedDashboardQrisRoute
   '/_authenticated/dashboard/settings': typeof AuthenticatedDashboardSettingsRoute
+  '/_authenticated/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/_authenticated/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
@@ -196,6 +206,7 @@ export interface FileRouteTypes {
     | '/dashboard/integrations'
     | '/dashboard/qris'
     | '/dashboard/settings'
+    | '/dashboard/telegram'
     | '/dashboard/transactions'
     | '/api/public/app-version'
     | '/api/public/invoices'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/dashboard/integrations'
     | '/dashboard/qris'
     | '/dashboard/settings'
+    | '/dashboard/telegram'
     | '/dashboard/transactions'
     | '/api/public/app-version'
     | '/api/public/invoices'
@@ -234,6 +246,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/integrations'
     | '/_authenticated/dashboard/qris'
     | '/_authenticated/dashboard/settings'
+    | '/_authenticated/dashboard/telegram'
     | '/_authenticated/dashboard/transactions'
     | '/api/public/app-version'
     | '/api/public/invoices'
@@ -349,6 +362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardSettingsRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/telegram': {
+      id: '/_authenticated/dashboard/telegram'
+      path: '/telegram'
+      fullPath: '/dashboard/telegram'
+      preLoaderRoute: typeof AuthenticatedDashboardTelegramRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/transactions': {
       id: '/_authenticated/dashboard/transactions'
       path: '/transactions'
@@ -391,6 +411,7 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardIntegrationsRoute: typeof AuthenticatedDashboardIntegrationsRoute
   AuthenticatedDashboardQrisRoute: typeof AuthenticatedDashboardQrisRoute
   AuthenticatedDashboardSettingsRoute: typeof AuthenticatedDashboardSettingsRoute
+  AuthenticatedDashboardTelegramRoute: typeof AuthenticatedDashboardTelegramRoute
   AuthenticatedDashboardTransactionsRoute: typeof AuthenticatedDashboardTransactionsRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
 }
@@ -401,6 +422,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
       AuthenticatedDashboardIntegrationsRoute,
     AuthenticatedDashboardQrisRoute: AuthenticatedDashboardQrisRoute,
     AuthenticatedDashboardSettingsRoute: AuthenticatedDashboardSettingsRoute,
+    AuthenticatedDashboardTelegramRoute: AuthenticatedDashboardTelegramRoute,
     AuthenticatedDashboardTransactionsRoute:
       AuthenticatedDashboardTransactionsRoute,
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,

@@ -164,6 +164,28 @@ export async function markInvoicePaid(
   void deliverInvoiceWebhook(invoice.merchant_id, invoice).catch((err) => {
     console.error("Webhook delivery background error:", err);
   });
+
+  // Dispatch Telegram notification
+  void (async () => {
+    try {
+      const { sendTelegramNotification, formatPaymentVerifiedMessage } =
+        await import("@/lib/telegram.server");
+      const msg = formatPaymentVerifiedMessage(invoice.customer_name || "Toko", {
+        invoiceRef: invoice.invoice_ref,
+        amountFinal: invoice.amount_final,
+        paidVia: invoice.paid_via,
+        paidAt: invoice.paid_at,
+        customerName: invoice.customer_name,
+      });
+      await sendTelegramNotification(invoice.merchant_id, "notify_payment_verified", msg, {
+        dedupeKey: `paid_${invoice.id}`,
+        matchedInvoiceId: invoice.id,
+      });
+    } catch {
+      // Ignore background notification error
+    }
+  })();
+
   return invoice;
 }
 
@@ -203,12 +225,50 @@ export async function cancelInvoice(
     // Ignore webhook delivery error on cancellation
   }
 
+  void (async () => {
+    try {
+      const { sendTelegramNotification, formatInvoiceExpiredMessage } =
+        await import("@/lib/telegram.server");
+      const msg = formatInvoiceExpiredMessage(invoice.customer_name || "Toko", {
+        invoiceRef: invoice.invoice_ref,
+        amountFinal: invoice.amount_final,
+      });
+      await sendTelegramNotification(invoice.merchant_id, "notify_invoice_expired", msg, {
+        dedupeKey: `expired_${invoice.id}`,
+        matchedInvoiceId: invoice.id,
+      });
+    } catch {
+      // Ignore background notification error
+    }
+  })();
+
   return invoice;
 }
 
 export async function notifyPendingInvoice(
-  _merchant: MerchantRow,
-  _invoice: InvoiceRow,
+  merchant: MerchantRow,
+  invoice: InvoiceRow,
 ): Promise<void> {
-  // Notifikasi eksternal ditangani lewat webhook merchant.
+  void (async () => {
+    try {
+      const { sendTelegramNotification, formatInvoiceCreatedMessage } =
+        await import("@/lib/telegram.server");
+      const msg = formatInvoiceCreatedMessage(merchant.store_name, {
+        invoiceRef: invoice.invoice_ref,
+        amountFinal: invoice.amount_final,
+        amountBase: invoice.amount_base,
+        uniqueCode: invoice.unique_code,
+        customerName: invoice.customer_name,
+        description: invoice.description,
+        expiresAt: invoice.expires_at,
+        payUrl: `/pay/${invoice.invoice_ref}`,
+      });
+      await sendTelegramNotification(merchant.id, "notify_invoice_created", msg, {
+        dedupeKey: `created_${invoice.id}`,
+        matchedInvoiceId: invoice.id,
+      });
+    } catch {
+      // Ignore background notification error
+    }
+  })();
 }

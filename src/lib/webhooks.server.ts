@@ -87,6 +87,28 @@ export async function deliverInvoiceWebhook(
     });
 
     if (succeeded) return;
-    await new Promise((resolve) => setTimeout(resolve, attempt * 700));
+    if (attempt < 3) {
+      await new Promise((resolve) => setTimeout(resolve, attempt * 700));
+    }
   }
+
+  // All 3 attempts failed: alert merchant via Telegram
+  void (async () => {
+    try {
+      const { sendTelegramNotification, formatWebhookFailedMessage } =
+        await import("@/lib/telegram.server");
+      const msg = formatWebhookFailedMessage("Toko", {
+        invoiceRef: invoice.invoice_ref,
+        targetUrl: key.webhook_url,
+        attempt: 3,
+        error: "Gagal terkirim setelah 3 kali percobaan (HTTP status tidak 2xx)",
+      });
+      await sendTelegramNotification(merchantId, "notify_webhook_failed", msg, {
+        dedupeKey: `webhook_fail_${invoice.id}`,
+        matchedInvoiceId: invoice.id,
+      });
+    } catch {
+      // Ignore background error
+    }
+  })();
 }
