@@ -15,13 +15,87 @@ const SOURCE_HINTS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /qris|orderkuota|okeconnect/i, label: "QRIS" },
 ];
 
+/** Kata kunci notifikasi promosi / pemasaran yang wajib diabaikan */
+const PROMO_PATTERNS = [
+  /cashback/i,
+  /diskon\b/i,
+  /promo\b/i,
+  /voucher/i,
+  /koin\b/i,
+  /kupon/i,
+  /klaim\b/i,
+  /skin\b/i,
+  /drama\b/i,
+  /game\b/i,
+  /jajan\b/i,
+  /hangus\b/i,
+  /hadiah\b/i,
+  /komisi\b/i,
+  /penawaran\b/i,
+  /ekstra voucher/i,
+  /terpilih bisa daftar/i,
+  /pesan masuk dari/i,
+  /panggilan dari/i,
+  /segera bayar/i,
+  /keranjangmu/i,
+];
+
+/** Pola transaksi keluar / debit (pengeluaran toko atau bayar tagihan lain) */
+const OUTGOING_PATTERNS = [
+  /berhasil transfer ke/i,
+  /pembayaran ke\b/i,
+  /kamu telah membayar/i,
+  /anda telah (?:membayar|mengirim|transfer|mentransfer)/i,
+  /telah (?:mengirim|mentransfer|membayar)/i,
+  /pembelian berhasil/i,
+  /transfer keluar/i,
+  /pengeluaran/i,
+  /debit\b/i,
+  /debet\b/i,
+  /\bdb\b/i,
+  /kirim uang ke/i,
+  /telah terkirim ke/i,
+];
+
+/** Pola indikasi transfer dana masuk yang sah */
+const INCOMING_INTENT_PATTERNS = [
+  /masuk/i,
+  /diterima/i,
+  /berhasil terima/i,
+  /menerima/i,
+  /pembayaran qris/i,
+  /kredit\b/i,
+  /\bcr\b/i,
+  /transfer masuk/i,
+  /top up berhasil/i,
+  /m-transfer/i,
+  /terima dana/i,
+  /dana masuk/i,
+  /uang masuk/i,
+  /pembayaran masuk/i,
+  /telah diterima dari/i,
+  /terima pembayaran/i,
+];
+
+export function isPromotionalNotification(text: string): boolean {
+  return PROMO_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+export function isOutgoingNotification(text: string): boolean {
+  return OUTGOING_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+export function hasIncomingPaymentIntent(text: string): boolean {
+  return INCOMING_INTENT_PATTERNS.some((pattern) => pattern.test(text));
+}
+
 export function detectSource(text: string): string {
   return SOURCE_HINTS.find((hint) => hint.pattern.test(text))?.label ?? "Notifikasi";
 }
 
 /**
- * Pull the incoming amount out of a bank / e-wallet notification.
- * Handles "Rp150.317", "Rp 150.317,00", "IDR 150317" and bare "150.317".
+ * Ekstraksi nominal dana dari teks mutasi notifikasi bank atau e-wallet.
+ * Menangani "Rp150.317", "Rp 150.317,00", "IDR 150317" dan angka pecahan.
  */
 export function parseNotificationAmount(rawText: string): number | null {
   const text = rawText.replace(/\u00a0/g, " ");
@@ -71,9 +145,49 @@ export async function ingestNotification(
   rawText: string,
   sourceOverride?: string | null,
 ): Promise<IngestResult> {
-  const amount = parseNotificationAmount(rawText);
   const source = sourceOverride?.trim() || detectSource(rawText);
+  const isDirectGatewaySource =
+    sourceOverride?.toUpperCase() === "QRIS" ||
+    sourceOverride?.toUpperCase() === "GATEWAY" ||
+    sourceOverride?.toUpperCase() === "ORDERKUOTA" ||
+    sourceOverride?.toUpperCase() === "OKECONNECT";
 
+  // 1. Cek notifikasi promosi / noise non-pembayaran
+  if (!isDirectGatewaySource && isPromotionalNotification(rawText)) {
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: merchantId,
+      source,
+      raw_text: rawText.slice(0, 2000),
+      parsed_amount: null,
+      match_result: "PROMO_IGNORED",
+    });
+    return {
+      matched: false,
+      invoiceRef: null,
+      amount: null,
+      reason: "Notifikasi promosi/marketing diabaikan.",
+    };
+  }
+
+  // 2. Cek notifikasi transaksi keluar (debit)
+  if (!isDirectGatewaySource && isOutgoingNotification(rawText)) {
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: merchantId,
+      source,
+      raw_text: rawText.slice(0, 2000),
+      parsed_amount: null,
+      match_result: "OUTGOING_IGNORED",
+    });
+    return {
+      matched: false,
+      invoiceRef: null,
+      amount: null,
+      reason: "Transaksi uang keluar terdeteksi, bukan pembayaran masuk.",
+    };
+  }
+
+  // 3. Ekstraksi nominal uang masuk
+  const amount = parseNotificationAmount(rawText);
   if (amount === null) {
     await supabaseAdmin.from("notification_events").insert({
       merchant_id: merchantId,
@@ -85,32 +199,68 @@ export async function ingestNotification(
     return { matched: false, invoiceRef: null, amount: null, reason: "Nominal tidak terbaca." };
   }
 
-  const { data: invoice } = await supabaseAdmin
-    .from("invoices")
-    .select("id, invoice_ref, status")
-    .eq("merchant_id", merchantId)
-    .eq("amount_final", amount)
-    .eq("status", "PENDING")
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  if (!invoice) {
+  // 4. Verifikasi maksud pembayaran masuk jika sumber dari teks notifikasi biasa
+  if (!isDirectGatewaySource && !hasIncomingPaymentIntent(rawText)) {
     await supabaseAdmin.from("notification_events").insert({
       merchant_id: merchantId,
       source,
       raw_text: rawText.slice(0, 2000),
       parsed_amount: amount,
-      match_result: "UNMATCHED",
+      match_result: "NON_PAYMENT_IGNORED",
     });
     return {
       matched: false,
       invoiceRef: null,
       amount,
-      reason: "Tidak ada invoice aktif dengan nominal itu.",
+      reason: "Teks tidak mengindikasikan mutasi uang masuk yang sah.",
     };
   }
 
+  // 5. Cari invoice PENDING yang masih berlaku (belum kedaluwarsa)
+  const nowIso = new Date().toISOString();
+  const { data: invoice } = await supabaseAdmin
+    .from("invoices")
+    .select("id, invoice_ref, status, expires_at")
+    .eq("merchant_id", merchantId)
+    .eq("amount_final", amount)
+    .eq("status", "PENDING")
+    .gt("expires_at", nowIso)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (!invoice) {
+    // Periksa apakah invoice dengan nominal ini sudah kedaluwarsa
+    const { data: expiredInvoice } = await supabaseAdmin
+      .from("invoices")
+      .select("id, invoice_ref, status")
+      .eq("merchant_id", merchantId)
+      .eq("amount_final", amount)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const isExpired = expiredInvoice?.status === "EXPIRED";
+
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: merchantId,
+      source,
+      raw_text: rawText.slice(0, 2000),
+      parsed_amount: amount,
+      match_result: isExpired ? "EXPIRED_MISMATCH" : "UNMATCHED",
+    });
+
+    return {
+      matched: false,
+      invoiceRef: expiredInvoice?.invoice_ref ?? null,
+      amount,
+      reason: isExpired
+        ? "Invoice dengan nominal ini sudah kedaluwarsa."
+        : "Tidak ada invoice aktif dengan nominal itu.",
+    };
+  }
+
+  // 6. Tandai invoice lunas secara idempoten
   const paid = await markInvoicePaid(invoice.id, source);
 
   await supabaseAdmin.from("notification_events").insert({

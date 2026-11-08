@@ -24,13 +24,17 @@ export async function deliverInvoiceWebhook(
     .eq("merchant_id", merchantId)
     .eq("is_active", true)
     .not("webhook_url", "is", null)
+    .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
   if (!key?.webhook_url) return;
 
+  const timestamp = new Date().toISOString();
+  const event = invoice.status === "PAID" ? "invoice.paid" : "invoice.updated";
+
   const body = JSON.stringify({
-    event: invoice.status === "PAID" ? "invoice.paid" : "invoice.updated",
+    event,
     invoice_ref: invoice.invoice_ref,
     external_id: invoice.external_id,
     amount: invoice.amount_final,
@@ -40,7 +44,7 @@ export async function deliverInvoiceWebhook(
     paid_via: invoice.paid_via,
     description: invoice.description,
     customer_name: invoice.customer_name,
-    timestamp: new Date().toISOString(),
+    timestamp,
   });
 
   const signature = signPayload(key.webhook_secret, body);
@@ -53,10 +57,14 @@ export async function deliverInvoiceWebhook(
         method: "POST",
         headers: {
           "content-type": "application/json",
+          "user-agent": "QRIS-Gateway-Webhook/2.0",
+          "x-signature": `sha256=${signature}`,
+          "x-signature-timestamp": timestamp,
+          "x-event": event,
           "x-factqris-signature": signature,
-          "x-factqris-event": invoice.status === "PAID" ? "invoice.paid" : "invoice.updated",
+          "x-factqris-event": event,
           "x-casaku-signature": signature,
-          "x-casaku-event": invoice.status === "PAID" ? "invoice.paid" : "invoice.updated",
+          "x-casaku-event": event,
         },
         body,
       });

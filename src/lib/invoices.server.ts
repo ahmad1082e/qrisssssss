@@ -144,12 +144,14 @@ export async function getInvoiceByRef(ref: string): Promise<InvoiceRow | null> {
 export async function markInvoicePaid(
   invoiceId: string,
   paidVia: string,
+  allowExpired: boolean = false,
 ): Promise<InvoiceRow | null> {
+  const allowedStatuses = allowExpired ? ["PENDING", "EXPIRED"] : ["PENDING"];
   const { data, error } = await supabaseAdmin
     .from("invoices")
     .update({ status: "PAID", paid_at: new Date().toISOString(), paid_via: paidVia })
     .eq("id", invoiceId)
-    .in("status", ["PENDING", "EXPIRED"])
+    .in("status", allowedStatuses)
     .select(INVOICE_SELECT)
     .maybeSingle();
 
@@ -157,7 +159,6 @@ export async function markInvoicePaid(
   if (!data) return null;
 
   const invoice = data as InvoiceRow;
-  const merchant = await getMerchantById(invoice.merchant_id);
 
   // Dispatch webhook in background asynchronously so response is instant (<100ms)
   void deliverInvoiceWebhook(invoice.merchant_id, invoice).catch((err) => {

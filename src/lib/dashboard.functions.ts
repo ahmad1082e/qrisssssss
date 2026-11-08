@@ -430,7 +430,7 @@ export const markInvoicePaidManually = createServerFn({ method: "POST" })
       throw new Error("Invoice tidak ditemukan.");
     }
 
-    const paid = await markInvoicePaid(invoice.id, "Manual (dashboard)");
+    const paid = await markInvoicePaid(invoice.id, "Manual (dashboard)", true);
     return { ok: Boolean(paid) };
   });
 

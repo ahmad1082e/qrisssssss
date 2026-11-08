@@ -44,7 +44,7 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     // Deduplication cache: key -> timestamp ms
     private val recentSent = ConcurrentHashMap<String, Long>()
-    private val DEDUP_WINDOW_MS = 2_500L
+    private val DEDUP_WINDOW_MS = 4_000L
 
     // Fast retry config (1s, 3s, 6s)
     private val RETRY_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000)

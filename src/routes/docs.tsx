@@ -809,20 +809,91 @@ if data.get("success"):
           </ul>
         </section>
 
-        {/* ── WEBHOOK CALLBACK (PRO ENTERPRISE BONUS) ── */}
-        <section className="mt-12 rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
+        {/* ── WEBHOOK CALLBACK (ENTERPRISE GRADE) ── */}
+        <section className="mt-12 rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex items-center gap-2">
             <Radio className="size-5 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="text-lg font-bold text-foreground">Alternatif Cepat: Webhook Callback Real-time</h2>
+            <h2 className="text-lg font-bold text-foreground">Webhook Callback Real-time (HMAC-SHA256)</h2>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Daripada polling <code className="font-mono text-xs">/api/invoice/status</code> setiap 5 detik, server Factqris dapat mengirimkan HTTP POST otomatis ke URL Webhook website Anda saat invoice lunas, dilengkapi tanda tangan <strong className="text-foreground">HMAC-SHA256</strong> untuk keamanan anti-spoofing.
+            Alih-alih polling <code className="font-mono text-xs">/api/invoice/status</code> secara periodik, server QRIS Gateway akan mengirimkan HTTP POST event seketika ke URL webhook Anda setiap kali transaksi terverifikasi.
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-3">
+          <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2 text-xs">
+            <span className="font-bold text-foreground block">HTTP Headers yang Dikirimkan:</span>
+            <ul className="list-disc pl-4 space-y-1 text-muted-foreground font-mono">
+              <li><strong className="text-foreground">x-signature</strong>: sha256=&lt;hmac_sha256_hex&gt;</li>
+              <li><strong className="text-foreground">x-signature-timestamp</strong>: ISO 8601 UTC timestamp</li>
+              <li><strong className="text-foreground">x-event</strong>: invoice.paid</li>
+              <li><strong className="text-foreground">content-type</strong>: application/json</li>
+            </ul>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Contoh Payload Webhook (JSON)
+              </span>
+              <CopyButton text={`{
+  "event": "invoice.paid",
+  "invoice_ref": "INVMVCJ5AJEUB21",
+  "external_id": "ORDER-9921",
+  "amount": 50482,
+  "amount_base": 50000,
+  "status": "PAID",
+  "paid_at": "2026-10-17T15:06:12Z",
+  "paid_via": "id.dana",
+  "description": "Topup Saldo",
+  "customer_name": "Budi Santoso",
+  "timestamp": "2026-10-17T15:06:13Z"
+}`} />
+            </div>
+            <pre className="overflow-x-auto rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-300">
+{`{
+  "event": "invoice.paid",
+  "invoice_ref": "INVMVCJ5AJEUB21",
+  "external_id": "ORDER-9921",
+  "amount": 50482,
+  "amount_base": 50000,
+  "status": "PAID",
+  "paid_at": "2026-10-17T15:06:12Z",
+  "paid_via": "id.dana",
+  "description": "Topup Saldo",
+  "customer_name": "Budi Santoso",
+  "timestamp": "2026-10-17T15:06:13Z"
+}`}
+            </pre>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Verifikasi Signature (Node.js)
+              </span>
+              <CopyButton text={`import crypto from "crypto";
+
+function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
+  const cleanSignature = signatureHeader.replace(/^sha256=/, "");
+  const computed = crypto.createHmac("sha256", webhookSecret).update(payloadRaw).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(cleanSignature), Buffer.from(computed));
+}`} />
+            </div>
+            <pre className="overflow-x-auto rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-300">
+{`import crypto from "crypto";
+
+// Pastikan payloadRaw adalah string mentah persis seperti yang diterima dari request body
+function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
+  const cleanSignature = signatureHeader.replace(/^sha256=/, "");
+  const computed = crypto.createHmac("sha256", webhookSecret).update(payloadRaw).digest("hex");
+  return crypto.timingSafeEqual(Buffer.from(cleanSignature), Buffer.from(computed));
+}`}
+            </pre>
+          </div>
+
+          <div className="pt-2 flex flex-wrap gap-3">
             <Button asChild size="sm" variant="outline" className="border-border hover:border-emerald-500 text-xs">
               <Link to="/dashboard/integrations">
-                Atur Webhook URL di Dashboard <ExternalLink className="size-3.5 ml-1.5" />
+                Atur Webhook URL & Kunci di Dashboard <ExternalLink className="size-3.5 ml-1.5" />
               </Link>
             </Button>
           </div>
