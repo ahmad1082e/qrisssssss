@@ -34,7 +34,7 @@ const PROMO_PATTERNS = [
   /penawaran\b/i,
   /ekstra voucher/i,
   /terpilih bisa daftar/i,
-  /pesan masuk dari/i,
+  // Hapus /pesan masuk dari/ — beberapa notifikasi transfer masuk DANA / BCA mengandung frasa ini
   /panggilan dari/i,
   /segera bayar/i,
   /keranjangmu/i,
@@ -47,7 +47,9 @@ const OUTGOING_PATTERNS = [
   /kamu telah membayar/i,
   /anda telah (?:membayar|mengirim|transfer|mentransfer)/i,
   /telah (?:mengirim|mentransfer|membayar)/i,
-  /pembelian berhasil/i,
+  // "pembelian berhasil" dihapus — notifikasi merchant QRIS dari GoPay/DANA/ShopeePay
+  // sering berisi "Pembayaran berhasil Rp X.XXX" dari sisi pembeli yang diteruskan ke merchant,
+  // pola ini salah memfilter pembayaran masuk yang sah.
   /transfer keluar/i,
   /pengeluaran/i,
   /debit\b/i,
@@ -75,6 +77,26 @@ const INCOMING_INTENT_PATTERNS = [
   /pembayaran masuk/i,
   /telah diterima dari/i,
   /terima pembayaran/i,
+  // Pola tambahan untuk notifikasi QRIS merchant dari e-wallet Indonesia
+  /berhasil\b/i,                          // GoPay: "Transaksi berhasil Rp X"
+  /transaksi berhasil/i,                   // ShopeePay / OVO merchant receipt
+  /pembayaran berhasil/i,                  // DANA merchant: "Pembayaran berhasil Rp X dari ..."
+  /telah terbayar/i,                       // BCA: "Tagihan telah terbayar"
+  /terbayar/i,
+  /bayar qris/i,                           // Notifikasi QRIS generic
+  /qris berhasil/i,
+  /notif pembayaran/i,
+  /payment success/i,
+  /paid/i,
+  /income/i,
+  /uang diterima/i,
+  /telah masuk/i,
+  /trx masuk/i,
+  /kamu menerima/i,
+  /anda menerima/i,
+  /kamu mendapatkan/i,
+  /merchant received/i,
+  /penerimaan/i,
 ];
 
 export function isPromotionalNotification(text: string): boolean {
