@@ -37,7 +37,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Otomasi Notifikasi & Sinkronisasi Mutasi QRIS"
+            android:text="Otomasi Notifikasi &amp; Sinkronisasi Mutasi QRIS"
             android:textColor="@color/color_text_secondary"
             android:textSize="13sp" />
 
@@ -186,7 +186,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Kunci lisensi dapat disalin dari Dashboard Web Factqris > Developer & API"
+                    android:text="Kunci lisensi dapat disalin dari Dashboard Web Factqris > Developer &amp; API"
                     android:textColor="@color/color_text_muted"
                     android:textSize="11sp" />
 
@@ -280,7 +280,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="16dp"
                     android:background="@drawable/bg_button_primary"
-                    android:text="Masuk & Sinkronkan"
+                    android:text="Masuk &amp; Sinkronkan"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
