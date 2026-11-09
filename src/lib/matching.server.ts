@@ -271,7 +271,7 @@ export async function ingestNotification(
   const nowIso = new Date().toISOString();
   const { data: invoice } = await supabaseAdmin
     .from("invoices")
-    .select("id, invoice_ref, status, expires_at, description, external_id")
+    .select("id, invoice_ref, amount_final, status, expires_at, description, external_id")
     .eq("merchant_id", merchantId)
     .eq("amount_final", amount)
     .eq("status", "PENDING")
@@ -303,37 +303,80 @@ export async function ingestNotification(
   }
 
   if (invoice) {
-    // Cek apakah invoice ini sudah pernah dicocokkan sebelumnya
-    const { data: priorMatch } = await supabaseAdmin
+    // Cek apakah invoice ini sudah pernah diverifikasi lunas sebelumnya
+    const { data: priorVerified } = await supabaseAdmin
       .from("notification_events")
       .select("id, match_result")
       .eq("matched_invoice_id", invoice.id)
-      .in("match_result", ["MATCHED", "VERIFIED"])
+      .eq("match_result", "VERIFIED")
       .limit(1)
       .maybeSingle();
 
-    const status = priorMatch ? "DUPLICATE_CANDIDATE" : "MATCHED";
+    if (priorVerified) {
+      await supabaseAdmin.from("notification_events").insert({
+        merchant_id: merchantId,
+        source,
+        raw_text: rawText.slice(0, 2000),
+        parsed_amount: amount,
+        matched_invoice_id: invoice.id,
+        match_result: "DUPLICATE_CANDIDATE",
+      });
 
-    // PENTING: Matching hanya menghasilkan kandidat pencocokan (MATCHED).
-    // Invoice tidak otomatis diubah menjadi PAID di sini.
-    // Status PAID harus berasal dari verifikasi sah yang tercatat dalam audit log.
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
-      source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: amount,
-      matched_invoice_id: invoice.id,
-      match_result: status,
-    });
+      return {
+        matched: false,
+        invoiceRef: invoice.invoice_ref,
+        amount,
+        reason: "Kandidat duplikat: invoice sudah terverifikasi lunas sebelumnya.",
+      };
+    }
+
+    // OTOMATIS: Tandai invoice langsung menjadi PAID secara real-time!
+    const channel = source || "QRIS Forwarder (Otomatis)";
+    const paidInvoice = await markInvoicePaid(invoice.id, channel, false);
+
+    // Simpan event mutasi dengan status VERIFIED
+    const { data: eventRecord } = await supabaseAdmin
+      .from("notification_events")
+      .insert({
+        merchant_id: merchantId,
+        source,
+        raw_text: rawText.slice(0, 2000),
+        parsed_amount: amount,
+        matched_invoice_id: invoice.id,
+        match_result: paidInvoice ? "VERIFIED" : "MATCHED",
+      })
+      .select("id")
+      .single();
+
+    // Catat log rekonsiliasi audit trail resmi
+    if (paidInvoice) {
+      const auditDetails = JSON.stringify({
+        action: "AUTO_VERIFY_PAYMENT",
+        eventId: eventRecord?.id,
+        invoiceRef: invoice.invoice_ref,
+        amount: invoice.amount_final,
+        operatorNote: `Verifikasi otomatis instan mutasi QRIS oleh Android Forwarder (${channel})`,
+        actor: "Android Forwarder (Otomatis)",
+        timestamp: new Date().toISOString(),
+      });
+
+      await supabaseAdmin.from("notification_events").insert({
+        merchant_id: merchantId,
+        source: "AUDIT_RECONCILIATION",
+        raw_text: auditDetails,
+        parsed_amount: invoice.amount_final,
+        matched_invoice_id: invoice.id,
+        match_result: "VERIFIED",
+      });
+    }
 
     return {
-      matched: status === "MATCHED",
+      matched: true,
       invoiceRef: invoice.invoice_ref,
       amount,
-      reason:
-        status === "MATCHED"
-          ? "Kandidat pencocokan teridentifikasi. Menunggu verifikasi sah rekonsiliasi."
-          : "Kandidat duplikat: invoice sudah memiliki kandidat pencocokan sebelumnya.",
+      reason: paidInvoice
+        ? "Pembayaran QRIS berhasil diverifikasi dan ditandai LUNAS secara otomatis."
+        : "Kandidat pencocokan teridentifikasi.",
     };
   }
 

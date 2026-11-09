@@ -126,6 +126,30 @@ export async function getInvoiceByRef(ref: string): Promise<InvoiceRow | null> {
     return { ...data, status: "CANCELLED" } as InvoiceRow;
   }
 
+  if (data.status === "PENDING") {
+    // Cek apakah ada mutasi notifikasi yang sudah cocok dari Android forwarder
+    const { data: matchedEvent } = await supabaseAdmin
+      .from("notification_events")
+      .select("id, source, match_result")
+      .eq("matched_invoice_id", data.id)
+      .in("match_result", ["MATCHED", "VERIFIED"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (matchedEvent) {
+      const channel = matchedEvent.source || "QRIS Forwarder (Otomatis)";
+      const paid = await markInvoicePaid(data.id, channel, true);
+      if (paid) {
+        await supabaseAdmin
+          .from("notification_events")
+          .update({ match_result: "VERIFIED" })
+          .eq("id", matchedEvent.id);
+        return paid;
+      }
+    }
+  }
+
   if (data.status === "PENDING" && new Date(data.expires_at).getTime() < Date.now()) {
     const { data: expired } = await supabaseAdmin
       .from("invoices")

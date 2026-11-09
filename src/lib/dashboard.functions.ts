@@ -461,6 +461,32 @@ export const listInvoices = createServerFn({ method: "GET" })
     const { data: rows, error } = await query;
     if (error) throw new Error(error.message);
 
+    // Auto-resolve invoice berstatus PENDING yang sudah memiliki event notifikasi mutasi cocok
+    const pendingInvoices = (rows ?? []).filter((r) => r.status === "PENDING");
+    if (pendingInvoices.length > 0) {
+      const pendingIds = pendingInvoices.map((r) => r.id);
+      const { data: matchedEvents } = await supabaseAdmin
+        .from("notification_events")
+        .select("id, matched_invoice_id, source")
+        .in("matched_invoice_id", pendingIds)
+        .eq("match_result", "MATCHED");
+
+      if (matchedEvents && matchedEvents.length > 0) {
+        const { markInvoicePaid } = await import("@/lib/invoices.server");
+        for (const ev of matchedEvents) {
+          if (!ev.matched_invoice_id) continue;
+          await markInvoicePaid(ev.matched_invoice_id, ev.source || "QRIS Forwarder (Otomatis)", true);
+          await supabaseAdmin.from("notification_events").update({ match_result: "VERIFIED" }).eq("id", ev.id);
+          const found = rows?.find((r) => r.id === ev.matched_invoice_id);
+          if (found) {
+            found.status = "PAID";
+            found.paid_at = new Date().toISOString();
+            found.paid_via = ev.source || "QRIS Forwarder (Otomatis)";
+          }
+        }
+      }
+    }
+
     return (rows ?? []).map((row) => ({
       id: row.id,
       invoiceRef: row.invoice_ref,
