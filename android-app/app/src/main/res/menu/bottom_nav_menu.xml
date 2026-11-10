@@ -3,21 +3,21 @@
     <item
         android:id="@+id/nav_home"
         android:icon="@drawable/ic_nav_home"
-        android:title="Home" />
+        android:title="Dashboard" />
     <item
         android:id="@+id/nav_activity"
         android:icon="@drawable/ic_nav_activity"
-        android:title="Activity" />
-    <item
-        android:id="@+id/nav_devices"
-        android:icon="@drawable/ic_nav_devices"
-        android:title="Devices" />
+        android:title="Riwayat" />
     <item
         android:id="@+id/nav_notifications"
-        android:icon="@drawable/ic_nav_notifications"
-        android:title="Notifikasi" />
+        android:icon="@drawable/ic_apps"
+        android:title="Aplikasi" />
+    <item
+        android:id="@+id/nav_diagnostic"
+        android:icon="@drawable/ic_diagnostic"
+        android:title="Diagnostik" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@drawable/ic_nav_settings"
-        android:title="Settings" />
+        android:title="Pengaturan" />
 </menu>

@@ -45,9 +45,9 @@ import java.util.UUID
 import kotlin.concurrent.thread
 
 /**
- * Main Dashboard Factqris Joy Forwarder.
- * Mengelola navigasi 5 tab, manajemen penggantian API Key aman tanpa logout,
- * whitelist aplikasi dinamis berbasis PackageManager, serta pintasan ke Diagnostic Center.
+ * Main Dashboard Factqris Forwarder.
+ * Mengelola navigasi 5 tab (Dashboard, Riwayat, Aplikasi, Diagnostik, Pengaturan),
+ * pemantauan status layanan real-time, whitelist aplikasi pembayaran, serta manajemen API Key aman.
  */
 class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
@@ -56,11 +56,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     // Container 5 Tabs
     private lateinit var swipeRefreshHome: SwipeRefreshLayout
     private lateinit var tabActivityContainer: LinearLayout
-    private lateinit var tabDevicesContainer: ScrollView
     private lateinit var tabNotificationsContainer: ScrollView
+    private lateinit var tabDiagnosticContainer: ScrollView
     private lateinit var tabSettingsContainer: ScrollView
 
-    // Tab 1: Home Views
+    // Tab 1: Dashboard Views
     private lateinit var homeAlertBanner: LinearLayout
     private lateinit var homeAlertTitle: TextView
     private lateinit var homeAlertDesc: TextView
@@ -71,6 +71,16 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var homeServerStatusDesc: TextView
     private lateinit var homeServerStatusIcon: ImageView
     private lateinit var homePingBadge: TextView
+    private lateinit var rowHomeListenerStatus: LinearLayout
+    private lateinit var homeListenerStatusText: TextView
+    private lateinit var homeListenerBadge: TextView
+    private lateinit var rowHomeApiKeyStatus: LinearLayout
+    private lateinit var homeApiKeyStatusText: TextView
+    private lateinit var homeApiKeyBadge: TextView
+    private lateinit var rowHomeAutoDetectStatus: LinearLayout
+    private lateinit var homeAutoDetectStatusText: TextView
+    private lateinit var homeAutoDetectBadge: TextView
+    private lateinit var homeLastDetectedText: TextView
     private lateinit var metricTotalToday: TextView
     private lateinit var metricSuccessToday: TextView
     private lateinit var metricPendingCount: TextView
@@ -83,11 +93,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var btnViewAllActivity: TextView
     private lateinit var homeRecentList: LinearLayout
     private lateinit var homeEmptyActivityText: TextView
+    private lateinit var btnToggleHomeLog: LinearLayout
+    private lateinit var iconToggleHomeLog: ImageView
     private lateinit var btnClearLog: TextView
     private lateinit var homeLogView: TextView
     private lateinit var homeLogScrollView: ScrollView
 
-    // Tab 2: Activity Views
+    // Tab 2: Riwayat Transaksi Views
     private lateinit var swipeRefreshActivity: SwipeRefreshLayout
     private lateinit var activitySearchInput: EditText
     private lateinit var activityRecyclerView: RecyclerView
@@ -100,27 +112,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private var currentStatusFilter = "ALL"
     private var currentSearchQuery = ""
 
-    // Tab 3: Devices Views
-    private lateinit var deviceModelText: TextView
-    private lateinit var deviceOsText: TextView
-    private lateinit var deviceRegBadge: TextView
-    private lateinit var deviceIdText: TextView
-    private lateinit var btnCopyDeviceId: Button
-    private lateinit var deviceBatteryDetail: TextView
-    private lateinit var deviceNetworkDetail: TextView
-    private lateinit var btnRebindService: Button
-    private lateinit var btnRevokeDevice: Button
-
-    // Tab 4: Notifications, Diagnostics & Dynamic Whitelist Views
-    private lateinit var notifPermSubtext: TextView
-    private lateinit var notifListenerConnSubtext: TextView
-    private lateinit var notifBatterySubtext: TextView
-    private lateinit var btnOpenNotifPerm: Button
-    private lateinit var btnQuickDiagnosticCenter: Button
-    private lateinit var btnOpenBatteryPerm: Button
-    private lateinit var btnOemGuide: TextView
-    private lateinit var switchKeepScreenOn: SwitchCompat
-    private lateinit var btnOpenDiagnosticCenterMain: Button
+    // Tab 3: Aplikasi Pembayaran Views
     private lateinit var switchWhitelistEnabled: SwitchCompat
     private lateinit var whitelistModeSubtext: TextView
     private lateinit var btnPickInstalledApp: Button
@@ -128,7 +120,24 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var btnResetDefaultPackages: Button
     private lateinit var whitelistPackagesContainer: LinearLayout
 
-    // Tab 5: Settings Views
+    // Tab 4: Diagnostik & Perangkat Views
+    private lateinit var notifPermSubtext: TextView
+    private lateinit var notifListenerConnSubtext: TextView
+    private lateinit var notifBatterySubtext: TextView
+    private lateinit var btnOpenNotifPerm: Button
+    private lateinit var btnRebindService: Button
+    private lateinit var btnOpenBatteryPerm: Button
+    private lateinit var btnOemGuide: TextView
+    private lateinit var btnOpenDiagnosticCenterMain: Button
+    private lateinit var deviceModelText: TextView
+    private lateinit var deviceOsText: TextView
+    private lateinit var deviceRegBadge: TextView
+    private lateinit var deviceIdText: TextView
+    private lateinit var btnCopyDeviceId: Button
+    private lateinit var deviceBatteryDetail: TextView
+    private lateinit var deviceNetworkDetail: TextView
+
+    // Tab 5: Pengaturan Views
     private lateinit var settingsStoreName: TextView
     private lateinit var settingsEmail: TextView
     private lateinit var settingsKeyStatusBadge: TextView
@@ -138,11 +147,17 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var btnChangeApiKey: Button
     private lateinit var settingsUrlInput: EditText
     private lateinit var btnSaveServerUrl: Button
+    private lateinit var rowSettingPaymentApps: LinearLayout
+    private lateinit var rowSettingNotifPermission: LinearLayout
+    private lateinit var switchKeepScreenOn: SwitchCompat
+    private lateinit var rowSettingDiagnostics: LinearLayout
     private lateinit var settingsAppVersionText: TextView
     private lateinit var btnCheckAppUpdate: Button
+    private lateinit var btnRevokeDevice: Button
     private lateinit var btnLogout: Button
 
     private var isLicenseRevealed = false
+    private var isHomeLogExpanded = false
     private var suppressWhitelistToggleCallback = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -159,8 +174,8 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         setupBottomNavigation()
         setupHomeTab()
         setupActivityTab()
-        setupDevicesTab()
-        setupNotificationsTab()
+        setupAppsTab()
+        setupDiagnosticsTab()
         setupSettingsTab()
 
         ConnectionMonitor.register(applicationContext)
@@ -176,7 +191,9 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         isLicenseRevealed = false
         ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = false)
         refreshAllData()
-        loadNotificationsTab()
+        loadActivityHistory()
+        loadAppsTab()
+        loadDiagnosticsTab()
         loadSettingsTab()
         applyKeepScreenOn(Prefs.isKeepScreenOn(this))
     }
@@ -191,11 +208,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
         swipeRefreshHome = findViewById(R.id.swipeRefreshHome)
         tabActivityContainer = findViewById(R.id.tabActivityContainer)
-        tabDevicesContainer = findViewById(R.id.tabDevicesContainer)
         tabNotificationsContainer = findViewById(R.id.tabNotificationsContainer)
+        tabDiagnosticContainer = findViewById(R.id.tabDiagnosticContainer)
         tabSettingsContainer = findViewById(R.id.tabSettingsContainer)
 
-        // Home
+        // Dashboard
         homeAlertBanner = findViewById(R.id.homeAlertBanner)
         homeAlertTitle = findViewById(R.id.homeAlertTitle)
         homeAlertDesc = findViewById(R.id.homeAlertDesc)
@@ -206,6 +223,16 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         homeServerStatusDesc = findViewById(R.id.homeServerStatusDesc)
         homeServerStatusIcon = findViewById(R.id.homeServerStatusIcon)
         homePingBadge = findViewById(R.id.homePingBadge)
+        rowHomeListenerStatus = findViewById(R.id.rowHomeListenerStatus)
+        homeListenerStatusText = findViewById(R.id.homeListenerStatusText)
+        homeListenerBadge = findViewById(R.id.homeListenerBadge)
+        rowHomeApiKeyStatus = findViewById(R.id.rowHomeApiKeyStatus)
+        homeApiKeyStatusText = findViewById(R.id.homeApiKeyStatusText)
+        homeApiKeyBadge = findViewById(R.id.homeApiKeyBadge)
+        rowHomeAutoDetectStatus = findViewById(R.id.rowHomeAutoDetectStatus)
+        homeAutoDetectStatusText = findViewById(R.id.homeAutoDetectStatusText)
+        homeAutoDetectBadge = findViewById(R.id.homeAutoDetectBadge)
+        homeLastDetectedText = findViewById(R.id.homeLastDetectedText)
         metricTotalToday = findViewById(R.id.metricTotalToday)
         metricSuccessToday = findViewById(R.id.metricSuccessToday)
         metricPendingCount = findViewById(R.id.metricPendingCount)
@@ -218,11 +245,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnViewAllActivity = findViewById(R.id.btnViewAllActivity)
         homeRecentList = findViewById(R.id.homeRecentList)
         homeEmptyActivityText = findViewById(R.id.homeEmptyActivityText)
+        btnToggleHomeLog = findViewById(R.id.btnToggleHomeLog)
+        iconToggleHomeLog = findViewById(R.id.iconToggleHomeLog)
         btnClearLog = findViewById(R.id.btnClearLog)
         homeLogView = findViewById(R.id.homeLogView)
         homeLogScrollView = findViewById(R.id.homeLogScrollView)
 
-        // Activity
+        // Riwayat Transaksi
         swipeRefreshActivity = findViewById(R.id.swipeRefreshActivity)
         activitySearchInput = findViewById(R.id.activitySearchInput)
         activityRecyclerView = findViewById(R.id.activityRecyclerView)
@@ -232,27 +261,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         chipFilterPending = findViewById(R.id.chipFilterPending)
         chipFilterIgnored = findViewById(R.id.chipFilterIgnored)
 
-        // Devices
-        deviceModelText = findViewById(R.id.deviceModelText)
-        deviceOsText = findViewById(R.id.deviceOsText)
-        deviceRegBadge = findViewById(R.id.deviceRegBadge)
-        deviceIdText = findViewById(R.id.deviceIdText)
-        btnCopyDeviceId = findViewById(R.id.btnCopyDeviceId)
-        deviceBatteryDetail = findViewById(R.id.deviceBatteryDetail)
-        deviceNetworkDetail = findViewById(R.id.deviceNetworkDetail)
-        btnRebindService = findViewById(R.id.btnRebindService)
-        btnRevokeDevice = findViewById(R.id.btnRevokeDevice)
-
-        // Notifications & Whitelist
-        notifPermSubtext = findViewById(R.id.notifPermSubtext)
-        notifListenerConnSubtext = findViewById(R.id.notifListenerConnSubtext)
-        notifBatterySubtext = findViewById(R.id.notifBatterySubtext)
-        btnOpenNotifPerm = findViewById(R.id.btnOpenNotifPerm)
-        btnQuickDiagnosticCenter = findViewById(R.id.btnQuickDiagnosticCenter)
-        btnOpenBatteryPerm = findViewById(R.id.btnOpenBatteryPerm)
-        btnOemGuide = findViewById(R.id.btnOemGuide)
-        switchKeepScreenOn = findViewById(R.id.switchKeepScreenOn)
-        btnOpenDiagnosticCenterMain = findViewById(R.id.btnOpenDiagnosticCenterMain)
+        // Aplikasi Pembayaran
         switchWhitelistEnabled = findViewById(R.id.switchWhitelistEnabled)
         whitelistModeSubtext = findViewById(R.id.whitelistModeSubtext)
         btnPickInstalledApp = findViewById(R.id.btnPickInstalledApp)
@@ -260,7 +269,24 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnResetDefaultPackages = findViewById(R.id.btnResetDefaultPackages)
         whitelistPackagesContainer = findViewById(R.id.whitelistPackagesContainer)
 
-        // Settings
+        // Diagnostik & Perangkat
+        notifPermSubtext = findViewById(R.id.notifPermSubtext)
+        notifListenerConnSubtext = findViewById(R.id.notifListenerConnSubtext)
+        notifBatterySubtext = findViewById(R.id.notifBatterySubtext)
+        btnOpenNotifPerm = findViewById(R.id.btnOpenNotifPerm)
+        btnRebindService = findViewById(R.id.btnRebindService)
+        btnOpenBatteryPerm = findViewById(R.id.btnOpenBatteryPerm)
+        btnOemGuide = findViewById(R.id.btnOemGuide)
+        btnOpenDiagnosticCenterMain = findViewById(R.id.btnOpenDiagnosticCenterMain)
+        deviceModelText = findViewById(R.id.deviceModelText)
+        deviceOsText = findViewById(R.id.deviceOsText)
+        deviceRegBadge = findViewById(R.id.deviceRegBadge)
+        deviceIdText = findViewById(R.id.deviceIdText)
+        btnCopyDeviceId = findViewById(R.id.btnCopyDeviceId)
+        deviceBatteryDetail = findViewById(R.id.deviceBatteryDetail)
+        deviceNetworkDetail = findViewById(R.id.deviceNetworkDetail)
+
+        // Pengaturan
         settingsStoreName = findViewById(R.id.settingsStoreName)
         settingsEmail = findViewById(R.id.settingsEmail)
         settingsKeyStatusBadge = findViewById(R.id.settingsKeyStatusBadge)
@@ -270,8 +296,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnChangeApiKey = findViewById(R.id.btnChangeApiKey)
         settingsUrlInput = findViewById(R.id.settingsUrlInput)
         btnSaveServerUrl = findViewById(R.id.btnSaveServerUrl)
+        rowSettingPaymentApps = findViewById(R.id.rowSettingPaymentApps)
+        rowSettingNotifPermission = findViewById(R.id.rowSettingNotifPermission)
+        switchKeepScreenOn = findViewById(R.id.switchKeepScreenOn)
+        rowSettingDiagnostics = findViewById(R.id.rowSettingDiagnostics)
         settingsAppVersionText = findViewById(R.id.settingsAppVersionText)
         btnCheckAppUpdate = findViewById(R.id.btnCheckAppUpdate)
+        btnRevokeDevice = findViewById(R.id.btnRevokeDevice)
         btnLogout = findViewById(R.id.btnLogout)
     }
 
@@ -290,14 +321,14 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     loadActivityHistory()
                     true
                 }
-                R.id.nav_devices -> {
+                R.id.nav_notifications -> {
                     showTab(2)
-                    loadDevicesTab()
+                    loadAppsTab()
                     true
                 }
-                R.id.nav_notifications -> {
+                R.id.nav_diagnostic -> {
                     showTab(3)
-                    loadNotificationsTab()
+                    loadDiagnosticsTab()
                     true
                 }
                 R.id.nav_settings -> {
@@ -312,19 +343,43 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     }
 
     private fun showTab(index: Int) {
-        swipeRefreshHome.visibility = if (index == 0) View.VISIBLE else View.GONE
-        tabActivityContainer.visibility = if (index == 1) View.VISIBLE else View.GONE
-        tabDevicesContainer.visibility = if (index == 2) View.VISIBLE else View.GONE
-        tabNotificationsContainer.visibility = if (index == 3) View.VISIBLE else View.GONE
-        tabSettingsContainer.visibility = if (index == 4) View.VISIBLE else View.GONE
+        val tabs = listOf(
+            swipeRefreshHome,
+            tabActivityContainer,
+            tabNotificationsContainer,
+            tabDiagnosticContainer,
+            tabSettingsContainer
+        )
+        tabs.forEachIndexed { idx, view ->
+            view.animate().cancel()
+            if (idx == index) {
+                if (view.visibility != View.VISIBLE) {
+                    view.alpha = 0f
+                    view.visibility = View.VISIBLE
+                    view.animate().alpha(1f).setDuration(120L).start()
+                }
+            } else {
+                view.visibility = View.GONE
+            }
+        }
     }
 
-    // ──────────────── TAB 1: HOME CONTROLLER ────────────────
+    // ──────────────── TAB 1: DASHBOARD CONTROLLER ────────────────
 
     private fun setupHomeTab() {
         swipeRefreshHome.setOnRefreshListener {
             refreshAllData()
             swipeRefreshHome.isRefreshing = false
+        }
+
+        rowHomeListenerStatus.setOnClickListener {
+            bottomNavigation.selectedItemId = R.id.nav_diagnostic
+        }
+        rowHomeApiKeyStatus.setOnClickListener {
+            bottomNavigation.selectedItemId = R.id.nav_settings
+        }
+        rowHomeAutoDetectStatus.setOnClickListener {
+            bottomNavigation.selectedItemId = R.id.nav_notifications
         }
 
         btnQuickFlush.setOnClickListener {
@@ -373,16 +428,23 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             bottomNavigation.selectedItemId = R.id.nav_activity
         }
 
+        btnToggleHomeLog.setOnClickListener {
+            isHomeLogExpanded = !isHomeLogExpanded
+            homeLogScrollView.visibility = if (isHomeLogExpanded) View.VISIBLE else View.GONE
+            btnClearLog.visibility = if (isHomeLogExpanded) View.VISIBLE else View.GONE
+            iconToggleHomeLog.animate().rotation(if (isHomeLogExpanded) 90f else 0f).setDuration(140L).start()
+        }
+
         btnClearLog.setOnClickListener {
             Prefs.clearLog(this)
             renderLog()
-            toast("Log konsol dibersihkan.")
+            toast("Catatan aktivitas dibersihkan.")
         }
     }
 
     @SuppressLint("SetTextI18n")
     private fun refreshAllData() {
-        val store = Prefs.getStoreName(this).ifBlank { "Toko Saya" }
+        val store = Prefs.getStoreName(this).ifBlank { "Merchant" }
         homeGreetingText.text = "Halo, $store"
 
         val snap = NotificationDiagnostics.getSnapshot(this)
@@ -390,7 +452,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             !snap.sessionValid && snap.apiKeyConfigured -> {
                 homeAlertBanner.visibility = View.VISIBLE
                 homeAlertTitle.text = "API Key Ditolak Server (401)"
-                homeAlertDesc.text = "Ketuk di sini untuk mengganti API Key di Pengaturan tanpa kehilangan antrean offline."
+                homeAlertDesc.text = "Ketuk untuk mengganti API Key di Pengaturan tanpa kehilangan antrean offline."
                 homeAlertBanner.setOnClickListener {
                     bottomNavigation.selectedItemId = R.id.nav_settings
                 }
@@ -398,15 +460,15 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             !snap.permissionEnabled -> {
                 homeAlertBanner.visibility = View.VISIBLE
                 homeAlertTitle.text = "Izin Notification Listener Mati"
-                homeAlertDesc.text = "Aplikasi tidak dapat membaca mutasi QRIS. Ketuk untuk membuka Pengaturan & Diagnostik."
+                homeAlertDesc.text = "Ketuk untuk mengaktifkan izin baca notifikasi di menu Diagnostik."
                 homeAlertBanner.setOnClickListener {
-                    startActivity(Intent(this, DiagnosticActivity::class.java))
+                    bottomNavigation.selectedItemId = R.id.nav_diagnostic
                 }
             }
             !snap.listenerConnected -> {
                 homeAlertBanner.visibility = View.VISIBLE
                 homeAlertTitle.text = "Notification Listener Belum Terhubung ke OS"
-                homeAlertDesc.text = "Izin aktif namun service terputus. Ketuk untuk membuka Notification Diagnostic Center."
+                homeAlertDesc.text = "Izin aktif namun service terputus. Ketuk untuk membuka Diagnostik."
                 homeAlertBanner.setOnClickListener {
                     startActivity(Intent(this, DiagnosticActivity::class.java))
                 }
@@ -419,24 +481,82 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         val syncs = OfflineQueue.getSyncHistory(this, limit = 1)
         if (syncs.isNotEmpty()) {
             val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-            homeLastSyncText.text = "Sinkronisasi: ${fmt.format(Date(syncs[0].timestamp))}"
+            homeLastSyncText.text = "Sinkronisasi terakhir ${fmt.format(Date(syncs[0].timestamp))}"
         } else {
-            val statusTxt = if (snap.listenerConnected) "Listener Terhubung" else "Listener Terputus"
-            homeLastSyncText.text = "$statusTxt · ${snap.whitelistedCount} App Dipantau"
+            val statusTxt = if (snap.listenerConnected) "Listener siap" else "Listener terputus"
+            homeLastSyncText.text = "$statusTxt · ${snap.whitelistedCount} aplikasi dipantau"
         }
 
+        // Status Layanan 2: NotificationListener
+        when {
+            snap.listenerConnected -> {
+                homeListenerStatusText.text = "Terikat ke OS Android"
+                applyStatusPill(homeListenerBadge, "Aktif", R.drawable.bg_pill_connected, R.color.color_emerald_text)
+            }
+            snap.permissionEnabled -> {
+                homeListenerStatusText.text = "Izin aktif · Menunggu binding OS"
+                applyStatusPill(homeListenerBadge, "Tertunda", R.drawable.bg_pill_pending, R.color.color_amber_text)
+            }
+            else -> {
+                homeListenerStatusText.text = "Izin Akses Notifikasi belum aktif"
+                applyStatusPill(homeListenerBadge, "Nonaktif", R.drawable.bg_pill_disconnected, R.color.color_rose_text)
+            }
+        }
+
+        // Status Layanan 3: API Key
+        homeApiKeyStatusText.text = snap.maskedApiKey.ifBlank { "Belum diatur" }
+        if (!snap.apiKeyConfigured) {
+            applyStatusPill(homeApiKeyBadge, "Kosong", R.drawable.bg_pill_disconnected, R.color.color_rose_text)
+        } else if (snap.sessionValid) {
+            applyStatusPill(homeApiKeyBadge, "Valid", R.drawable.bg_pill_connected, R.color.color_emerald_text)
+        } else {
+            applyStatusPill(homeApiKeyBadge, "401 Error", R.drawable.bg_pill_disconnected, R.color.color_rose_text)
+        }
+
+        // Status Layanan 4: Deteksi Otomatis
+        if (snap.whitelistEnabled && snap.whitelistedCount == 0) {
+            homeAutoDetectStatusText.text = "Whitelist aktif tapi belum ada aplikasi"
+            applyStatusPill(homeAutoDetectBadge, "Kosong", R.drawable.bg_pill_pending, R.color.color_amber_text)
+        } else if (snap.whitelistEnabled) {
+            homeAutoDetectStatusText.text = "Whitelist · ${snap.whitelistedCount} aplikasi pembayaran"
+            applyStatusPill(homeAutoDetectBadge, "Otomatis", R.drawable.bg_pill_connected, R.color.color_emerald_text)
+        } else {
+            homeAutoDetectStatusText.text = "Memeriksa semua aplikasi non-sistem"
+            applyStatusPill(homeAutoDetectBadge, "Otomatis", R.drawable.bg_pill_connected, R.color.color_emerald_text)
+        }
+
+        // Metrik Hari Ini & Waktu Deteksi Terakhir
         val metrics = OfflineQueue.getTodayMetricsBreakdown(this)
-        metricTotalToday.text = metrics.totalToday.toString()
         metricSuccessToday.text = metrics.successToday.toString()
+        metricTotalToday.text = "Dari ${metrics.totalToday} mutasi hari ini"
         metricPendingCount.text = metrics.pendingCount.toString()
         metricPendingStatus.text = if (metrics.pendingCount == 0) "Antrean bersih" else "${metrics.pendingCount} transaksi tertunda"
 
+        val recent = OfflineQueue.getNotificationHistory(this, limit = 1).firstOrNull()
+        homeLastDetectedText.text = when {
+            snap.lastNotificationAtMs > 0L -> {
+                val ts = TransactionUiFormatter.formatTimestamp(snap.lastNotificationAtMs, "dd MMM, HH:mm:ss")
+                if (snap.lastDetectedAppName.isNotBlank()) "$ts · ${snap.lastDetectedAppName}" else ts
+            }
+            recent != null -> {
+                val ts = TransactionUiFormatter.formatTimestamp(recent.timestamp, "dd MMM, HH:mm")
+                "$ts · ${recent.sourceName.ifBlank { recent.pkg }}"
+            }
+            else -> "Belum ada deteksi"
+        }
+
         val (battery, charging) = DeviceManager.getBatteryInfo(this)
         metricBatteryText.text = if (battery >= 0) "$battery%" else "100%"
-        metricDeviceSubtext.text = if (charging) "Mengisi daya" else "Daya baterai"
+        metricDeviceSubtext.text = if (charging) "Mengisi" else "Baterai"
 
         renderLog()
         loadRecentActivity()
+    }
+
+    private fun applyStatusPill(badge: TextView, label: String, bgRes: Int, colorRes: Int) {
+        badge.text = label
+        badge.setBackgroundResource(bgRes)
+        badge.setTextColor(getColor(colorRes))
     }
 
     private fun loadRecentActivity() {
@@ -446,70 +566,16 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         if (history.isEmpty()) {
             homeEmptyActivityText.visibility = View.VISIBLE
             homeRecentList.addView(homeEmptyActivityText)
-        } else {
-            homeEmptyActivityText.visibility = View.GONE
-            val inflater = LayoutInflater.from(this)
-            val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+            return
+        }
 
-            for (item in history) {
-                val itemView = inflater.inflate(R.layout.item_notification_history, homeRecentList, false)
-                val sourceBadge: TextView = itemView.findViewById(R.id.itemSourceBadge)
-                val timeText: TextView = itemView.findViewById(R.id.itemTimeText)
-                val statusBadge: TextView = itemView.findViewById(R.id.itemStatusBadge)
-                val amountText: TextView = itemView.findViewById(R.id.itemAmountText)
-                val snippetText: TextView = itemView.findViewById(R.id.itemSnippetText)
-
-                sourceBadge.text = item.sourceName.ifBlank { item.pkg.substringAfterLast('.') }
-                timeText.text = timeFmt.format(Date(item.timestamp))
-
-                if (item.amount > 0) {
-                    amountText.text = "Rp %,d".format(item.amount).replace(',', '.')
-                } else {
-                    amountText.text = "Notifikasi Transaksi"
-                }
-
-                when {
-                    item.status.contains("MATCHED", ignoreCase = true) || item.status.contains("LUNAS", ignoreCase = true) -> {
-                        statusBadge.text = "LUNAS"
-                        statusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
-                        statusBadge.setTextColor(getColor(R.color.color_emerald_text))
-                    }
-                    item.status.contains("VERIFICATION", ignoreCase = true) || item.status.contains("REVIEW", ignoreCase = true) -> {
-                        statusBadge.text = "VERIFIKASI"
-                        statusBadge.setBackgroundResource(R.drawable.bg_pill_pending)
-                        statusBadge.setTextColor(getColor(R.color.color_amber_text))
-                    }
-                    item.status.contains("UNMATCHED", ignoreCase = true) -> {
-                        statusBadge.text = "TIDAK COCOK"
-                        statusBadge.setBackgroundResource(R.drawable.bg_button_outline)
-                        statusBadge.setTextColor(getColor(R.color.color_text_muted))
-                    }
-                    item.status.contains("EVENT_RECEIVED", ignoreCase = true) || item.status.contains("SUCCESS", ignoreCase = true) || item.status.contains("DELIVERED", ignoreCase = true) -> {
-                        statusBadge.text = "TERSIMPAN"
-                        statusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
-                        statusBadge.setTextColor(getColor(R.color.color_emerald_text))
-                    }
-                    item.status.contains("QUEUED", ignoreCase = true) || item.status.contains("PENDING", ignoreCase = true) || item.status.contains("SENDING", ignoreCase = true) -> {
-                        statusBadge.text = "ANTREAN"
-                        statusBadge.setBackgroundResource(R.drawable.bg_pill_pending)
-                        statusBadge.setTextColor(getColor(R.color.color_amber_text))
-                    }
-                    item.status.contains("ERROR", ignoreCase = true) || item.status.contains("FAIL", ignoreCase = true) -> {
-                        statusBadge.text = "GAGAL KIRIM"
-                        statusBadge.setBackgroundResource(R.drawable.bg_pill_disconnected)
-                        statusBadge.setTextColor(getColor(R.color.color_rose_text))
-                    }
-                    else -> {
-                        statusBadge.text = item.status.take(12)
-                        statusBadge.setBackgroundResource(R.drawable.bg_button_outline)
-                        statusBadge.setTextColor(getColor(R.color.color_text_muted))
-                    }
-                }
-
-                snippetText.text = item.snippet
-                itemView.setOnClickListener { NotificationHistoryAdapter.showDetailDialog(this, item) }
-                homeRecentList.addView(itemView)
-            }
+        homeEmptyActivityText.visibility = View.GONE
+        val inflater = LayoutInflater.from(this)
+        for (item in history) {
+            val itemView = inflater.inflate(R.layout.item_notification_history, homeRecentList, false)
+            TransactionUiFormatter.bindHistoryCard(itemView, item, timePattern = "HH:mm")
+            itemView.setOnClickListener { TransactionUiFormatter.showDetailDialog(this, item) }
+            homeRecentList.addView(itemView)
         }
     }
 
@@ -519,11 +585,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         homeLogScrollView.post { homeLogScrollView.fullScroll(ScrollView.FOCUS_UP) }
     }
 
-    // ──────────────── TAB 2: ACTIVITY CONTROLLER ────────────────
+    // ──────────────── TAB 2: RIWAYAT TRANSAKSI CONTROLLER ────────────────
 
     private fun setupActivityTab() {
         historyAdapter = NotificationHistoryAdapter { item ->
-            NotificationHistoryAdapter.showDetailDialog(this, item)
+            TransactionUiFormatter.showDetailDialog(this, item)
         }
 
         activityRecyclerView.layoutManager = LinearLayoutManager(this)
@@ -546,23 +612,25 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         chipFilterAll.setOnClickListener { setStatusFilter("ALL") }
         chipFilterSuccess.setOnClickListener { setStatusFilter("SUCCESS") }
         chipFilterPending.setOnClickListener { setStatusFilter("PENDING") }
-        chipFilterIgnored.setOnClickListener { setStatusFilter("IGNORED") }
+        chipFilterIgnored.setOnClickListener { setStatusFilter("FAILED") }
     }
 
     private fun setStatusFilter(filter: String) {
         currentStatusFilter = filter
+        val activeColor = getColor(R.color.color_button_primary_text)
+        val inactiveColor = getColor(R.color.color_text_secondary)
 
-        chipFilterAll.setBackgroundResource(if (filter == "ALL") R.drawable.bg_button_primary else R.drawable.bg_button_outline)
-        chipFilterAll.setTextColor(if (filter == "ALL") 0xFFFFFFFF.toInt() else getColor(R.color.color_text_secondary))
-
-        chipFilterSuccess.setBackgroundResource(if (filter == "SUCCESS") R.drawable.bg_button_primary else R.drawable.bg_button_outline)
-        chipFilterSuccess.setTextColor(if (filter == "SUCCESS") 0xFFFFFFFF.toInt() else getColor(R.color.color_text_secondary))
-
-        chipFilterPending.setBackgroundResource(if (filter == "PENDING") R.drawable.bg_button_primary else R.drawable.bg_button_outline)
-        chipFilterPending.setTextColor(if (filter == "PENDING") 0xFFFFFFFF.toInt() else getColor(R.color.color_text_secondary))
-
-        chipFilterIgnored.setBackgroundResource(if (filter == "IGNORED") R.drawable.bg_button_primary else R.drawable.bg_button_outline)
-        chipFilterIgnored.setTextColor(if (filter == "IGNORED") 0xFFFFFFFF.toInt() else getColor(R.color.color_text_secondary))
+        val chipMappings = listOf(
+            chipFilterAll to "ALL",
+            chipFilterSuccess to "SUCCESS",
+            chipFilterPending to "PENDING",
+            chipFilterIgnored to "FAILED"
+        )
+        for ((chip, key) in chipMappings) {
+            val selected = filter == key
+            chip.setBackgroundResource(if (selected) R.drawable.bg_button_primary else R.drawable.bg_button_outline)
+            chip.setTextColor(if (selected) activeColor else inactiveColor)
+        }
 
         loadActivityHistory()
     }
@@ -586,91 +654,16 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
-    // ──────────────── TAB 3: DEVICES CONTROLLER ────────────────
+    // ──────────────── TAB 3: APLIKASI PEMBAYARAN CONTROLLER ────────────────
 
-    private fun setupDevicesTab() {
-        btnCopyDeviceId.setOnClickListener {
-            val id = DeviceManager.getDeviceId(this)
-            copyToClipboard("Device ID", id)
-            toast("Device ID disalin ke clipboard.")
-        }
-
-        btnRebindService.setOnClickListener {
-            if (!ListenerLifecycleHelper.isPermissionGranted(this)) {
-                toast("Izin Akses Notifikasi belum aktif. Membuka pengaturan...")
-                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                return@setOnClickListener
-            }
-            val requested = ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = true)
-            loadDevicesTab()
-            toast(
-                if (requested) "Permintaan sambung ulang listener (requestRebind) dikirim ke sistem Android."
-                else "Gagal meminta requestRebind."
-            )
-        }
-
-        btnRevokeDevice.setOnClickListener { showRevokeDeviceConfirmation() }
-    }
-
-    private fun loadDevicesTab() {
-        val deviceName = DeviceManager.getDeviceName()
-        val deviceId = DeviceManager.getDeviceId(this)
-        deviceModelText.text = deviceName
-        deviceOsText.text = DeviceManager.getOsVersion()
-
-        if (Prefs.isDeviceRegistered(this)) {
-            deviceRegBadge.text = "TERDAFTAR"
-            deviceRegBadge.setBackgroundResource(R.drawable.bg_pill_connected)
-            deviceRegBadge.setTextColor(getColor(R.color.color_emerald_text))
-        } else {
-            deviceRegBadge.text = "BELUM SINKRON"
-            deviceRegBadge.setBackgroundResource(R.drawable.bg_pill_pending)
-            deviceRegBadge.setTextColor(getColor(R.color.color_amber_text))
-        }
-
-        deviceIdText.text = if (deviceId.length > 12) {
-            deviceId.take(8) + "••••••••" + deviceId.takeLast(4)
-        } else {
-            deviceId
-        }
-
-        val (battery, charging) = DeviceManager.getBatteryInfo(this)
-        deviceBatteryDetail.text = if (battery >= 0) "$battery% (${if (charging) "Sedang Cas" else "Baterai"})" else "100%"
-        deviceNetworkDetail.text = DeviceManager.getNetworkType(this)
-    }
-
-    // ──────────────── TAB 4: NOTIFICATIONS, DIAGNOSTICS & WHITELIST ────────────────
-
-    private fun setupNotificationsTab() {
-        btnOpenNotifPerm.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
-
-        btnQuickDiagnosticCenter.setOnClickListener {
-            startActivity(Intent(this, DiagnosticActivity::class.java))
-        }
-
-        btnOpenDiagnosticCenterMain.setOnClickListener {
-            startActivity(Intent(this, DiagnosticActivity::class.java))
-        }
-
-        btnOpenBatteryPerm.setOnClickListener { requestIgnoreBatteryOptimizations() }
-
-        btnOemGuide.setOnClickListener { showOemBackgroundTransparencyDialog() }
-
-        switchKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
-            Prefs.setKeepScreenOn(this, isChecked)
-            applyKeepScreenOn(isChecked)
-            toast(if (isChecked) "Layar kasir akan tetap menyala" else "Mode layar normal aktif")
-        }
-
+    private fun setupAppsTab() {
         switchWhitelistEnabled.setOnCheckedChangeListener { _, isChecked ->
             if (suppressWhitelistToggleCallback) return@setOnCheckedChangeListener
             Prefs.setWhitelistEnabled(this, isChecked)
             updateWhitelistModeText(isChecked)
             toast(
                 if (isChecked) "Filter whitelist diaktifkan (${Prefs.getPackages(this).size} aplikasi)."
-                else "Filter whitelist dimatikan: seluruh notifikasi non-sistem diperiksa parser lokal."
+                else "Filter whitelist dimatikan: semua aplikasi non-sistem diperiksa parser lokal."
             )
         }
 
@@ -680,65 +673,24 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
         btnResetDefaultPackages.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Kembalikan Daftar Bank & E-Wallet Default?")
-                .setMessage("Daftar whitelist saat ini akan diganti dengan daftar default bank & e-wallet Indonesia.")
+                .setTitle("Kembalikan Daftar Default?")
+                .setMessage("Daftar aplikasi dipantau saat ini akan diganti dengan daftar default bank dan e-wallet Indonesia.")
                 .setPositiveButton("Reset Default") { _, _ ->
                     Prefs.resetPackagesToDefault(this)
                     renderWhitelistPackages()
-                    toast("Whitelist dikembalikan ke daftar default.")
+                    toast("Daftar aplikasi dikembalikan ke default.")
                 }
                 .setNegativeButton("Batal", null)
                 .show()
         }
     }
 
-    @SuppressLint("SetTextI18n")
-    private fun loadNotificationsTab() {
-        val snap = NotificationDiagnostics.getSnapshot(this)
-
-        if (snap.permissionEnabled) {
-            notifPermSubtext.text = "Izin sistem aktif"
-            notifPermSubtext.setTextColor(getColor(R.color.color_emerald_text))
-            btnOpenNotifPerm.text = "Aktif"
-        } else {
-            notifPermSubtext.text = "Izin baca notifikasi belum diberikan!"
-            notifPermSubtext.setTextColor(getColor(R.color.color_rose_text))
-            btnOpenNotifPerm.text = "Buka Izin"
-        }
-
-        // Tampilkan status koneksi NYATA, jangan pernah tampilkan aktif jika service tidak terikat OS
-        when {
-            snap.listenerConnected -> {
-                notifListenerConnSubtext.text = "Terhubung ke sistem Android · Siap menangkap notifikasi"
-                notifListenerConnSubtext.setTextColor(getColor(R.color.color_emerald_text))
-            }
-            snap.permissionEnabled -> {
-                notifListenerConnSubtext.text = "Izin aktif tetapi service BELUM TERIKAT OS. Buka Diagnostik."
-                notifListenerConnSubtext.setTextColor(getColor(R.color.color_amber_text))
-            }
-            else -> {
-                notifListenerConnSubtext.text = "Terputus · Izin Notification Listener mati"
-                notifListenerConnSubtext.setTextColor(getColor(R.color.color_rose_text))
-            }
-        }
-
-        if (snap.batteryOptimizedIgnored) {
-            notifBatterySubtext.text = "Tidak Dibatasi (Unrestricted) · Meminimalkan pemutusan oleh Android"
-            notifBatterySubtext.setTextColor(getColor(R.color.color_emerald_text))
-            btnOpenBatteryPerm.text = "Optimal"
-        } else {
-            notifBatterySubtext.text = "Dibatasi penghemat daya OS (dapat ditidurkan OEM saat layar mati)"
-            notifBatterySubtext.setTextColor(getColor(R.color.color_amber_text))
-            btnOpenBatteryPerm.text = "Atur Baterai"
-        }
-
-        switchKeepScreenOn.isChecked = Prefs.isKeepScreenOn(this)
-
+    private fun loadAppsTab() {
+        val whitelistOn = Prefs.isWhitelistEnabled(this)
         suppressWhitelistToggleCallback = true
-        switchWhitelistEnabled.isChecked = snap.whitelistEnabled
+        switchWhitelistEnabled.isChecked = whitelistOn
         suppressWhitelistToggleCallback = false
-        updateWhitelistModeText(snap.whitelistEnabled)
-
+        updateWhitelistModeText(whitelistOn)
         renderWhitelistPackages()
     }
 
@@ -746,11 +698,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private fun updateWhitelistModeText(enabled: Boolean) {
         if (enabled) {
             whitelistModeSubtext.text =
-                "Aktif (${Prefs.getPackages(this).size} package diizinkan). Notifikasi di luar daftar akan dicatat sebagai PACKAGE_NOT_ALLOWED."
+                "Aktif (${Prefs.getPackages(this).size} aplikasi diizinkan). Notifikasi luar daftar diabaikan."
             whitelistModeSubtext.setTextColor(getColor(R.color.color_text_secondary))
         } else {
             whitelistModeSubtext.text =
-                "Whitelist MATI: semua aplikasi non-sistem diperiksa parser pembayaran lokal (filter keamanan OTP/PIN tetap aktif)."
+                "Whitelist nonaktif: semua aplikasi non-sistem diperiksa otomatis (filter OTP tetap aktif)."
             whitelistModeSubtext.setTextColor(getColor(R.color.color_amber_text))
         }
     }
@@ -762,20 +714,21 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
         if (entries.isEmpty()) {
             val emptyTv = TextView(this).apply {
-                text = "Daftar whitelist kosong. Tekan '+ Pilih Aplikasi' untuk memilih aplikasi bank/e-wallet terpasang, atau matikan sakelar whitelist di atas."
+                text = "Daftar whitelist kosong. Tekan 'Pilih Aplikasi Terpasang' atau matikan filter whitelist di atas."
                 textSize = 12f
                 setTextColor(getColor(R.color.color_amber_text))
-                setPadding(8, 12, 8, 12)
+                setPadding(12, 24, 12, 24)
             }
             whitelistPackagesContainer.addView(emptyTv)
             return
         }
 
-        for (entry in entries) {
+        val density = resources.displayMetrics.density
+        entries.forEachIndexed { index, entry ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(4, 10, 4, 10)
+                setPadding(4, (10 * density).toInt(), 4, (10 * density).toInt())
             }
 
             val textCol = LinearLayout(this).apply {
@@ -783,13 +736,9 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
-            val statusSuffix = if (entry.isInstalled) {
-                "Terpasang"
-            } else {
-                "Package tidak dikenal / belum terpasang"
-            }
+            val statusSuffix = if (entry.isInstalled) "Terpasang" else "Belum terpasang"
             val nameTv = TextView(this).apply {
-                text = "${entry.appName} ($statusSuffix)"
+                text = "${entry.appName} · $statusSuffix"
                 textSize = 13f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(
@@ -809,38 +758,36 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             textCol.addView(nameTv)
             textCol.addView(pkgTv)
 
-            val btnRemove = Button(this).apply {
-                text = "Hapus"
-                textSize = 11f
-                isAllCaps = false
-                setTextColor(getColor(R.color.color_rose_text))
+            val btnSize = (40 * density).toInt()
+            val iconPad = (10 * density).toInt()
+            val btnRemove = ImageView(this).apply {
+                setImageResource(R.drawable.ic_trash)
+                setColorFilter(getColor(R.color.color_rose_text))
                 setBackgroundResource(R.drawable.bg_button_outline)
-                val lp = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (32 * resources.displayMetrics.density).toInt()
-                )
-                lp.marginStart = 12
-                layoutParams = lp
-                setPadding(24, 0, 24, 0)
+                contentDescription = "Hapus ${entry.appName}"
+                setPadding(iconPad, iconPad, iconPad, iconPad)
+                layoutParams = LinearLayout.LayoutParams(btnSize, btnSize).apply {
+                    marginStart = (10 * density).toInt()
+                }
                 setOnClickListener {
-                    // Hapus hanya package ini tanpa menghapus package lain yang tersimpan!
                     Prefs.removePackage(this@MainActivity, entry.packageName)
                     renderWhitelistPackages()
                     updateWhitelistModeText(Prefs.isWhitelistEnabled(this@MainActivity))
-                    toast("${entry.appName} (${entry.packageName}) dihapus dari whitelist.")
+                    toast("${entry.appName} dihapus dari daftar pemantauan.")
                 }
             }
 
             row.addView(textCol)
             row.addView(btnRemove)
-
             whitelistPackagesContainer.addView(row)
 
-            val divider = View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                setBackgroundColor(getColor(R.color.color_stroke))
+            if (index < entries.lastIndex) {
+                val divider = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1)
+                    setBackgroundColor(getColor(R.color.color_stroke))
+                }
+                whitelistPackagesContainer.addView(divider)
             }
-            whitelistPackagesContainer.addView(divider)
         }
     }
 
@@ -901,8 +848,8 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 val cb = container.findViewWithTag<CheckBox>("cb")
 
                 val tagLabel = when {
-                    !item.isInstalled -> " [Belum terpasang]"
-                    item.isLikelyFinancial -> " [Bank/E-Wallet]"
+                    !item.isInstalled -> " · Belum terpasang"
+                    item.isLikelyFinancial -> " · Bank/E-Wallet"
                     else -> ""
                 }
                 titleTv.text = "${item.appName}$tagLabel"
@@ -971,11 +918,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             "Masukkan nama package aplikasi Android secara persis.\n\nPackage terblokir terbaru yang terdeteksi:\n• " +
                 blocked.joinToString("\n• ")
         } else {
-            "Masukkan nama package aplikasi Android secara persis (dapat dilihat pada Detail Aplikasi / Diagnostic Center)."
+            "Masukkan nama package aplikasi Android secara persis (dapat dilihat pada Detail Aplikasi / Pusat Diagnostik)."
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Tambah Package Manual ke Whitelist")
+            .setTitle("Tambah Package Manual")
             .setMessage(hintMsg)
             .setView(input)
             .setPositiveButton("Tambahkan") { _, _ ->
@@ -987,31 +934,127 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 val added = Prefs.addPackage(this, pkg)
                 renderWhitelistPackages()
                 updateWhitelistModeText(Prefs.isWhitelistEnabled(this))
-                toast(if (added) "Package '$pkg' ditambahkan tanpa mengubah daftar lain." else "'$pkg' sudah ada di whitelist.")
+                toast(if (added) "Package '$pkg' ditambahkan." else "'$pkg' sudah ada di daftar.")
             }
             .setNegativeButton("Batal", null)
             .show()
     }
 
+    // ──────────────── TAB 4: DIAGNOSTIK & PERANGKAT CONTROLLER ────────────────
+
+    private fun setupDiagnosticsTab() {
+        btnOpenNotifPerm.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        btnRebindService.setOnClickListener {
+            if (!ListenerLifecycleHelper.isPermissionGranted(this)) {
+                toast("Izin Akses Notifikasi belum aktif. Membuka pengaturan...")
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                return@setOnClickListener
+            }
+            val requested = ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = true)
+            loadDiagnosticsTab()
+            toast(
+                if (requested) "Permintaan sambung ulang listener dikirim ke sistem Android."
+                else "Gagal mengirim permintaan sambung ulang."
+            )
+        }
+
+        btnOpenBatteryPerm.setOnClickListener { requestIgnoreBatteryOptimizations() }
+
+        btnOemGuide.setOnClickListener { showOemBackgroundTransparencyDialog() }
+
+        btnOpenDiagnosticCenterMain.setOnClickListener {
+            startActivity(Intent(this, DiagnosticActivity::class.java))
+        }
+
+        btnCopyDeviceId.setOnClickListener {
+            val id = DeviceManager.getDeviceId(this)
+            copyToClipboard("Device ID", id)
+            toast("Device ID disalin.")
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun loadDiagnosticsTab() {
+        val snap = NotificationDiagnostics.getSnapshot(this)
+
+        if (snap.permissionEnabled) {
+            notifPermSubtext.text = "Izin sistem aktif"
+            notifPermSubtext.setTextColor(getColor(R.color.color_emerald_text))
+            btnOpenNotifPerm.text = "Aktif"
+        } else {
+            notifPermSubtext.text = "Izin baca notifikasi belum diberikan"
+            notifPermSubtext.setTextColor(getColor(R.color.color_rose_text))
+            btnOpenNotifPerm.text = "Buka Izin"
+        }
+
+        when {
+            snap.listenerConnected -> {
+                notifListenerConnSubtext.text = "Terhubung ke sistem Android · Siaga menerima notifikasi"
+                notifListenerConnSubtext.setTextColor(getColor(R.color.color_emerald_text))
+            }
+            snap.permissionEnabled -> {
+                notifListenerConnSubtext.text = "Izin aktif namun service belum terikat OS"
+                notifListenerConnSubtext.setTextColor(getColor(R.color.color_amber_text))
+            }
+            else -> {
+                notifListenerConnSubtext.text = "Terputus · Izin Notification Listener mati"
+                notifListenerConnSubtext.setTextColor(getColor(R.color.color_rose_text))
+            }
+        }
+
+        if (snap.batteryOptimizedIgnored) {
+            notifBatterySubtext.text = "Tidak dibatasi OS (Unrestricted)"
+            notifBatterySubtext.setTextColor(getColor(R.color.color_emerald_text))
+            btnOpenBatteryPerm.text = "Optimal"
+        } else {
+            notifBatterySubtext.text = "Dibatasi penghemat daya OS (berisiko tertunda)"
+            notifBatterySubtext.setTextColor(getColor(R.color.color_amber_text))
+            btnOpenBatteryPerm.text = "Atur"
+        }
+
+        // Perangkat info
+        deviceModelText.text = DeviceManager.getDeviceName()
+        deviceOsText.text = DeviceManager.getOsVersion()
+        val deviceId = DeviceManager.getDeviceId(this)
+        deviceIdText.text = if (deviceId.length > 12) {
+            deviceId.take(8) + "••••••••" + deviceId.takeLast(4)
+        } else {
+            deviceId
+        }
+
+        if (Prefs.isDeviceRegistered(this)) {
+            applyStatusPill(deviceRegBadge, "Terdaftar", R.drawable.bg_pill_connected, R.color.color_emerald_text)
+        } else {
+            applyStatusPill(deviceRegBadge, "Belum Sinkron", R.drawable.bg_pill_pending, R.color.color_amber_text)
+        }
+
+        val (battery, charging) = DeviceManager.getBatteryInfo(this)
+        deviceBatteryDetail.text = if (battery >= 0) "$battery% (${if (charging) "Mengisi" else "Baterai"})" else "100%"
+        deviceNetworkDetail.text = DeviceManager.getNetworkType(this)
+    }
+
     private fun showOemBackgroundTransparencyDialog() {
         AlertDialog.Builder(this)
-            .setTitle("Batasan Latar Belakang Android & Panduan OEM")
+            .setTitle("Pengaturan Latar Belakang Perangkat")
             .setMessage(
-                "Android membatasi proses latar belakang demi menghemat baterai. Tidak ada aplikasi pihak ketiga yang dapat menjamin hidup 100% tanpa izin sistem OS.\n\n" +
-                    "Agar NotificationListenerService tidak diputus sistem saat layar kasir mati:\n" +
+                "Sistem Android OEM tertentu membatasi proses latar belakang untuk menghemat baterai.\n\n" +
+                    "Agar NotificationListenerService tetap berjalan stabil:\n" +
                     "1. Pengaturan > Aplikasi > Factqris Forwarder > Baterai > Pilih 'Tidak Dibatasi (Unrestricted)'.\n" +
-                    "2. Xiaomi / POCO / Redmi (MIUI/HyperOS): Aktifkan 'Mulai Otomatis (Autostart)' & kunci aplikasi di Recent Apps.\n" +
+                    "2. Xiaomi / POCO / Redmi: Aktifkan 'Mulai Otomatis (Autostart)' dan kunci di Recent Apps.\n" +
                     "3. Oppo / Realme / Vivo: Izinkan 'Auto-launch' & 'Jalan di Latar Belakang'.\n" +
-                    "4. Samsung (One UI): Keluarkan aplikasi dari daftar 'Sleeping / Deep Sleeping Apps'."
+                    "4. Samsung: Keluarkan aplikasi dari daftar 'Sleeping Apps'."
             )
             .setPositiveButton("Tutup", null)
-            .setNeutralButton("Buka Pengaturan Baterai") { _, _ ->
+            .setNeutralButton("Buka Setelan Baterai") { _, _ ->
                 requestIgnoreBatteryOptimizations()
             }
             .show()
     }
 
-    // ──────────────── TAB 5: SETTINGS & SAFE API KEY REPLACEMENT ────────────────
+    // ──────────────── TAB 5: PENGATURAN CONTROLLER ────────────────
 
     private fun setupSettingsTab() {
         btnToggleRevealLicenseKey.setOnClickListener {
@@ -1030,7 +1073,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnCopyLicenseKey.setOnClickListener {
             val key = Prefs.getLicense(this)
             copyToClipboard("API Key", key, isSensitive = true)
-            toast("API Key disalin ke clipboard secara aman.")
+            toast("API Key disalin ke clipboard.")
         }
 
         btnChangeApiKey.setOnClickListener {
@@ -1041,13 +1084,31 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             val rawUrl = settingsUrlInput.text.toString()
             val url = NotificationDeliveryManager.normalizeBaseUrl(rawUrl)
             if (url.isBlank()) {
-                toast("URL Server tidak valid atau wajib menggunakan protokol HTTPS.")
+                toast("URL Server wajib menggunakan HTTPS yang valid.")
                 return@setOnClickListener
             }
             Prefs.setBaseUrl(this, url)
             settingsUrlInput.setText(Prefs.getBaseUrl(this))
-            toast("URL Server HTTPS berhasil diperbarui.")
+            toast("Server URL berhasil disimpan.")
             ConnectionMonitor.pingServer(this)
+        }
+
+        rowSettingPaymentApps.setOnClickListener {
+            bottomNavigation.selectedItemId = R.id.nav_notifications
+        }
+
+        rowSettingNotifPermission.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        switchKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
+            Prefs.setKeepScreenOn(this, isChecked)
+            applyKeepScreenOn(isChecked)
+            toast(if (isChecked) "Layar kasir tetap menyala diaktifkan" else "Mode layar normal aktif")
+        }
+
+        rowSettingDiagnostics.setOnClickListener {
+            startActivity(Intent(this, DiagnosticActivity::class.java))
         }
 
         btnCheckAppUpdate.setOnClickListener {
@@ -1060,12 +1121,14 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             }
         }
 
+        btnRevokeDevice.setOnClickListener { showRevokeDeviceConfirmation() }
+
         btnLogout.setOnClickListener { showLogoutConfirmation() }
     }
 
     @SuppressLint("SetTextI18n")
     private fun loadSettingsTab() {
-        val store = Prefs.getStoreName(this).ifBlank { "Toko Saya" }
+        val store = Prefs.getStoreName(this).ifBlank { "Merchant" }
         val email = Prefs.getEmail(this).ifBlank { "merchant@qrisjoy.com" }
         val license = Prefs.getLicense(this)
         val valid = Prefs.isSessionValid(this)
@@ -1074,19 +1137,16 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         settingsEmail.text = email
 
         if (valid) {
-            settingsKeyStatusBadge.text = "TERVERIFIKASI"
-            settingsKeyStatusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
-            settingsKeyStatusBadge.setTextColor(getColor(R.color.color_emerald_text))
+            applyStatusPill(settingsKeyStatusBadge, "Terverifikasi", R.drawable.bg_pill_connected, R.color.color_emerald_text)
         } else {
-            settingsKeyStatusBadge.text = "PERLU GANTI KEY (401)"
-            settingsKeyStatusBadge.setBackgroundResource(R.drawable.bg_pill_disconnected)
-            settingsKeyStatusBadge.setTextColor(getColor(R.color.color_rose_text))
+            applyStatusPill(settingsKeyStatusBadge, "Tidak Valid (401)", R.drawable.bg_pill_disconnected, R.color.color_rose_text)
         }
 
         settingsLicenseKeyText.text = if (isLicenseRevealed) license else Prefs.maskLicenseKey(license)
         btnToggleRevealLicenseKey.text = if (isLicenseRevealed) "Sembunyikan" else "Lihat"
         settingsUrlInput.setText(Prefs.getBaseUrl(this))
-        settingsAppVersionText.text = "Factqris Joy ${DeviceManager.getAppVersion(this)} Enterprise"
+        switchKeepScreenOn.isChecked = Prefs.isKeepScreenOn(this)
+        settingsAppVersionText.text = "Factqris Forwarder ${DeviceManager.getAppVersion(this)}"
     }
 
     /**
@@ -1133,7 +1193,6 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnVerifySave.setOnClickListener {
             errorBanner.visibility = View.GONE
 
-            // Parse opsional JSON config {"url":"...","key":"..."}
             var rawInput = inputNewKey.text.toString().trim()
             var candidateUrl = Prefs.getBaseUrl(this)
             var urlChangedFromJson = false
@@ -1181,13 +1240,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 dialog.setCancelable(true)
 
                 if (!result.isValid) {
-                    // Gagalkan TANPA menyentuh key lama, Keystore, maupun offline queue!
                     errorBanner.visibility = View.VISIBLE
                     errorText.text = result.errorMessage + "\n\nAPI Key lama tetap dipertahankan."
                     return@verifyApiKeyAsync
                 }
 
-                // Cek kesesuaian merchant jika sebelumnya merchant_id sudah tersimpan
                 val previousMerchantId = Prefs.getMerchantId(this)
                 if (previousMerchantId.isNotBlank() && previousMerchantId != result.merchantId) {
                     AlertDialog.Builder(this)
@@ -1204,9 +1261,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                                 verification = result
                             )
                         }
-                        .setNegativeButton("Batal") { _, _ ->
-                            // Pertahankan key lama!
-                        }
+                        .setNegativeButton("Batal", null)
                         .show()
                 } else {
                     commitVerifiedApiKey(
@@ -1231,7 +1286,6 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         if (!newUrl.isNullOrBlank()) {
             Prefs.setBaseUrl(this, newUrl)
         }
-        // Simpan key baru via Android Keystore (master key TIDAK dihapus, OfflineQueue TIDAK dihapus!)
         Prefs.setLicense(this, newKey)
         Prefs.setMerchantId(this, verification.merchantId)
         val existingEmail = Prefs.getEmail(this).ifBlank { "Kunci Gateway" }
@@ -1244,7 +1298,6 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         Prefs.appendLog(this, "[$time] API KEY DIGANTI: Terverifikasi untuk ${verification.storeName} (${Prefs.maskLicenseKey(newKey)})")
 
-        // Kuras ulang antrean offline menggunakan key baru bila sebelumnya ada item tertahan
         val pendingCount = OfflineQueue.count(this)
         if (pendingCount > 0) {
             OfflineQueue.requeueAllFailed(this)
@@ -1255,7 +1308,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         isLicenseRevealed = false
         dialog.dismiss()
         loadSettingsTab()
-        loadDevicesTab()
+        loadDiagnosticsTab()
         refreshAllData()
 
         AlertDialog.Builder(this)
@@ -1288,21 +1341,21 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             val res = NotificationDeliveryManager.deliverNotificationWithRetries(
                 context = applicationContext,
                 pkg = "id.dana.test",
-                appName = "DANA (Test QRIS)",
+                appName = "DANA (Uji Transaksi)",
                 sanitizedPayload = dummyText,
                 extractedAmount = 2500L,
                 correlationId = correlationId,
                 idempotencyKey = idempotency
             )
 
-            val msg = "TEST HTTP ${res.httpCode} [${res.status}] | ${res.message}"
+            val msg = "Uji Server HTTP ${res.httpCode} (${res.status})"
             val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            Prefs.appendLog(applicationContext, "[$time] $msg")
+            Prefs.appendLog(applicationContext, "[$time] $msg | ${res.message}")
 
             runOnUiThread {
                 btnQuickTest.isEnabled = true
                 refreshAllData()
-                toast(msg.take(90))
+                toast(msg)
             }
         }
     }
@@ -1312,17 +1365,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     override fun onNetworkChanged(isConnected: Boolean, networkType: String) {
         runOnUiThread {
             if (isConnected) {
-                homeOnlineBadge.text = "ONLINE"
-                homeOnlineBadge.setBackgroundResource(R.drawable.bg_pill_connected)
-                homeOnlineBadge.setTextColor(getColor(R.color.color_emerald_text))
-
+                applyStatusPill(homeOnlineBadge, "Online", R.drawable.bg_pill_connected, R.color.color_emerald_text)
+                homeServerStatusIcon.setColorFilter(getColor(R.color.color_emerald_text))
                 homeServerStatusTitle.text = "Tersambung ($networkType)"
                 homeServerStatusDesc.text = "Koneksi gateway aktif · Siaga memproses mutasi"
             } else {
-                homeOnlineBadge.text = "OFFLINE"
-                homeOnlineBadge.setBackgroundResource(R.drawable.bg_pill_disconnected)
-                homeOnlineBadge.setTextColor(getColor(R.color.color_rose_text))
-
+                applyStatusPill(homeOnlineBadge, "Offline", R.drawable.bg_pill_disconnected, R.color.color_rose_text)
+                homeServerStatusIcon.setColorFilter(getColor(R.color.color_rose_text))
                 homeServerStatusTitle.text = "Perangkat Offline"
                 homeServerStatusDesc.text = "Mutasi disimpan di antrean SQLite lokal"
                 homePingBadge.text = "-- ms"
@@ -1334,7 +1383,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         runOnUiThread {
             if (isSuccess && latencyMs >= 0) {
                 homePingBadge.text = "${latencyMs}ms"
-                homeServerStatusDesc.text = "Latensi respons: ${latencyMs}ms · Gateway beroperasi normal"
+                homeServerStatusDesc.text = "Latensi respons ${latencyMs}ms · Gateway normal"
             } else {
                 homePingBadge.text = "Timeout"
                 homeServerStatusDesc.text = "Server lambat atau tidak merespon"
@@ -1347,7 +1396,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
     private fun showRevokeDeviceConfirmation() {
         AlertDialog.Builder(this)
-            .setTitle("Cabut Hak Akses Perangkat?")
+            .setTitle("Cabut Registrasi Perangkat?")
             .setMessage("Tindakan ini akan menghapus master key Keystore di HP ini, mencabut registrasi dari server gateway, dan membersihkan seluruh riwayat antrean offline.")
             .setPositiveButton("Cabut Sekarang") { _, _ ->
                 toast("Mencabut perangkat dari server...")
@@ -1365,7 +1414,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private fun showLogoutConfirmation() {
         AlertDialog.Builder(this)
             .setTitle("Keluar Akun?")
-            .setMessage("Jika Anda hanya ingin mengganti API Key tanpa keluar akun, gunakan tombol 'Ganti API Key'. Keluar akun akan memutuskan sambungan forwarder dari akun merchant.")
+            .setMessage("Jika hanya ingin mengganti API Key tanpa keluar akun, gunakan tombol 'Ganti API Key'. Keluar akun akan memutuskan forwarder dari akun merchant.")
             .setPositiveButton("Keluar") { _, _ ->
                 Prefs.clearAccount(this)
                 toast("Telah keluar dari akun.")

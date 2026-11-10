@@ -359,6 +359,10 @@ object NotificationDeliveryManager {
             }
         }
 
+        val parsedRef = lastResponse.invoiceRef.ifBlank {
+            ModularPaymentParser.extractTransactionReference(sanitizedPayload)
+        }
+
         if (lastResponse.saved) {
             Prefs.setSessionValid(context, true)
             Prefs.incrementProcessedCount(context)
@@ -368,7 +372,8 @@ object NotificationDeliveryManager {
                 amount = extractedAmount,
                 status = lastResponse.status,
                 snippet = sanitizedPayload,
-                sourceName = appName
+                sourceName = appName,
+                reference = parsedRef
             )
             NotificationDiagnostics.recordSent(
                 context = context,
@@ -408,7 +413,8 @@ object NotificationDeliveryManager {
                 amount = extractedAmount,
                 status = "DELIVERY_FAILED",
                 snippet = sanitizedPayload,
-                sourceName = appName
+                sourceName = appName,
+                reference = parsedRef
             )
             NotificationDiagnostics.recordFailed(
                 context = context,
@@ -490,13 +496,15 @@ object NotificationDeliveryManager {
                     Prefs.incrementProcessedCount(context)
 
                     val amount = ModularPaymentParser.extractAmountDefault(item.payload)
+                    val effectiveRef = resp.invoiceRef.ifBlank { parsedRef }
                     OfflineQueue.recordNotification(
                         context = context,
                         pkg = item.pkg,
                         amount = amount,
                         status = resp.status,
                         snippet = item.payload,
-                        sourceName = appName
+                        sourceName = appName,
+                        reference = effectiveRef
                     )
                     NotificationDiagnostics.recordSent(
                         context = context,

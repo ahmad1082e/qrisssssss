@@ -11,148 +11,156 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="36dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp">
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="32dp"
+        android:paddingBottom="28dp">
 
-        <!-- Fintech Brand Header -->
-        <ImageView
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:contentDescription="@string/app_name"
-            android:src="@drawable/ic_factqris_logo" />
+        <!-- Clean Brand Header -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_pill_neutral"
+            android:gravity="center"
+            android:padding="12dp">
+
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="Logo Factqris Forwarder"
+                android:src="@drawable/ic_factqris_logo" />
+        </LinearLayout>
 
         <TextView
+            style="@style/Factqris.Text.ScreenTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:fontFamily="sans-serif-medium"
-            android:text="Factqris Joy"
-            android:textColor="@color/color_text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:text="Factqris Forwarder"
+            android:textSize="22sp" />
 
         <TextView
+            style="@style/Factqris.Text.RowSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Otomasi Notifikasi &amp; Sinkronisasi Mutasi QRIS"
-            android:textColor="@color/color_text_secondary"
-            android:textSize="13sp" />
+            android:gravity="center"
+            android:text="Otomatisasi notifikasi mutasi QRIS untuk perangkat kasir" />
 
-        <!-- Version Status Pill -->
         <TextView
             android:id="@+id/versionView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_pill_connected"
-            android:paddingStart="12dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="4dp"
-            android:text="v2.1.0 Enterprise"
-            android:textColor="@color/color_emerald_text"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_pill_neutral"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:text="v2.3.0"
+            android:textColor="@color/color_text_muted"
             android:textSize="11sp"
             android:textStyle="bold" />
 
-        <!-- Error Alert Banner -->
+        <!-- Error / Session Alert Banner -->
         <LinearLayout
             android:id="@+id/errorBanner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="20dp"
             android:background="@drawable/bg_pill_disconnected"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="12dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
             android:visibility="gone">
 
             <ImageView
                 android:layout_width="18dp"
                 android:layout_height="18dp"
-                android:contentDescription="Error"
-                android:src="@drawable/ic_alert_circle" />
+                android:src="@drawable/ic_alert_circle"
+                app:tint="@color/color_rose_text" />
 
             <TextView
                 android:id="@+id/statusView"
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:text="Terjadi kesalahan otentikasi."
+                android:layout_marginStart="10dp"
+                android:lineSpacingExtra="2dp"
+                android:text="Pesan error ditampilkan di sini."
                 android:textColor="@color/color_rose_text"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Segmented Tab Selector (Kunci Gateway vs Email & Password) -->
+        <!-- Segmented Auth Method Selector -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_marginTop="20dp"
-            android:background="@drawable/bg_button_outline"
+            android:background="@drawable/bg_segmented_track"
             android:orientation="horizontal"
-            android:padding="3dp">
+            android:padding="4dp">
 
             <Button
                 android:id="@+id/tabKeyButton"
+                style="@style/Factqris.Button.Secondary"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_button_primary"
-                android:text="Kunci Gateway"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:minHeight="36dp"
+                android:text="API Key Gateway"
+                android:textSize="13sp" />
 
             <Button
                 android:id="@+id/tabEmailButton"
+                style="@style/Widget.AppCompat.Button.Borderless"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
-                android:text="Email Akun"
+                android:minHeight="36dp"
+                android:text="Email Merchant"
                 android:textAllCaps="false"
                 android:textColor="@color/color_text_secondary"
-                android:textSize="12sp"
-                android:textStyle="normal" />
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Form Card Container -->
+        <!-- Authentication Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:background="@drawable/bg_card_surface"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:padding="18dp">
 
-            <!-- Server Gateway URL Input -->
             <TextView
+                style="@style/Factqris.Text.SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="SERVER GATEWAY (HTTPS)"
-                android:textColor="@color/color_text_muted"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                android:text="Server URL Gateway" />
 
             <EditText
                 android:id="@+id/urlInput"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="48dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_input_field"
-                android:hint="https://gateway-anda.com"
+                android:hint="https://domain-qris-anda.com"
                 android:inputType="textUri"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:textColor="@color/color_text_primary"
                 android:textColorHint="@color/color_text_muted"
                 android:textSize="13sp" />
 
-            <!-- Tab 1: Kunci Gateway Form -->
+            <!-- Mode 1: API Key -->
             <LinearLayout
                 android:id="@+id/keyContainer"
                 android:layout_width="match_parent"
@@ -161,49 +169,44 @@
                 android:orientation="vertical">
 
                 <TextView
+                    style="@style/Factqris.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="API LICENSE KEY"
-                    android:textColor="@color/color_text_muted"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
+                    android:text="API Key / Kunci Gateway" />
 
                 <EditText
                     android:id="@+id/keyInput"
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="6dp"
                     android:background="@drawable/bg_input_field"
-                    android:hint="fact_live_..."
+                    android:fontFamily="monospace"
+                    android:hint="Masukkan API Key atau tempel JSON config"
                     android:inputType="textNoSuggestions"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
+                    android:maxLines="1"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:textColor="@color/color_text_primary"
                     android:textColorHint="@color/color_text_muted"
                     android:textSize="13sp" />
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    style="@style/Factqris.Text.RowSubtitle"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Kunci lisensi dapat disalin dari Dashboard Web Factqris > Developer &amp; API"
-                    android:textColor="@color/color_text_muted"
-                    android:textSize="11sp" />
+                    android:text="Ambil API Key dari menu Pengaturan Gateway di dashboard web." />
 
                 <Button
                     android:id="@+id/connectKeyButton"
+                    style="@style/Factqris.Button.Primary"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:layout_marginTop="16dp"
-                    android:background="@drawable/bg_button_emerald"
-                    android:text="Sambungkan Perangkat"
-                    android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="18dp"
+                    android:text="Hubungkan Perangkat" />
             </LinearLayout>
 
-            <!-- Tab 2: Email & Password Form -->
+            <!-- Mode 2: Email & Password -->
             <LinearLayout
                 android:id="@+id/emailContainer"
                 android:layout_width="match_parent"
@@ -213,136 +216,145 @@
                 android:visibility="gone">
 
                 <TextView
+                    style="@style/Factqris.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="EMAIL AKUN MERCHANT"
-                    android:textColor="@color/color_text_muted"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
+                    android:text="Email Merchant" />
 
                 <EditText
                     android:id="@+id/emailInput"
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="6dp"
                     android:background="@drawable/bg_input_field"
-                    android:hint="nama@toko.com"
+                    android:hint="merchant@tokoanda.com"
                     android:inputType="textEmailAddress"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
+                    android:maxLines="1"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
                     android:textColor="@color/color_text_primary"
                     android:textColorHint="@color/color_text_muted"
                     android:textSize="13sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="PASSWORD"
-                    android:textColor="@color/color_text_muted"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
-
-                <RelativeLayout
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
-                    android:layout_marginTop="6dp">
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/Factqris.Text.SectionLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Password" />
+
+                    <TextView
+                        android:id="@+id/btnForgotPassword"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="2dp"
+                        android:text="Lupa Password?"
+                        android:textColor="@color/color_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input_field"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="4dp">
 
                     <EditText
                         android:id="@+id/passwordInput"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:background="@drawable/bg_input_field"
-                        android:hint="••••••••"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="Masukkan password akun"
                         android:inputType="textPassword"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="44dp"
+                        android:maxLines="1"
                         android:textColor="@color/color_text_primary"
                         android:textColorHint="@color/color_text_muted"
                         android:textSize="13sp" />
 
                     <ImageView
                         android:id="@+id/btnTogglePassword"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:layout_marginEnd="6dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Tampilkan Password"
-                        android:padding="8dp"
-                        android:src="@drawable/ic_visibility" />
-                </RelativeLayout>
+                        android:contentDescription="Tampilkan atau sembunyikan password"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_visibility"
+                        app:tint="@color/color_text_secondary" />
+                </LinearLayout>
 
                 <Button
                     android:id="@+id/loginEmailButton"
+                    style="@style/Factqris.Button.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:layout_marginTop="16dp"
-                    android:background="@drawable/bg_button_primary"
-                    android:text="Masuk &amp; Sinkronkan"
-                    android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/btnForgotPassword"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="12dp"
-                    android:text="Lupa Password? Buka Dashboard Web"
-                    android:textColor="@color/color_secondary"
-                    android:textSize="12sp" />
+                    android:layout_marginTop="18dp"
+                    android:text="Masuk ke Akun" />
             </LinearLayout>
 
-            <!-- Loading Progress -->
+            <!-- Loading State -->
             <LinearLayout
                 android:id="@+id/loadingLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="14dp"
                 android:gravity="center"
                 android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
                 android:visibility="gone">
 
                 <ProgressBar
                     android:id="@+id/progressBar"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:indeterminateTint="@color/color_secondary" />
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:indeterminate="true" />
 
                 <TextView
                     android:id="@+id/loadingText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:text="Memverifikasi ke server gateway..."
+                    android:text="Memverifikasi koneksi server..."
                     android:textColor="@color/color_text_secondary"
-                    android:textSize="12sp" />
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Security Footer Badge -->
+        <!-- Security Note -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:gravity="center"
+            android:layout_marginTop="18dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:contentDescription="Keystore"
-                android:src="@drawable/ic_shield_check" />
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:src="@drawable/ic_lock"
+                app:tint="@color/color_text_muted" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="Enkripsi Hardware Android Keystore (AES-256 GCM)"
+                android:text="Terenkripsi HTTPS dan Android Keystore"
                 android:textColor="@color/color_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>

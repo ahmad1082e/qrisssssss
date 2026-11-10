@@ -134,20 +134,22 @@ class LoginActivity : AppCompatActivity() {
 
     private fun switchTab(isKeyTab: Boolean) {
         errorBanner.visibility = View.GONE
+        val activeColor = getColor(R.color.color_button_primary_text)
+        val inactiveColor = getColor(R.color.color_text_secondary)
         if (isKeyTab) {
             keyContainer.visibility = View.VISIBLE
             emailContainer.visibility = View.GONE
             tabKeyButton.setBackgroundResource(R.drawable.bg_button_primary)
-            tabKeyButton.setTextColor(0xFFFFFFFF.toInt())
+            tabKeyButton.setTextColor(activeColor)
             tabEmailButton.setBackgroundColor(0)
-            tabEmailButton.setTextColor(getColor(R.color.color_text_secondary))
+            tabEmailButton.setTextColor(inactiveColor)
         } else {
             keyContainer.visibility = View.GONE
             emailContainer.visibility = View.VISIBLE
             tabEmailButton.setBackgroundResource(R.drawable.bg_button_primary)
-            tabEmailButton.setTextColor(0xFFFFFFFF.toInt())
+            tabEmailButton.setTextColor(activeColor)
             tabKeyButton.setBackgroundColor(0)
-            tabKeyButton.setTextColor(getColor(R.color.color_text_secondary))
+            tabKeyButton.setTextColor(inactiveColor)
         }
     }
 
@@ -344,7 +346,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun checkVersion() {
         val local = appVersion()
-        versionView.text = "v$local Enterprise"
+        versionView.text = "v$local"
         val base = Prefs.getBaseUrl(this).trimEnd('/')
         if (!DeliveryResponseParser.isAllowedGatewayUrl(base)) return
         thread {
@@ -357,10 +359,10 @@ class LoginActivity : AppCompatActivity() {
                     if (res.isSuccessful) (res.body?.string() ?: "") else ""
                 }
                 val server = JSONObject(body).optString("version", "?")
-                if (server == local) "v$local (Terkini)"
-                else "v$local (Tersedia v$server)"
+                if (server == local) "v$local · Terkini"
+                else "v$local · Tersedia v$server"
             } catch (_: Exception) {
-                "v$local Enterprise"
+                "v$local"
             }
             runOnUiThread { versionView.text = text }
         }

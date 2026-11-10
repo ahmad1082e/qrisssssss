@@ -558,3 +558,50 @@ test("16. DiagnosticActivity includes all 10 telemetry fields and filter reason 
     assert.ok(diagXml.includes(`@+id/${id}`), `Missing diagnostic telemetry view ${id}`);
   }
 });
+
+test("17. Android UI redesign preserves dashboard telemetry, unified history formatter, DayNight parity, and DB v6 reference column", async () => {
+  const { readFileSync } = await import("node:fs");
+  const bottomNav = readFileSync("android-app/app/src/main/res/menu/bottom_nav_menu.xml", "utf8");
+  for (const label of ["Dashboard", "Riwayat", "Aplikasi", "Diagnostik", "Pengaturan"]) {
+    assert.ok(bottomNav.includes(`android:title="${label}"`), `Missing bottom nav label ${label}`);
+  }
+
+  const mainXml = readFileSync("android-app/app/src/main/res/layout/activity_main.xml", "utf8");
+  for (const id of [
+    "homeServerStatusTitle",
+    "homeListenerBadge",
+    "homeApiKeyBadge",
+    "homeAutoDetectBadge",
+    "metricSuccessToday",
+    "metricPendingCount",
+    "homeLastDetectedText",
+    "rowSettingPaymentApps",
+    "rowSettingNotifPermission",
+    "rowSettingDiagnostics",
+  ]) {
+    assert.ok(mainXml.includes(`@+id/${id}`), `Missing required main UI view ${id}`);
+  }
+
+  const itemXml = readFileSync("android-app/app/src/main/res/layout/item_notification_history.xml", "utf8");
+  for (const id of ["itemSourceBadge", "itemTimeText", "itemStatusBadge", "itemAmountText", "itemRefText"]) {
+    assert.ok(itemXml.includes(`@+id/${id}`), `Missing history item view ${id}`);
+  }
+
+  const formatterKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/TransactionUiFormatter.kt", "utf8");
+  assert.ok(formatterKt.includes('badgeLabel = "Berhasil"'));
+  assert.ok(formatterKt.includes('badgeLabel = "Menunggu"'));
+  assert.ok(formatterKt.includes('badgeLabel = "Gagal"'));
+
+  const adapterKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/NotificationHistoryAdapter.kt", "utf8");
+  const mainKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/MainActivity.kt", "utf8");
+  assert.ok(adapterKt.includes("TransactionUiFormatter.bindHistoryCard"));
+  assert.ok(mainKt.includes("TransactionUiFormatter.bindHistoryCard"));
+
+  const queueKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/OfflineQueue.kt", "utf8");
+  assert.ok(queueKt.includes('SQLiteOpenHelper(context, "factqris_forwarder.db", null, 6)'));
+  assert.ok(queueKt.includes("ALTER TABLE notification_history ADD COLUMN reference TEXT"));
+
+  const lightColors = [...readFileSync("android-app/app/src/main/res/values/colors.xml", "utf8").matchAll(/<color name="([^"]+)">/g)].map((m) => m[1]);
+  const darkColors = [...readFileSync("android-app/app/src/main/res/values-night/colors.xml", "utf8").matchAll(/<color name="([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(lightColors.sort(), darkColors.sort());
+});

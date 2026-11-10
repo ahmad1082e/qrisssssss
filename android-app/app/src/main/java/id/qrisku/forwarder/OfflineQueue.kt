@@ -2,6 +2,7 @@ package id.qrisku.forwarder
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
@@ -34,7 +35,8 @@ data class NotificationHistoryItem(
     val amount: Long,
     val status: String,
     val snippet: String,
-    val sourceName: String
+    val sourceName: String,
+    val reference: String = ""
 )
 
 /**
@@ -74,7 +76,7 @@ data class TodayMetricsBreakdown(
 )
 
 class OfflineQueueHelper(context: Context) :
-    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 5) {
+    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 6) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -103,7 +105,8 @@ class OfflineQueueHelper(context: Context) :
                 amount INTEGER NOT NULL DEFAULT 0,
                 status TEXT NOT NULL,
                 snippet TEXT NOT NULL,
-                source_name TEXT NOT NULL
+                source_name TEXT NOT NULL,
+                reference TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
@@ -153,7 +156,8 @@ class OfflineQueueHelper(context: Context) :
                     amount INTEGER NOT NULL DEFAULT 0,
                     status TEXT NOT NULL,
                     snippet TEXT NOT NULL,
-                    source_name TEXT NOT NULL
+                    source_name TEXT NOT NULL,
+                    reference TEXT NOT NULL DEFAULT ''
                 )
                 """.trimIndent()
             )
@@ -203,6 +207,11 @@ class OfflineQueueHelper(context: Context) :
             // Hapus plaintext API key yang mungkin tersisa di antrean versi lama tanpa menghapus mutasi
             try {
                 db.execSQL("UPDATE pending_notifications SET license = '' WHERE license != ''")
+            } catch (_: Exception) {}
+        }
+        if (oldVersion < 6) {
+            try {
+                db.execSQL("ALTER TABLE notification_history ADD COLUMN reference TEXT NOT NULL DEFAULT ''")
             } catch (_: Exception) {}
         }
     }
@@ -410,7 +419,8 @@ object OfflineQueue {
         amount: Long,
         status: String,
         snippet: String,
-        sourceName: String
+        sourceName: String,
+        reference: String = ""
     ) {
         try {
             val db = getDb(context)
@@ -421,15 +431,43 @@ object OfflineQueue {
                 put("status", status)
                 put("snippet", snippet.take(180))
                 put("source_name", sourceName.take(60))
+                put("reference", reference.take(80))
             }
             db.insert("notification_history", null, cv)
             db.execSQL("DELETE FROM notification_history WHERE id NOT IN (SELECT id FROM notification_history ORDER BY id DESC LIMIT 200)")
         } catch (_: Exception) {}
     }
 
+    private fun readHistoryCursor(c: Cursor): List<NotificationHistoryItem> {
+        val list = mutableListOf<NotificationHistoryItem>()
+        val idIdx = c.getColumnIndexOrThrow("id")
+        val tsIdx = c.getColumnIndexOrThrow("timestamp")
+        val pkgIdx = c.getColumnIndexOrThrow("pkg")
+        val amtIdx = c.getColumnIndexOrThrow("amount")
+        val stIdx = c.getColumnIndexOrThrow("status")
+        val snpIdx = c.getColumnIndexOrThrow("snippet")
+        val srcIdx = c.getColumnIndexOrThrow("source_name")
+        val refIdx = c.getColumnIndex("reference")
+
+        while (c.moveToNext()) {
+            list.add(
+                NotificationHistoryItem(
+                    id = c.getLong(idIdx),
+                    timestamp = c.getLong(tsIdx),
+                    pkg = c.getString(pkgIdx),
+                    amount = c.getLong(amtIdx),
+                    status = c.getString(stIdx),
+                    snippet = c.getString(snpIdx),
+                    sourceName = c.getString(srcIdx),
+                    reference = if (refIdx >= 0) (c.getString(refIdx) ?: "") else ""
+                )
+            )
+        }
+        return list
+    }
+
     @Synchronized
     fun getNotificationHistory(context: Context, limit: Int = 50): List<NotificationHistoryItem> {
-        val list = mutableListOf<NotificationHistoryItem>()
         try {
             val db = getDb(context)
             val cursor = db.query(
@@ -443,30 +481,10 @@ object OfflineQueue {
                 limit.toString()
             )
             cursor.use { c ->
-                val idIdx = c.getColumnIndexOrThrow("id")
-                val tsIdx = c.getColumnIndexOrThrow("timestamp")
-                val pkgIdx = c.getColumnIndexOrThrow("pkg")
-                val amtIdx = c.getColumnIndexOrThrow("amount")
-                val stIdx = c.getColumnIndexOrThrow("status")
-                val snpIdx = c.getColumnIndexOrThrow("snippet")
-                val srcIdx = c.getColumnIndexOrThrow("source_name")
-
-                while (c.moveToNext()) {
-                    list.add(
-                        NotificationHistoryItem(
-                            id = c.getLong(idIdx),
-                            timestamp = c.getLong(tsIdx),
-                            pkg = c.getString(pkgIdx),
-                            amount = c.getLong(amtIdx),
-                            status = c.getString(stIdx),
-                            snippet = c.getString(snpIdx),
-                            sourceName = c.getString(srcIdx)
-                        )
-                    )
-                }
+                return readHistoryCursor(c)
             }
         } catch (_: Exception) {}
-        return list
+        return emptyList()
     }
 
     // ──────────────── RIWAYAT DIAGNOSTIK (NON-SENSITIF) ────────────────
@@ -693,7 +711,6 @@ object OfflineQueue {
         dateFilter: String = "ALL",
         limit: Int = 100
     ): List<NotificationHistoryItem> {
-        val list = mutableListOf<NotificationHistoryItem>()
         try {
             val db = getDb(context)
             val whereClauses = mutableListOf<String>()
@@ -701,7 +718,9 @@ object OfflineQueue {
 
             if (query.trim().isNotEmpty()) {
                 val q = "%${query.trim()}%"
-                whereClauses.add("(snippet LIKE ? OR source_name LIKE ? OR pkg LIKE ?)")
+                whereClauses.add("(snippet LIKE ? OR source_name LIKE ? OR pkg LIKE ? OR reference LIKE ? OR CAST(amount AS TEXT) LIKE ?)")
+                args.add(q)
+                args.add(q)
                 args.add(q)
                 args.add(q)
                 args.add(q)
@@ -709,22 +728,19 @@ object OfflineQueue {
 
             when (statusFilter.uppercase()) {
                 "SUCCESS", "MATCHED" -> {
-                    whereClauses.add("(status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%' OR status LIKE '%EVENT_RECEIVED%')")
+                    whereClauses.add("(status LIKE '%MATCHED%' OR status LIKE '%LUNAS%' OR status LIKE '%SUCCESS%' OR status LIKE '%EVENT_RECEIVED%' OR status LIKE '%DELIVERED%')")
                 }
                 "QUEUED", "PENDING" -> {
-                    whereClauses.add("(status LIKE '%QUEUED%' OR status LIKE '%PENDING%' OR status LIKE '%SENDING%')")
+                    whereClauses.add("(status LIKE '%QUEUED%' OR status LIKE '%PENDING%' OR status LIKE '%SENDING%' OR status LIKE '%NEEDS%' OR status LIKE '%REVIEW%')")
                 }
-                "ERROR", "FAILED" -> {
-                    whereClauses.add("(status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%')")
+                "ERROR", "FAILED", "IGNORED" -> {
+                    whereClauses.add("(status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%' OR status LIKE '%UNMATCHED%' OR status LIKE '%IGNORED%')")
                 }
                 "UNMATCHED" -> {
                     whereClauses.add("status LIKE '%UNMATCHED%'")
                 }
                 "NEEDS_VERIFICATION", "REVIEW" -> {
                     whereClauses.add("(status LIKE '%NEEDS%' OR status LIKE '%REVIEW%')")
-                }
-                "IGNORED" -> {
-                    whereClauses.add("(status LIKE '%IGNORED%' OR status LIKE '%UNMATCHED%')")
                 }
             }
 
@@ -768,29 +784,9 @@ object OfflineQueue {
             )
 
             cursor.use { c ->
-                val idIdx = c.getColumnIndexOrThrow("id")
-                val tsIdx = c.getColumnIndexOrThrow("timestamp")
-                val pkgIdx = c.getColumnIndexOrThrow("pkg")
-                val amtIdx = c.getColumnIndexOrThrow("amount")
-                val stIdx = c.getColumnIndexOrThrow("status")
-                val snpIdx = c.getColumnIndexOrThrow("snippet")
-                val srcIdx = c.getColumnIndexOrThrow("source_name")
-
-                while (c.moveToNext()) {
-                    list.add(
-                        NotificationHistoryItem(
-                            id = c.getLong(idIdx),
-                            timestamp = c.getLong(tsIdx),
-                            pkg = c.getString(pkgIdx),
-                            amount = c.getLong(amtIdx),
-                            status = c.getString(stIdx),
-                            snippet = c.getString(snpIdx),
-                            sourceName = c.getString(srcIdx)
-                        )
-                    )
-                }
+                return readHistoryCursor(c)
             }
         } catch (_: Exception) {}
-        return list
+        return emptyList()
     }
 }

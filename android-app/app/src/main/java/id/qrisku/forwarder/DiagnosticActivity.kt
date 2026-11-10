@@ -15,6 +15,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -35,7 +36,7 @@ import java.util.Locale
  */
 class DiagnosticActivity : AppCompatActivity() {
 
-    private lateinit var btnDiagBack: Button
+    private lateinit var btnDiagBack: View
     private lateinit var diagRootCauseContainer: LinearLayout
     private lateinit var btnDiagTestListener: Button
     private lateinit var btnDiagRefresh: Button

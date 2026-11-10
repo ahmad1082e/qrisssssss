@@ -1,58 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@color/color_surface"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="20dp">
 
     <TextView
+        style="@style/Factqris.Text.RowTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Pilih Aplikasi Terpasang"
-        android:textColor="@color/color_text_primary"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:text="Pilih Aplikasi Pembayaran"
+        android:textSize="17sp" />
 
     <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="Menampilkan nama aplikasi &amp; package name aktual via PackageManager."
-        android:textColor="@color/color_text_secondary"
-        android:textSize="11sp" />
-
-    <EditText
-        android:id="@+id/pickerSearchInput"
+        style="@style/Factqris.Text.RowSubtitle"
         android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:layout_marginTop="10dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Centang aplikasi bank atau e-wallet terpasang yang notifikasinya ingin diteruskan otomatis." />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="14dp"
         android:background="@drawable/bg_input_field"
-        android:hint="Cari nama bank, e-wallet, atau package..."
-        android:inputType="text"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:textColor="@color/color_text_primary"
-        android:textColorHint="@color/color_text_muted"
-        android:textSize="12sp" />
+        android:paddingEnd="12dp">
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:src="@drawable/ic_search"
+            app:tint="@color/color_text_muted" />
+
+        <EditText
+            android:id="@+id/pickerSearchInput"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="Cari nama atau package..."
+            android:inputType="text"
+            android:maxLines="1"
+            android:textColor="@color/color_text_primary"
+            android:textColorHint="@color/color_text_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <ListView
         android:id="@+id/pickerAppsListView"
         android:layout_width="match_parent"
         android:layout_height="340dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="12dp"
         android:divider="@color/color_stroke"
-        android:dividerHeight="1dp" />
+        android:dividerHeight="1dp"
+        android:scrollbars="vertical" />
 
     <Button
         android:id="@+id/btnClosePicker"
+        style="@style/Factqris.Button.Secondary"
         android:layout_width="match_parent"
-        android:layout_height="42dp"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/bg_button_primary"
-        android:text="Selesai"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        android:layout_height="48dp"
+        android:layout_marginTop="14dp"
+        android:text="Selesai" />
 </LinearLayout>
