@@ -16,10 +16,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -249,7 +249,7 @@ class LoginActivity : AppCompatActivity() {
         }
         val base = baseUrl()
         if (base.isBlank()) {
-            showError("Silakan isi URL Server Gateway terlebih dahulu.")
+            showError("Silakan isi URL Server Gateway HTTPS yang valid terlebih dahulu.")
             return
         }
 
@@ -268,20 +268,17 @@ class LoginActivity : AppCompatActivity() {
             var message: String
             var ok = false
             try {
-                val conn = (URL("$base/api/public/app/login").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    doOutput = true
-                    connectTimeout = 20000
-                    readTimeout = 20000
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
+                val jsonMedia = "application/json; charset=utf-8".toMediaType()
+                val req = Request.Builder()
+                    .url("$base/api/public/app/login")
+                    .post(payload.toRequestBody(jsonMedia))
+                    .header("Content-Type", "application/json")
+                    .header("Bypassed-Tunnel-Reminder", "true")
+                    .build()
+
+                val (code, body) = ApiClient.client.newCall(req).execute().use { res ->
+                    res.code to (res.body?.string() ?: "")
                 }
-                conn.outputStream.use { it.write(payload.toByteArray()) }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val body = stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
-                conn.disconnect()
 
                 val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
                 if (code in 200..299 && json.optString("license_key").isNotBlank()) {
@@ -349,18 +346,16 @@ class LoginActivity : AppCompatActivity() {
         val local = appVersion()
         versionView.text = "v$local Enterprise"
         val base = Prefs.getBaseUrl(this).trimEnd('/')
-        if (base.isBlank()) return
+        if (!DeliveryResponseParser.isAllowedGatewayUrl(base)) return
         thread {
             val text = try {
-                val conn = (URL("$base/api/public/app-version").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 12000
-                    readTimeout = 12000
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
+                val req = Request.Builder()
+                    .url("$base/api/public/app-version")
+                    .header("Bypassed-Tunnel-Reminder", "true")
+                    .build()
+                val body = ApiClient.client.newCall(req).execute().use { res ->
+                    if (res.isSuccessful) (res.body?.string() ?: "") else ""
                 }
-                val body = conn.inputStream.bufferedReader().use(BufferedReader::readText)
-                conn.disconnect()
                 val server = JSONObject(body).optString("version", "?")
                 if (server == local) "v$local (Terkini)"
                 else "v$local (Tersedia v$server)"

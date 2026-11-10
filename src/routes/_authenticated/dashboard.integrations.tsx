@@ -63,7 +63,9 @@ import {
   getWorkspace,
   listApiKeys,
   listWebhookDeliveries,
+  revealWebhookSecret,
   revokeApiKey,
+  rotateWebhookSecret,
   saveWebhookUrl,
   testWebhook,
   type ApiKeyItem,
@@ -158,6 +160,8 @@ function DeveloperPortalPage() {
   const createKeyFn = useServerFn(createApiKey);
   const revokeKeyFn = useServerFn(revokeApiKey);
   const saveWebhook = useServerFn(saveWebhookUrl);
+  const revealWhSecretFn = useServerFn(revealWebhookSecret);
+  const rotateWhSecretFn = useServerFn(rotateWebhookSecret);
   const pingWebhookFn = useServerFn(testWebhook);
   const runPlayground = useServerFn(executePlaygroundRequest);
 
@@ -175,6 +179,7 @@ function DeveloperPortalPage() {
 
   // Webhook States
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [revealedWebhookSecret, setRevealedWebhookSecret] = useState<string | null>(null);
   const [copiedSignatureSecret, setCopiedSignatureSecret] = useState(false);
   const [webhookTestEvent, setWebhookTestEvent] = useState<
     "invoice.paid" | "invoice.pending" | "invoice.expired"
@@ -378,7 +383,7 @@ function DeveloperPortalPage() {
     );
   }
 
-  const { apiKey, webhookSecret } = workspace.data!;
+  const { apiKey, webhookSecretMasked, hasWebhookSecret } = workspace.data!;
   const allKeys = apiKeys.data ?? [];
   const filteredKeys = allKeys.filter((k) => {
     if (keyFilter === "ALL") return true;
@@ -1156,34 +1161,85 @@ func main() {
                 </div>
               </div>
 
-              {/* Webhook Signature Secret */}
-              {webhookSecret && (
-                <div className="space-y-1.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <div className="flex items-center justify-between max-w-2xl">
+              {/* Webhook Signature Secret (Dimuat secara eksplisit, tidak diekspos pada polling latar belakang) */}
+              {hasWebhookSecret && (
+                <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2 max-w-2xl">
                     <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
                       Webhook Signature Secret (HMAC-SHA256)
                     </Label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(webhookSecret);
-                        setCopiedSignatureSecret(true);
-                        toast.success("Secret signature disalin!");
-                        setTimeout(() => setCopiedSignatureSecret(false), 2000);
-                      }}
-                      className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
-                    >
-                      {copiedSignatureSecret ? (
-                        <Check className="size-3" />
-                      ) : (
-                        <Copy className="size-3" />
-                      )}
-                      <span>{copiedSignatureSecret ? "Tersalin" : "Salin Secret"}</span>
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (revealedWebhookSecret) {
+                            setRevealedWebhookSecret(null);
+                            return;
+                          }
+                          try {
+                            const res = await revealWhSecretFn({});
+                            setRevealedWebhookSecret(res.webhookSecret);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Gagal memuat secret.");
+                          }
+                        }}
+                        className="text-[11px] text-slate-600 dark:text-slate-300 hover:underline"
+                      >
+                        {revealedWebhookSecret ? "Sembunyikan" : "Tampilkan"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const sec =
+                              revealedWebhookSecret || (await revealWhSecretFn({})).webhookSecret;
+                            if (!sec) return;
+                            setRevealedWebhookSecret(sec);
+                            void navigator.clipboard.writeText(sec);
+                            setCopiedSignatureSecret(true);
+                            toast.success("Secret signature disalin!");
+                            setTimeout(() => setCopiedSignatureSecret(false), 2000);
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Gagal menyalin secret.");
+                          }
+                        }}
+                        className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                      >
+                        {copiedSignatureSecret ? (
+                          <Check className="size-3" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                        <span>{copiedSignatureSecret ? "Tersalin" : "Salin Secret"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (
+                            !window.confirm(
+                              "Putar webhook secret baru? Sistem toko Anda harus segera diperbarui dengan secret baru.",
+                            )
+                          ) {
+                            return;
+                          }
+                          try {
+                            const rotated = await rotateWhSecretFn({});
+                            setRevealedWebhookSecret(rotated.webhookSecret);
+                            void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+                            toast.success("Webhook signature secret baru telah diterbitkan.");
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Gagal memutar secret.");
+                          }
+                        }}
+                        className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline"
+                      >
+                        Putar Secret
+                      </button>
+                    </div>
                   </div>
                   <Input
                     readOnly
-                    value={webhookSecret}
+                    value={revealedWebhookSecret || webhookSecretMasked || "••••••••••••••••"}
                     className="text-xs font-mono h-9 max-w-2xl bg-slate-50 dark:bg-slate-950"
                   />
                   <p className="text-[11px] text-slate-500 max-w-2xl">

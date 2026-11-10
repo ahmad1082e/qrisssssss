@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { validateAndSanitizeLogoPayload, validateSafeHttpsUrl } from "@/lib/security.server";
 
 export type CheckoutBranding = {
   logoUrl: string;
@@ -97,7 +98,7 @@ export async function getBrandingForMerchant(merchantId: string): Promise<Checko
     const parsed = JSON.parse(text) as Partial<CheckoutBranding>;
 
     return {
-      logoUrl: typeof parsed.logoUrl === "string" ? stripHtml(parsed.logoUrl) : DEFAULT_BRANDING.logoUrl,
+      logoUrl: typeof parsed.logoUrl === "string" ? validateSafeHttpsUrl(parsed.logoUrl) : DEFAULT_BRANDING.logoUrl,
       brandColor:
         typeof parsed.brandColor === "string" && isValidHexColor(parsed.brandColor)
           ? parsed.brandColor
@@ -134,7 +135,7 @@ export async function saveBrandingForMerchant(
   await ensureBrandingBucket();
 
   const sanitized: CheckoutBranding = {
-    logoUrl: stripHtml(branding.logoUrl || ""),
+    logoUrl: validateSafeHttpsUrl(branding.logoUrl || ""),
     brandColor: isValidHexColor(branding.brandColor) ? branding.brandColor : DEFAULT_BRANDING.brandColor,
     checkoutHeadline: stripHtml(branding.checkoutHeadline || DEFAULT_BRANDING.checkoutHeadline),
     paymentDescription: stripHtml(branding.paymentDescription || DEFAULT_BRANDING.paymentDescription),
@@ -175,12 +176,19 @@ export async function uploadLogoToStorage(
 
   // Clean base64 string
   const cleanBase64 = base64Data.replace(/^data:image\/[a-z+]+;base64,/, "");
-  const buffer = Buffer.from(cleanBase64, "base64");
+  const rawBuffer = Buffer.from(cleanBase64, "base64");
 
   // Validate size
-  if (buffer.length > MAX_LOGO_BYTES) {
+  if (rawBuffer.length > MAX_LOGO_BYTES) {
     throw new Error("Ukuran gambar melebihi batas maksimal 2 MB.");
   }
+
+  // Validate binary header signatures and sanitize active SVG payloads
+  const imgCheck = validateAndSanitizeLogoPayload(rawBuffer, mimeType);
+  if (!imgCheck.ok) {
+    throw new Error(imgCheck.reason || "File gambar tidak valid.");
+  }
+  const buffer = imgCheck.sanitizedBuffer;
 
   // Derive file extension
   let ext = "png";

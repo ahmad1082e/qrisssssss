@@ -59,7 +59,7 @@ function AuthPage() {
         return "Metode login ini belum diaktifkan di sistem.";
       }
       if (msg.includes("Failed to fetch") || msg.includes("fetch failed")) {
-        return "Gagal terhubung ke server Supabase. Pastikan URL Supabase di file .env atau Vercel sudah diisi dengan benar dan proyek Supabase Anda aktif.";
+        return "Gagal terhubung ke server autentikasi. Silakan periksa koneksi internet dan coba lagi.";
       }
       if (msg.includes("Invalid login credentials")) {
         return "Email atau password salah, atau akun belum terdaftar.";
@@ -134,6 +134,12 @@ function AuthPage() {
   async function handleRegister(event: React.FormEvent) {
     event.preventDefault();
     setRegError(null);
+    if (regPassword.length < 8) {
+      const msg = "Password pendaftaran minimal 8 karakter untuk keamanan akun.";
+      setRegError(msg);
+      toast.error(msg);
+      return;
+    }
     if (regPassword !== regConfirm) {
       const msg = "Konfirmasi password belum sama.";
       setRegError(msg);
@@ -361,10 +367,10 @@ function AuthPage() {
                   id="registerPassword"
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   autoComplete="new-password"
                   className="field-input"
-                  placeholder="Minimal 6 karakter"
+                  placeholder="Minimal 8 karakter"
                   value={regPassword}
                   onChange={(event) => setRegPassword(event.target.value)}
                 />
@@ -380,7 +386,7 @@ function AuthPage() {
                   id="registerConfirm"
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   autoComplete="new-password"
                   className="field-input"
                   placeholder="••••••••"

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { signPayload } from "@/lib/keys.server";
+import { validateWebhookUrl } from "@/lib/security.server";
 
 export type WebhookInvoice = {
   id: string;
@@ -30,6 +31,20 @@ export async function deliverInvoiceWebhook(
 
   if (!key?.webhook_url) return;
 
+  const urlCheck = await validateWebhookUrl(key.webhook_url);
+  if (!urlCheck.safe) {
+    await supabaseAdmin.from("webhook_deliveries").insert({
+      merchant_id: merchantId,
+      invoice_id: invoice.id,
+      target_url: key.webhook_url,
+      attempt: 1,
+      response_status: null,
+      response_body: `Diblokir pemeriksaan keamanan: ${urlCheck.reason || "URL tidak diizinkan"}`,
+      succeeded: false,
+    });
+    return;
+  }
+
   const timestamp = new Date().toISOString();
   const event = invoice.status === "PAID" ? "invoice.paid" : "invoice.updated";
 
@@ -56,6 +71,7 @@ export async function deliverInvoiceWebhook(
     try {
       const response = await fetch(key.webhook_url, {
         method: "POST",
+        redirect: "error",
         headers: {
           "content-type": "application/json",
           "user-agent": "QRIS-Gateway-Webhook/2.0",

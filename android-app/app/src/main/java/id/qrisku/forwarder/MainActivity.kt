@@ -2,6 +2,7 @@ package id.qrisku.forwarder
 
 import android.annotation.SuppressLint
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -1027,8 +1029,8 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
         btnCopyLicenseKey.setOnClickListener {
             val key = Prefs.getLicense(this)
-            copyToClipboard("API Key", key)
-            toast("API Key disalin ke clipboard.")
+            copyToClipboard("API Key", key, isSensitive = true)
+            toast("API Key disalin ke clipboard secara aman.")
         }
 
         btnChangeApiKey.setOnClickListener {
@@ -1036,13 +1038,15 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
 
         btnSaveServerUrl.setOnClickListener {
-            val url = NotificationDeliveryManager.normalizeBaseUrl(settingsUrlInput.text.toString())
+            val rawUrl = settingsUrlInput.text.toString()
+            val url = NotificationDeliveryManager.normalizeBaseUrl(rawUrl)
             if (url.isBlank()) {
-                toast("URL Server tidak boleh kosong.")
+                toast("URL Server tidak valid atau wajib menggunakan protokol HTTPS.")
                 return@setOnClickListener
             }
             Prefs.setBaseUrl(this, url)
-            toast("URL Server berhasil diperbarui.")
+            settingsUrlInput.setText(Prefs.getBaseUrl(this))
+            toast("URL Server HTTPS berhasil diperbarui.")
             ConnectionMonitor.pingServer(this)
         }
 
@@ -1143,7 +1147,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                         rawInput = parsedKey
                     }
                     if (parsedUrl.isNotBlank()) {
-                        candidateUrl = NotificationDeliveryManager.normalizeBaseUrl(parsedUrl)
+                        val safeParsedUrl = NotificationDeliveryManager.normalizeBaseUrl(parsedUrl)
+                        if (safeParsedUrl.isBlank()) {
+                            errorBanner.visibility = View.VISIBLE
+                            errorText.text = "URL server dari konfigurasi JSON wajib memakai HTTPS yang aman."
+                            return@setOnClickListener
+                        }
+                        candidateUrl = safeParsedUrl
                         urlChangedFromJson = true
                     }
                 } catch (_: Exception) {}
@@ -1409,9 +1419,14 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
-    private fun copyToClipboard(label: String, text: String) {
+    private fun copyToClipboard(label: String, text: String, isSensitive: Boolean = false) {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText(label, text)
+        if (isSensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
         clipboard.setPrimaryClip(clip)
     }
 

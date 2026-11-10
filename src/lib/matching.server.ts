@@ -367,7 +367,7 @@ export async function ingestNotification(
       amount: null,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Notifikasi OTP/keamanan ditolak dan tidak disimpan mentah.",
+      reason: error ? `Gagal menyimpan mutasi ke server.` : "Notifikasi OTP/keamanan ditolak dan tidak disimpan mentah.",
     });
   }
 
@@ -390,7 +390,7 @@ export async function ingestNotification(
       amount: null,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Notifikasi transaksi gagal/batal tidak dapat melunaskan invoice.",
+      reason: error ? `Gagal menyimpan mutasi ke server.` : "Notifikasi transaksi gagal/batal tidak dapat melunaskan invoice.",
     });
   }
 
@@ -413,7 +413,7 @@ export async function ingestNotification(
       amount: null,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Notifikasi promosi/marketing diabaikan.",
+      reason: error ? `Gagal menyimpan mutasi ke server.` : "Notifikasi promosi/marketing diabaikan.",
     };
   }
 
@@ -436,7 +436,7 @@ export async function ingestNotification(
       amount: null,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Transaksi uang keluar terdeteksi, bukan pembayaran masuk.",
+      reason: error ? `Gagal menyimpan mutasi ke server.` : "Transaksi uang keluar terdeteksi, bukan pembayaran masuk.",
     };
   }
 
@@ -460,7 +460,7 @@ export async function ingestNotification(
       amount: null,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Nominal mutasi tidak terbaca dari notifikasi.",
+      reason: error ? `Gagal menyimpan mutasi ke server.` : "Nominal mutasi tidak terbaca dari notifikasi.",
     };
   }
 
@@ -514,7 +514,7 @@ export async function ingestNotification(
       amount,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Teks tidak mengindikasikan mutasi uang masuk yang sah.",
+      reason: error ? `Gagal menyimpan mutasi ke server.` : "Teks tidak mengindikasikan mutasi uang masuk yang sah.",
     };
   }
 
@@ -534,17 +534,40 @@ export async function ingestNotification(
     console.error(`[INGEST][${correlationId}] Database error saat cek duplikasi:`, dupCheckErr);
   }
 
-  if (existingDuplicate) {
+  // Cegah replay attack memakai referensi bank / RRN yang sudah pernah melunaskan pesanan (24 jam terakhir)
+  let priorRefUsed: { id: string; matched_invoice_id: string | null } | null = null;
+  if (!existingDuplicate && trxRef && trxRef.length >= 6) {
+    const oneDayAgoRef = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { data: refRows } = await supabaseAdmin
+      .from("notification_events")
+      .select("id, matched_invoice_id, source")
+      .eq("merchant_id", merchantId)
+      .eq("parsed_amount", amount)
+      .eq("match_result", "VERIFIED")
+      .ilike("raw_text", `%${trxRef.replace(/[%_]/g, "")}%`)
+      .gte("created_at", oneDayAgoRef)
+      .limit(5);
+
+    const nonAuditRef = (refRows ?? []).find(
+      (r) => !(r.source ?? "").toUpperCase().startsWith("AUDIT_"),
+    );
+    if (nonAuditRef) {
+      priorRefUsed = nonAuditRef;
+    }
+  }
+
+  if (existingDuplicate || priorRefUsed) {
+    const dupSource = existingDuplicate || priorRefUsed!;
     const { id: eventId, error } = await recordNotificationEvent(
       merchantId,
       source,
       rawText,
       amount,
       "DUPLICATE_CANDIDATE",
-      existingDuplicate.matched_invoice_id,
+      dupSource.matched_invoice_id,
     );
-    console.log(`[INGEST][${correlationId}] Duplikasi notifikasi terdeteksi (sebelumnya ID: ${existingDuplicate.id}).`);
-    return {
+    console.log(`[INGEST][${correlationId}] Duplikasi/replay notifikasi terdeteksi (sebelumnya ID: ${dupSource.id}).`);
+    return finalize({
       ok: error === null,
       saved: error === null,
       status: error ? "DELIVERY_FAILED" : "UNMATCHED",
@@ -553,8 +576,8 @@ export async function ingestNotification(
       amount,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Terdeteksi kandidat duplikasi notifikasi dalam jendela waktu 10 menit.",
-    };
+      reason: error ? "Gagal menyimpan mutasi di server." : "Terdeteksi duplikasi/replay mutasi yang sudah diproses sebelumnya.",
+    });
   }
 
   // 6. Cari kandidat invoice PENDING yang masih berlaku (nominal & merchant_id cocok)
@@ -578,7 +601,7 @@ export async function ingestNotification(
       amount,
       eventId: null,
       correlationId,
-      reason: `Database error querying invoices: ${invQueryError.message}`,
+      reason: "Terjadi gangguan sementara pada server saat memverifikasi tagihan.",
     };
   }
 
@@ -652,7 +675,7 @@ export async function ingestNotification(
         amount,
         eventId,
         correlationId,
-        reason: error ? `Gagal menyimpan ke database: ${error}` : "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
+        reason: error ? `Gagal menyimpan mutasi ke server.` : "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
       };
     }
 
@@ -688,7 +711,7 @@ export async function ingestNotification(
         amount,
         eventId,
         correlationId,
-        reason: error ? `Gagal menyimpan ke database: ${error}` : "Kandidat duplikat: invoice sudah terverifikasi lunas sebelumnya.",
+        reason: error ? `Gagal menyimpan mutasi ke server.` : "Kandidat duplikat: invoice sudah terverifikasi lunas sebelumnya.",
       });
     }
 
@@ -716,7 +739,7 @@ export async function ingestNotification(
         amount,
         eventId: null,
         correlationId,
-        reason: `Gagal mencatat event verifikasi: ${saveErr}`,
+        reason: `Gagal menyimpan log verifikasi mutasi di server.`,
       };
     }
 
@@ -785,7 +808,7 @@ export async function ingestNotification(
       amount,
       eventId,
       correlationId,
-      reason: error ? `Gagal menyimpan ke database: ${error}` : "Terdeteksi potensi selisih nominal atau tagihan kedaluwarsa. Memerlukan review manual di dashboard.",
+      reason: error ? `Gagal menyimpan mutasi ke server.` : "Terdeteksi potensi selisih nominal atau tagihan kedaluwarsa. Memerlukan review manual di dashboard.",
     });
   }
 
@@ -808,6 +831,6 @@ export async function ingestNotification(
     amount,
     eventId,
     correlationId,
-    reason: error ? `Gagal menyimpan ke database: ${error}` : "Tidak ditemukan invoice yang cocok dengan nominal mutasi ini.",
+    reason: error ? `Gagal menyimpan mutasi ke server.` : "Tidak ditemukan invoice yang cocok dengan nominal mutasi ini.",
   });
 }

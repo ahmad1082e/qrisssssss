@@ -19,7 +19,8 @@ export type WorkspaceSummary = {
     webhookUrl: string | null;
     lastUsedAt: string | null;
   } | null;
-  webhookSecret: string | null;
+  webhookSecretMasked: string | null;
+  hasWebhookSecret: boolean;
   stats: {
     paidToday: number;
     amountToday: number;
@@ -35,6 +36,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<WorkspaceSummary> => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { maskSecretValue } = await import("@/lib/security.server");
 
     const merchant = await ensureMerchant(
       context.userId,
@@ -95,7 +97,8 @@ export const getWorkspace = createServerFn({ method: "GET" })
             lastUsedAt: latestLastUsedAt ?? key.last_used_at,
           }
         : null,
-      webhookSecret: key?.webhook_secret ?? null,
+      webhookSecretMasked: key?.webhook_secret ? maskSecretValue(key.webhook_secret, 6) : null,
+      hasWebhookSecret: Boolean(key?.webhook_secret),
       stats: {
         paidToday: paidToday.length,
         amountToday: paidToday.reduce((sum, row) => sum + row.amount_final, 0),
@@ -245,6 +248,11 @@ export const uploadLogoAction = createServerFn({ method: "POST" })
 export const rotateLicenseKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    const { checkRateLimit } = await import("@/lib/ratelimit.server");
+    const limit = checkRateLimit(`rotate_key:${context.userId}`, { max: 10, windowMs: 60_000 });
+    if (!limit.allowed) {
+      throw new Error("Terlalu banyak permintaan rotasi API Key. Tunggu 1 menit.");
+    }
     const { ensureMerchant, createApiKeyForMerchant } = await import("@/lib/merchant.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -322,6 +330,11 @@ export const createApiKey = createServerFn({ method: "POST" })
       .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
+    const { checkRateLimit } = await import("@/lib/ratelimit.server");
+    const limit = checkRateLimit(`create_key:${context.userId}`, { max: 15, windowMs: 60_000 });
+    if (!limit.allowed) {
+      throw new Error("Terlalu banyak pembuatan API Key dalam 1 menit.");
+    }
     const { ensureMerchant, createApiKeyForMerchant } = await import("@/lib/merchant.server");
     const merchant = await ensureMerchant(context.userId);
     const env = data.environment ?? "live";
@@ -396,10 +409,14 @@ export const saveWebhookUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { validateWebhookUrl } = await import("@/lib/security.server");
 
     const trimmed = data.url.trim();
-    if (trimmed && !/^https:\/\/.+/i.test(trimmed)) {
-      throw new Error("URL webhook harus memakai https://");
+    if (trimmed) {
+      const check = await validateWebhookUrl(trimmed);
+      if (!check.safe) {
+        throw new Error(check.reason || "URL webhook tidak memenuhi persyaratan keamanan.");
+      }
     }
 
     const merchant = await ensureMerchant(context.userId);
@@ -408,8 +425,56 @@ export const saveWebhookUrl = createServerFn({ method: "POST" })
       .update({ webhook_url: trimmed || null })
       .eq("merchant_id", merchant.id)
       .eq("is_active", true);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error("Gagal menyimpan URL webhook.");
     return { ok: true };
+  });
+
+export const revealWebhookSecret = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { checkRateLimit } = await import("@/lib/ratelimit.server");
+
+    const limit = checkRateLimit(`wh_reveal:${context.userId}`, { max: 20, windowMs: 60_000 });
+    if (!limit.allowed) {
+      throw new Error("Terlalu sering mengakses secret. Coba lagi dalam 1 menit.");
+    }
+
+    const merchant = await ensureMerchant(context.userId);
+    const { data: key } = await supabaseAdmin
+      .from("api_keys")
+      .select("webhook_secret")
+      .eq("merchant_id", merchant.id)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    return { webhookSecret: key?.webhook_secret ?? null };
+  });
+
+export const rotateWebhookSecret = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { randomBytes } = await import("node:crypto");
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { maskSecretValue } = await import("@/lib/security.server");
+
+    const merchant = await ensureMerchant(context.userId);
+    const newSecret = randomBytes(24).toString("hex");
+    const { error } = await supabaseAdmin
+      .from("api_keys")
+      .update({ webhook_secret: newSecret })
+      .eq("merchant_id", merchant.id)
+      .eq("is_active", true);
+    if (error) throw new Error("Gagal memutar secret webhook.");
+
+    return {
+      webhookSecret: newSecret,
+      webhookSecretMasked: maskSecretValue(newSecret, 6),
+    };
   });
 
 export type DashboardInvoice = {
@@ -657,7 +722,7 @@ export const simulatePayment = createServerFn({ method: "POST" })
     const merchant = await ensureMerchant(context.userId);
     const { data: invoice } = await supabaseAdmin
       .from("invoices")
-      .select("id, merchant_id, invoice_ref, status, amount_final")
+      .select("id, merchant_id, invoice_ref, status, amount_final, description, external_id")
       .eq("merchant_id", merchant.id)
       .eq("invoice_ref", data.invoiceRef.trim().toUpperCase())
       .maybeSingle();
@@ -667,6 +732,14 @@ export const simulatePayment = createServerFn({ method: "POST" })
     }
     if (invoice.status === "PAID") {
       throw new Error("Invoice ini sudah berstatus LUNAS.");
+    }
+    const isSandboxInvoice =
+      Boolean(invoice.description?.includes("[SANDBOX]")) ||
+      Boolean(invoice.external_id?.startsWith("SANDBOX"));
+    if (!isSandboxInvoice) {
+      throw new Error(
+        "Simulasi pembayaran dilarang untuk invoice LIVE produksi. Buat invoice Sandbox terlebih dahulu dengan API Key csk_test_.",
+      );
     }
 
     const channelName = data.channel?.trim() || "Simulator Sandbox (QRIS BCA)";
@@ -1036,7 +1109,7 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
 
         const { data: inv } = await supabaseAdmin
           .from("invoices")
-          .select("id, merchant_id, invoice_ref, status, amount_final")
+          .select("id, merchant_id, invoice_ref, status, amount_final, description, external_id")
           .eq("merchant_id", merchant.id)
           .eq("invoice_ref", ref)
           .maybeSingle();
@@ -1049,6 +1122,31 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
             latencyMs,
             headers: { "Content-Type": "application/json" },
             data: { error: "Invoice tidak ditemukan." },
+            requestDetails: {
+              method: "POST",
+              endpoint: data.endpoint,
+              environment: "test",
+              headers: { "Content-Type": "application/json", "X-License-Key": maskedKey },
+              body: data.body,
+              timestamp: new Date().toISOString(),
+            },
+          };
+        }
+
+        const isSandboxInv =
+          Boolean(inv.description?.includes("[SANDBOX]")) ||
+          Boolean(inv.external_id?.startsWith("SANDBOX"));
+        if (!isSandboxInv) {
+          const latencyMs = Math.round(performance.now() - startTime);
+          return {
+            status: 403,
+            statusText: "Forbidden",
+            latencyMs,
+            headers: { "Content-Type": "application/json", "X-Environment": "sandbox" },
+            data: {
+              error:
+                "Simulasi pembayaran ditolak untuk invoice produksi LIVE. Gunakan invoice Sandbox (csk_test_ / mode Sandbox).",
+            },
             requestDetails: {
               method: "POST",
               endpoint: data.endpoint,
@@ -2137,9 +2235,18 @@ export const getPublicSystemStatus = createServerFn({ method: "GET" }).handler(a
   return await getPublicMonitoringData();
 });
 
+export const checkAdminAccessAction = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { isAdminUser } = await import("@/lib/security.server");
+    return { isAdmin: await isAdminUser(context.userId) };
+  });
+
 export const triggerLiveHealthProbeAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const { requireAdminUser } = await import("@/lib/security.server");
+    await requireAdminUser(context.userId);
     const { probeSystemHealth } = await import("@/lib/monitoring.server");
     return await probeSystemHealth();
   });
@@ -2172,7 +2279,9 @@ export const createIncidentAction = createServerFn({ method: "POST" })
         })
         .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireAdminUser } = await import("@/lib/security.server");
+    await requireAdminUser(context.userId);
     const { createIncident } = await import("@/lib/monitoring.server");
     return createIncident(data);
   });
@@ -2193,7 +2302,9 @@ export const updateIncidentAction = createServerFn({ method: "POST" })
         })
         .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireAdminUser } = await import("@/lib/security.server");
+    await requireAdminUser(context.userId);
     const { updateIncident } = await import("@/lib/monitoring.server");
     return updateIncident(data);
   });
@@ -2226,7 +2337,9 @@ export const scheduleMaintenanceAction = createServerFn({ method: "POST" })
         })
         .parse(input),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { requireAdminUser } = await import("@/lib/security.server");
+    await requireAdminUser(context.userId);
     const { scheduleMaintenance } = await import("@/lib/monitoring.server");
     return scheduleMaintenance(data);
   });

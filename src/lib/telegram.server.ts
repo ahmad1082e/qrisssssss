@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTime, formatIDR } from "@/lib/format";
 
@@ -36,7 +37,7 @@ const preferencesStore = new Map<string, TelegramPreferences>();
 const customTokenStore = new Map<string, string>();
 const verificationCodeStore = new Map<
   string,
-  { code: string; chatId: string; expiresAt: number; customToken?: string }
+  { code: string; chatId: string; expiresAt: number; attempts: number; customToken?: string }
 >();
 const dedupeStore = new Map<string, number>();
 
@@ -326,6 +327,7 @@ export async function sendTelegramNotification(
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           chat_id: chatId,
           text: messageHtml,
@@ -394,13 +396,14 @@ export async function sendChatVerificationCode(
   chatId: string,
   customToken?: string,
 ): Promise<{ success: boolean; latencyMs: number; error?: string }> {
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const code = String(randomInt(100000, 1000000));
   const expiresAt = Date.now() + 600_000; // 10 minutes
 
   verificationCodeStore.set(merchantId, {
     code,
     chatId: chatId.trim(),
     expiresAt,
+    attempts: 0,
     ...(customToken ? { customToken: customToken.trim() } : {}),
   });
 
@@ -432,6 +435,14 @@ export async function verifyAndBindChat(
   }
 
   if (item.code !== inputCode.trim()) {
+    item.attempts += 1;
+    if (item.attempts >= 5) {
+      verificationCodeStore.delete(merchantId);
+      return {
+        success: false,
+        error: "Terlalu banyak percobaan kode verifikasi. Silakan minta kode baru.",
+      };
+    }
     return { success: false, error: "Kode verifikasi salah. Periksa kembali chat Telegram Anda." };
   }
 

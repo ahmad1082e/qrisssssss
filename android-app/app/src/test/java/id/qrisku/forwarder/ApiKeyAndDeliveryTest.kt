@@ -167,4 +167,14 @@ class ApiKeyAndDeliveryTest {
         assertTrue(r400.isPermanentBadRequest)
         assertFalse(r400.saved)
     }
+
+    @Test
+    fun `10_https_gateway_url_validation_blocks_cleartext_http_and_credentials`() {
+        assertTrue(DeliveryResponseParser.isAllowedGatewayUrl("https://qristest.foxcloud.my.id"))
+        assertFalse(DeliveryResponseParser.isAllowedGatewayUrl("http://qristest.foxcloud.my.id"))
+        assertFalse(DeliveryResponseParser.isAllowedGatewayUrl("https://user:pass@qristest.foxcloud.my.id"))
+        assertFalse(DeliveryResponseParser.isAllowedGatewayUrl("javascript:alert(1)"))
+        assertFalse(DeliveryResponseParser.isAllowedGatewayUrl("file:///etc/passwd"))
+        assertFalse(DeliveryResponseParser.isAllowedGatewayUrl(""))
+    }
 }

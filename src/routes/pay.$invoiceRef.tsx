@@ -42,7 +42,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { countdown, formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cancelPublicInvoice, getPublicInvoice } from "@/lib/pay.functions";
 import { cn } from "@/lib/utils";
-import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/pay/$invoiceRef")({
   head: ({ params }) => ({
@@ -108,41 +107,11 @@ function PayPage() {
   useEffect(() => {
     if (data?.branding) {
       setBranding(data.branding);
-    } else {
-      try {
-        const stored = localStorage.getItem("qris_joy_checkout_branding");
-        if (stored) setBranding(JSON.parse(stored));
-      } catch {
-        // ignore
-      }
     }
   }, [data?.branding]);
 
-  // Supabase Realtime for instant sub-second status change detection
-  useEffect(() => {
-    if (!invoiceRef || data?.status !== "PENDING") return;
-    const channel = supabase
-      .channel(`invoice-status-${invoiceRef}-${Date.now()}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "invoices",
-        },
-        (payload) => {
-          const updated = payload.new as { invoice_ref?: string; status?: string } | undefined;
-          if (!updated || updated.invoice_ref === invoiceRef) {
-            void refetch();
-          }
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [invoiceRef, data?.status, refetch]);
+  // Note: Anonymous table subscriptions on invoices are intentionally closed via RLS to prevent public data scraping;
+  // getPublicInvoice serverFn polling every 800ms updates checkout status automatically and securely.
 
   async function handleManualCheck() {
     setIsCheckingManual(true);
@@ -164,7 +133,12 @@ function PayPage() {
     }
     setIsCancelling(true);
     try {
-      await cancelInvoiceFn({ data: { ref: invoiceRef } });
+      await cancelInvoiceFn({
+        data: {
+          ref: invoiceRef,
+          ...(data?.cancelToken ? { cancelToken: data.cancelToken } : {}),
+        },
+      });
       toast.success("Transaksi QRIS berhasil dibatalkan.");
       void refetch();
     } catch (err) {

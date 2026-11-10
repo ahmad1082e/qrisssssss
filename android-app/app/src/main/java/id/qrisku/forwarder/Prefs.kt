@@ -100,14 +100,18 @@ object Prefs {
 
     fun getBaseUrl(c: Context): String {
         val stored = sp(c).getString(KEY_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
-        return stored.trim().trimEnd('/')
+        val clean = stored.trim().trimEnd('/')
+        return if (clean.startsWith("https://", ignoreCase = true)) clean else DEFAULT_BASE_URL
     }
 
     @SuppressLint("ApplySharedPref")
     fun setBaseUrl(c: Context, v: String) {
         var clean = v.trim().trimEnd('/')
-        if (clean.isNotEmpty() && !clean.startsWith("http://") && !clean.startsWith("https://")) {
+        if (clean.isNotEmpty() && !clean.contains("://")) {
             clean = "https://$clean"
+        }
+        if (!DeliveryResponseParser.isAllowedGatewayUrl(clean)) {
+            return
         }
         sp(c).edit().putString(KEY_BASE_URL, clean).commit()
     }
@@ -225,8 +229,11 @@ object Prefs {
 
     fun getLog(c: Context): String = sp(c).getString(KEY_LOG, "") ?: ""
     fun appendLog(c: Context, line: String) {
+        val safeLine = line
+            .replace(Regex("""(?i)(Bearer\s+)[A-Za-z0-9._-]+"""), "$1[REDACTED]")
+            .replace(Regex("""\bcsk_(?:live|test)_[A-Za-z0-9]+\b"""), "csk_***REDACTED***")
         val prev = getLog(c)
-        val next = (line + "\n" + prev).take(10000)
+        val next = (safeLine + "\n" + prev).take(10000)
         sp(c).edit().putString(KEY_LOG, next).apply()
     }
     fun clearLog(c: Context) = sp(c).edit().remove(KEY_LOG).apply()

@@ -30,17 +30,39 @@ function buildHeaders(
     "X-RateLimit-Remaining": String(rateLimit.remaining),
     "X-RateLimit-Reset": String(rateLimit.resetSeconds),
     "X-Environment": isSandbox ? "sandbox" : "live",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
     ...(extra ?? {}),
   };
+}
+
+function getClientIp(request: Request): string {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
+    "unknown-ip"
+  );
 }
 
 export const Route = createFileRoute("/api/public/invoices")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const ipLimit = checkRateLimit(`inv_post_ip:${getClientIp(request)}`, 90, 60);
+        if (!ipLimit.allowed) {
+          return Response.json(
+            { error: "Terlalu banyak permintaan dari IP ini." },
+            { status: 429, headers: { "Retry-After": String(ipLimit.resetSeconds), "Referrer-Policy": "no-referrer" } },
+          );
+        }
+
         const owner = await authenticate(request);
         if (!owner) {
-          return Response.json({ error: "License key tidak valid." }, { status: 401 });
+          return Response.json(
+            { error: "License key tidak valid." },
+            { status: 401, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
+          );
         }
 
         // Rate limiting check
@@ -135,9 +157,20 @@ export const Route = createFileRoute("/api/public/invoices")({
       },
 
       GET: async ({ request }) => {
+        const ipLimit = checkRateLimit(`inv_get_ip:${getClientIp(request)}`, 120, 60);
+        if (!ipLimit.allowed) {
+          return Response.json(
+            { error: "Terlalu banyak permintaan dari IP ini." },
+            { status: 429, headers: { "Retry-After": String(ipLimit.resetSeconds), "Referrer-Policy": "no-referrer" } },
+          );
+        }
+
         const owner = await authenticate(request);
         if (!owner) {
-          return Response.json({ error: "API key tidak valid." }, { status: 401 });
+          return Response.json(
+            { error: "API key tidak valid." },
+            { status: 401, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
+          );
         }
 
         // Rate limiting check

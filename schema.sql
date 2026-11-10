@@ -202,8 +202,8 @@ CREATE INDEX IF NOT EXISTS invoices_merchant_status_idx ON public.invoices (merc
 CREATE UNIQUE INDEX IF NOT EXISTS invoices_pending_amount_idx ON public.invoices (merchant_id, amount_final)
   WHERE status = 'PENDING';
 
-GRANT SELECT, UPDATE ON public.invoices TO authenticated;
-GRANT SELECT ON public.invoices TO anon;
+GRANT SELECT ON public.invoices TO authenticated;
+REVOKE SELECT ON public.invoices FROM anon;
 GRANT ALL ON public.invoices TO service_role;
 ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
 
@@ -212,13 +212,10 @@ CREATE POLICY "invoices read own" ON public.invoices
   FOR SELECT TO authenticated
   USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
 
--- Allow anonymous buyers to listen to Realtime WebSocket status updates
+-- Drop permissive anonymous policy: checkout fetches scoped invoice data via server functions
 DROP POLICY IF EXISTS "invoices anon read by ref" ON public.invoices;
-CREATE POLICY "invoices anon read by ref" ON public.invoices
-  FOR SELECT TO anon
-  USING (true);
 
--- Enable Supabase Realtime for sub-second status change detection
+-- Enable Supabase Realtime for authenticated merchant dashboards
 DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.invoices;
@@ -226,11 +223,9 @@ EXCEPTION WHEN OTHERS THEN
   NULL;
 END $$;
 
+-- Drop client UPDATE policy: invoice state transitions (PAID/EXPIRED/CANCELLED) are enforced server-side only
 DROP POLICY IF EXISTS "invoices update own" ON public.invoices;
-CREATE POLICY "invoices update own" ON public.invoices
-  FOR UPDATE TO authenticated
-  USING (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()))
-  WITH CHECK (merchant_id IN (SELECT id FROM public.merchants WHERE user_id = auth.uid()));
+REVOKE UPDATE ON public.invoices FROM authenticated;
 
 DROP TRIGGER IF EXISTS invoices_updated_at ON public.invoices;
 CREATE TRIGGER invoices_updated_at BEFORE UPDATE ON public.invoices
@@ -326,15 +321,30 @@ CREATE POLICY "Public can view merchant branding" ON storage.objects
   FOR SELECT TO anon, authenticated
   USING (bucket_id = 'merchant-branding');
 
--- Kebijakan unggah logo merchant
+-- Kebijakan unggah logo merchant (dibatasi ketat ke prefix ID merchant milik user login)
 DROP POLICY IF EXISTS "Merchants can upload own branding assets" ON storage.objects;
 CREATE POLICY "Merchants can upload own branding assets" ON storage.objects
   FOR INSERT TO authenticated
-  WITH CHECK (bucket_id = 'merchant-branding');
+  WITH CHECK (
+    bucket_id = 'merchant-branding'
+    AND name LIKE ('logos/' || COALESCE((SELECT id::text FROM public.merchants WHERE user_id = auth.uid() LIMIT 1), '___none___') || '-%')
+  );
 
 -- Kebijakan modifikasi logo merchant
 DROP POLICY IF EXISTS "Merchants can update own branding assets" ON storage.objects;
 CREATE POLICY "Merchants can update own branding assets" ON storage.objects
   FOR UPDATE TO authenticated
-  USING (bucket_id = 'merchant-branding');
+  USING (
+    bucket_id = 'merchant-branding'
+    AND name LIKE ('logos/' || COALESCE((SELECT id::text FROM public.merchants WHERE user_id = auth.uid() LIMIT 1), '___none___') || '-%')
+  );
+
+-- Kebijakan hapus logo merchant
+DROP POLICY IF EXISTS "Merchants can delete own branding assets" ON storage.objects;
+CREATE POLICY "Merchants can delete own branding assets" ON storage.objects
+  FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'merchant-branding'
+    AND name LIKE ('logos/' || COALESCE((SELECT id::text FROM public.merchants WHERE user_id = auth.uid() LIMIT 1), '___none___') || '-%')
+  );
 

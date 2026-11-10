@@ -44,7 +44,8 @@ object AppUpdateChecker {
                             val json = JSONObject(body)
                             val latestVersion = json.optString("version", localVer)
                             val changelog = json.optString("changelog", "Peningkatan stabilitas sinkronisasi QRIS & Diagnostik.")
-                            val download = json.optString("download_url", "$base/android")
+                            val rawDownload = json.optString("download_url", "$base/android")
+                            val download = if (DeliveryResponseParser.isAllowedGatewayUrl(rawDownload)) rawDownload else "$base/android"
 
                             val hasUpdate = isVersionNewer(latestVersion, localVer)
                             onResult(UpdateInfo(hasUpdate, "v$latestVersion", changelog, download))

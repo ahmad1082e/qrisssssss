@@ -273,10 +273,10 @@ export async function verifyReconciliationPayment(
     throw new Error("Invoice tidak ditemukan atau bukan milik merchant.");
   }
 
-  // 2. Verify event belongs to merchant
+  // 2. Verify event belongs to merchant and has NOT already settled any order
   const { data: event, error: evtErr } = await supabaseAdmin
     .from("notification_events")
-    .select("id, merchant_id, source, raw_text, parsed_amount")
+    .select("id, merchant_id, source, raw_text, parsed_amount, match_result, matched_invoice_id")
     .eq("id", eventId)
     .eq("merchant_id", merchantId)
     .maybeSingle();
@@ -285,21 +285,58 @@ export async function verifyReconciliationPayment(
     throw new Error("Mutasi transaksi tidak ditemukan.");
   }
 
+  const eventSourceUpper = (event.source ?? "").toUpperCase();
+  const blockedResults = new Set([
+    "VERIFIED",
+    "PAID",
+    "ALREADY_PAID",
+    "SECURITY_IGNORED",
+    "FAILED_TX_IGNORED",
+    "OUTGOING_IGNORED",
+    "PROMO_IGNORED",
+    "DUPLICATE_CANDIDATE",
+    "DISMISSED",
+  ]);
+  if (
+    eventSourceUpper.startsWith("AUDIT_") ||
+    eventSourceUpper.includes("TELEGRAM") ||
+    blockedResults.has((event.match_result ?? "").toUpperCase())
+  ) {
+    throw new Error("Mutasi ini sudah diverifikasi sebelumnya atau bukan mutasi pembayaran masuk yang sah.");
+  }
+
+  if (event.parsed_amount === null || event.parsed_amount <= 0) {
+    throw new Error("Mutasi tidak memiliki nominal dana masuk yang tervalidasi.");
+  }
+
+  if (event.matched_invoice_id && event.matched_invoice_id !== invoice.id) {
+    const { data: linkedInv } = await supabaseAdmin
+      .from("invoices")
+      .select("status")
+      .eq("id", event.matched_invoice_id)
+      .maybeSingle();
+    if (linkedInv?.status === "PAID") {
+      throw new Error("Satu transaksi mutasi hanya boleh digunakan untuk satu pesanan.");
+    }
+  }
+
   // 3. Mark invoice as PAID legitimately
   const channel = event.source || "Rekonsiliasi Sah";
-  const paidInvoice = await markInvoicePaid(invoice.id, channel, true);
+  const paidInvoice = await markInvoicePaid(invoice.id, channel, true, merchantId);
   if (!paidInvoice) {
     throw new Error("Gagal menandai invoice lunas atau invoice sudah selesai sebelumnya.");
   }
 
-  // 4. Update event status to VERIFIED and link invoice
+  // 4. Atomically claim event as VERIFIED and link invoice
   await supabaseAdmin
     .from("notification_events")
     .update({
       matched_invoice_id: invoice.id,
       match_result: "VERIFIED",
     })
-    .eq("id", event.id);
+    .eq("id", event.id)
+    .eq("merchant_id", merchantId)
+    .neq("match_result", "VERIFIED");
 
   // 5. Insert immutable audit log in notification_events
   const auditDetails = JSON.stringify({
@@ -414,12 +451,21 @@ export async function linkInvoiceToEvent(
 
   const { data: event } = await supabaseAdmin
     .from("notification_events")
-    .select("id, parsed_amount")
+    .select("id, parsed_amount, source, match_result")
     .eq("id", eventId)
     .eq("merchant_id", merchantId)
     .maybeSingle();
 
   if (!event) throw new Error("Mutasi transaksi tidak ditemukan.");
+  if (
+    (event.source ?? "").toUpperCase().startsWith("AUDIT_") ||
+    event.match_result === "VERIFIED" ||
+    event.match_result === "SECURITY_IGNORED" ||
+    event.match_result === "FAILED_TX_IGNORED" ||
+    event.match_result === "OUTGOING_IGNORED"
+  ) {
+    throw new Error("Event ini tidak dapat ditautkan ke invoice.");
+  }
 
   // Check if amount matches exactly
   const isExact = event.parsed_amount === invoice.amount_final;

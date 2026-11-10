@@ -58,6 +58,23 @@ object DeliveryResponseParser {
         return if (v == "null") "" else v
     }
 
+    fun isAllowedGatewayUrl(rawUrl: String): Boolean {
+        val clean = rawUrl.trim()
+        if (clean.isBlank() || clean.any { it.isWhitespace() }) return false
+        if (!clean.startsWith("https://", ignoreCase = true)) return false
+        val afterScheme = clean.substring(8)
+        val authority = afterScheme.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (authority.isBlank() || authority.contains('@')) return false
+        val host = authority.substringBefore(':').lowercase()
+        return host.isNotBlank() && !host.endsWith(".local")
+    }
+
+    fun normalizeGatewayUrl(rawUrl: String): String {
+        val clean = rawUrl.trim().trimEnd('/')
+        if (clean.isBlank()) return ""
+        return if (!clean.contains("://")) "https://$clean" else clean
+    }
+
     fun parseIngestResponse(
         httpCode: Int,
         responseBody: String,
@@ -196,13 +213,8 @@ object NotificationDeliveryManager {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun normalizeBaseUrl(rawUrl: String): String {
-        val clean = rawUrl.trim().trimEnd('/')
-        if (clean.isBlank()) return ""
-        return if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
-            "https://$clean"
-        } else {
-            clean
-        }
+        val normalized = DeliveryResponseParser.normalizeGatewayUrl(rawUrl)
+        return if (DeliveryResponseParser.isAllowedGatewayUrl(normalized)) normalized else ""
     }
 
     /**
@@ -214,11 +226,15 @@ object NotificationDeliveryManager {
         baseUrl: String,
         candidateKey: String
     ): KeyVerificationResult {
-        val base = normalizeBaseUrl(baseUrl)
-        val cleanKey = candidateKey.trim()
-        if (base.isBlank()) {
+        val candidateRaw = DeliveryResponseParser.normalizeGatewayUrl(baseUrl)
+        if (candidateRaw.isBlank()) {
             return KeyVerificationResult(false, true, 0, "", "", "URL server belum diatur.")
         }
+        if (!DeliveryResponseParser.isAllowedGatewayUrl(candidateRaw)) {
+            return KeyVerificationResult(false, false, 400, "", "", "URL Server wajib menggunakan protokol HTTPS yang aman.")
+        }
+        val base = candidateRaw
+        val cleanKey = candidateKey.trim()
         if (cleanKey.length < 8) {
             return KeyVerificationResult(false, false, 400, "", "", "Format API Key terlalu pendek (minimal 8 karakter).")
         }

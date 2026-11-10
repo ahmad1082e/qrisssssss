@@ -74,7 +74,7 @@ data class TodayMetricsBreakdown(
 )
 
 class OfflineQueueHelper(context: Context) :
-    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 4) {
+    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -199,6 +199,12 @@ class OfflineQueueHelper(context: Context) :
             )
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_diag_time ON diagnostic_events(timestamp DESC)")
         }
+        if (oldVersion < 5) {
+            // Hapus plaintext API key yang mungkin tersisa di antrean versi lama tanpa menghapus mutasi
+            try {
+                db.execSQL("UPDATE pending_notifications SET license = '' WHERE license != ''")
+            } catch (_: Exception) {}
+        }
     }
 }
 
@@ -251,11 +257,13 @@ object OfflineQueue {
                 }
             }
 
+            val encryptedPayload = KeystoreManager.encrypt(payload)
             val cv = ContentValues().apply {
                 put("created_at", System.currentTimeMillis())
-                put("license", license)
+                // Kredensial API Key tidak disimpan di SQLite; selalu dibaca dari Android Keystore (Prefs) saat sinkronisasi
+                put("license", "")
                 put("pkg", pkg)
-                put("payload", payload)
+                put("payload", encryptedPayload)
                 put("retry_count", 0)
                 put("idempotency_key", idempotencyKey)
                 put("correlation_id", correlationId)
@@ -296,13 +304,14 @@ object OfflineQueue {
                 val stIdx = c.getColumnIndex("status")
 
                 while (c.moveToNext()) {
+                    val decryptedPayload = KeystoreManager.decrypt(c.getString(payIdx) ?: "")
                     list.add(
                         PendingNotification(
                             id = c.getLong(idIdx),
                             createdAt = c.getLong(caIdx),
-                            license = c.getString(licIdx),
+                            license = "",
                             pkg = c.getString(pkgIdx),
-                            payload = c.getString(payIdx),
+                            payload = decryptedPayload,
                             retryCount = c.getInt(retIdx),
                             idempotencyKey = if (idmIdx >= 0) (c.getString(idmIdx) ?: "") else "",
                             correlationId = if (cidIdx >= 0) (c.getString(cidIdx) ?: "") else "",

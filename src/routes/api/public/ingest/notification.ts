@@ -35,6 +35,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const secHeaders = {
           "X-Content-Type-Options": "nosniff",
           "X-Frame-Options": "DENY",
+          "Referrer-Policy": "no-referrer",
+          "Cache-Control": "no-store",
           "Connection": "keep-alive",
           "Keep-Alive": "timeout=60, max=1000",
         };
@@ -177,6 +179,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const secHeaders = {
           "X-Content-Type-Options": "nosniff",
           "X-Frame-Options": "DENY",
+          "Referrer-Policy": "no-referrer",
+          "Cache-Control": "no-store",
           "Connection": "keep-alive",
           "Keep-Alive": "timeout=60, max=1000",
         };

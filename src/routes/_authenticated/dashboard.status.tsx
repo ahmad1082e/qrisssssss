@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  checkAdminAccessAction,
   createIncidentAction,
   getPublicSystemStatus,
   scheduleMaintenanceAction,
@@ -241,10 +242,17 @@ function getSeverityBadge(severity: IncidentSeverity) {
 function DashboardStatusPage() {
   const queryClient = useQueryClient();
   const fetchStatus = useServerFn(getPublicSystemStatus);
+  const fetchAdminAccess = useServerFn(checkAdminAccessAction);
   const runLiveProbe = useServerFn(triggerLiveHealthProbeAction);
   const runCreateIncident = useServerFn(createIncidentAction);
   const runUpdateIncident = useServerFn(updateIncidentAction);
   const runScheduleMaintenance = useServerFn(scheduleMaintenanceAction);
+
+  const { data: adminAccess } = useQuery({
+    queryKey: ["admin-access-check"],
+    queryFn: () => fetchAdminAccess({}),
+  });
+  const isAdmin = Boolean(adminAccess?.isAdmin);
 
   const {
     data: statusData,
@@ -379,11 +387,19 @@ function DashboardStatusPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!isAdmin && (
+            <Badge
+              variant="outline"
+              className="h-8 px-2.5 text-[11px] border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+            >
+              Mode Read-Only (Akses Admin Diperlukan)
+            </Badge>
+          )}
           <Button
             variant="outline"
             size="sm"
             onClick={() => probeMutation.mutate()}
-            disabled={probeMutation.isPending}
+            disabled={!isAdmin || probeMutation.isPending}
             className="h-8 gap-1.5 text-xs font-medium"
           >
             <RefreshCw
@@ -541,7 +557,8 @@ function DashboardStatusPage() {
             <DialogTrigger asChild>
               <Button
                 size="sm"
-                className="h-8 gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
+                disabled={!isAdmin}
+                className="h-8 gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-xs disabled:opacity-50"
               >
                 <Plus className="size-3.5" />
                 <span>Catat Insiden Baru</span>
@@ -689,7 +706,8 @@ function DashboardStatusPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 text-xs text-slate-700 dark:text-slate-300"
+                disabled={!isAdmin}
+                className="h-8 gap-1.5 text-xs text-slate-700 dark:text-slate-300 disabled:opacity-50"
               >
                 <Calendar className="size-3.5" />
                 <span>Jadwalkan Maintenance</span>

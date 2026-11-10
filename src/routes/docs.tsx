@@ -315,11 +315,15 @@ if data.get("success"):
         <section className="mt-10">
           <h2 className="text-lg font-bold text-foreground">Autentikasi</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Seluruh endpoint menggunakan parameter query{" "}
+            Gunakan header{" "}
+            <code className="font-mono text-xs text-foreground font-semibold">Authorization: Bearer &lt;API_KEY&gt;</code>{" "}
+            atau{" "}
+            <code className="font-mono text-xs text-foreground font-semibold">X-License-Key</code>{" "}
+            (<strong className="text-emerald-600 dark:text-emerald-400">Direkomendasikan</strong> agar API key tidak tercatat pada URL access log/proxy). Untuk kompatibilitas bot/script sederhana, parameter query{" "}
             <code className="font-mono text-xs rounded bg-muted px-1.5 py-0.5 border border-border text-foreground font-semibold">
               apikey
             </code>{" "}
-            (atau via header <code className="font-mono text-xs text-foreground font-semibold">Authorization: Bearer &lt;API_KEY&gt;</code>). API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript yang terlihat browser). Simpan di server backend Anda.
+            tetap didukung melalui HTTPS. API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
           </p>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 font-mono text-xs sm:text-sm">

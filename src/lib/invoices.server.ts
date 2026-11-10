@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildDynamicQris } from "@/lib/qris";
 import { formatIDR } from "@/lib/format";
@@ -24,7 +25,7 @@ const INVOICE_SELECT =
 
 function makeRef(): string {
   const stamp = Date.now().toString(36).toUpperCase();
-  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const rand = randomBytes(5).toString("hex").toUpperCase();
   return `INV${stamp}${rand}`;
 }
 

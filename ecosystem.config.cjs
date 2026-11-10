@@ -10,7 +10,7 @@ module.exports = {
         VITE_SUPABASE_URL: "https://pnfrxqmvubpjcvleiibm.supabase.co",
         SUPABASE_PUBLISHABLE_KEY: "sb_publishable_exC2FsYomJcylZaPUIgq1A_8BjkpSjp",
         VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_exC2FsYomJcylZaPUIgq1A_8BjkpSjp",
-        SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_vxzPhMXMAPx58xAuF-4Y0A_EhU7Djzk",
+        SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
       },
     },
   ],
