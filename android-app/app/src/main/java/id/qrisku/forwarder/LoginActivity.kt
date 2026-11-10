@@ -20,18 +20,21 @@ import org.json.JSONObject
 import java.io.BufferedReader
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * Layar otentikasi Factqris Joy Forwarder dengan desain fintech modern (Stripe/Revolut).
- * Mendukung pairing instan Kunci Gateway (1-klik) dan Login Email Merchant
- * dengan proteksi perangkat Android Keystore hardware-backed.
+ * Layar otentikasi Factqris Joy Forwarder.
+ * Mendukung pairing Kunci Gateway (POST + Bearer Auth) maupun Login Email Merchant,
+ * serta tetap mengizinkan input kunci baru jika sesi sebelumnya tidak valid (401).
  */
 class LoginActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_FORCE_LOGIN = "extra_force_login"
+    }
 
     private lateinit var urlInput: EditText
     private lateinit var keyInput: EditText
@@ -58,8 +61,12 @@ class LoginActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Jika lisensi tersimpan di Android Keystore, langsung arahkan ke Dashboard
-        if (Prefs.getLicense(this).isNotBlank()) {
+        val forceLogin = intent.getBooleanExtra(EXTRA_FORCE_LOGIN, false)
+        val hasLicense = Prefs.getLicense(this).isNotBlank()
+        val sessionValid = Prefs.isSessionValid(this)
+
+        // Hanya lewati LoginActivity jika license tersedia, sesi masih valid, dan tidak dipaksa re-login
+        if (!forceLogin && hasLicense && sessionValid) {
             goToMain()
             return
         }
@@ -88,6 +95,13 @@ class LoginActivity : AppCompatActivity() {
 
         urlInput.setText(Prefs.getBaseUrl(this))
         emailInput.setText(Prefs.getEmail(this))
+
+        if (hasLicense && !sessionValid) {
+            val err = Prefs.getLastSessionError(this).ifBlank {
+                "Sesi API Key sebelumnya tidak valid atau dicabut server. Masukkan API Key baru untuk melanjutkan (data antrean offline tetap aman)."
+            }
+            showError(err)
+        }
 
         tabKeyButton.setOnClickListener { switchTab(isKeyTab = true) }
         tabEmailButton.setOnClickListener { switchTab(isKeyTab = false) }
@@ -156,17 +170,9 @@ class LoginActivity : AppCompatActivity() {
         finish()
     }
 
-    private fun baseUrl(): String {
-        var raw = urlInput.text.toString().trim().trimEnd('/')
-        if (raw.isBlank()) return ""
-        if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
-            raw = "https://$raw"
-        }
-        return raw
-    }
+    private fun baseUrl(): String = NotificationDeliveryManager.normalizeBaseUrl(urlInput.text.toString())
 
-    private fun appVersion(): String =
-        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "2.1.0" } catch (_: Exception) { "2.1.0" }
+    private fun appVersion(): String = DeviceManager.getAppVersion(this).removePrefix("v")
 
     private fun deviceName(): String = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
@@ -179,13 +185,13 @@ class LoginActivity : AppCompatActivity() {
         errorBanner.visibility = View.GONE
     }
 
-    /** Mode 1: Menghubungkan cepat menggunakan Kunci Gateway (tanpa perlu password) */
+    /** Mode 1: Menghubungkan cepat menggunakan API Key via POST JSON + Bearer Auth */
     private fun doConnectWithKey() {
         hideError()
         tryParsePastedConfig()
         val key = keyInput.text.toString().trim()
         if (key.length < 8) {
-            showError("Masukkan License Key valid dari menu Developer & API pada Dashboard Web.")
+            showError("Masukkan API License Key valid dari menu Developer & API pada Dashboard Web.")
             return
         }
         val base = baseUrl()
@@ -193,45 +199,27 @@ class LoginActivity : AppCompatActivity() {
             showError("Silakan isi URL Server Gateway terlebih dahulu.")
             return
         }
-        Prefs.setBaseUrl(this, base)
 
         connectKeyButton.isEnabled = false
         loadingLayout.visibility = View.VISIBLE
-        loadingText.text = "Memverifikasi Kunci Gateway ke server..."
-
-        val url = "$base/api/public/ingest/notification?key=${URLEncoder.encode(key, "UTF-8")}&source=HEARTBEAT&text=VERIFY_LOGIN"
+        loadingText.text = "Memverifikasi API Key ke server..."
 
         thread {
-            var message: String
-            var ok = false
-            var storeName = "Toko Saya"
-
-            try {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                    setRequestProperty("Bypassed-Tunnel-Reminder", "true")
-                    setRequestProperty("bypass-tunnel-reminder", "true")
+            val verification = NotificationDeliveryManager.verifyApiKeySync(applicationContext, base, key)
+            val message = if (verification.isValid) {
+                Prefs.setBaseUrl(applicationContext, base)
+                Prefs.setLicense(applicationContext, key)
+                Prefs.setMerchantId(applicationContext, verification.merchantId)
+                val existingEmail = Prefs.getEmail(applicationContext).ifBlank { "Kunci Gateway" }
+                Prefs.setAccount(applicationContext, existingEmail, verification.storeName)
+                Prefs.setSessionValid(applicationContext, true)
+                DeviceManager.registerDeviceAsync(applicationContext, key, base) { _, _ -> }
+                if (OfflineQueue.count(applicationContext) > 0) {
+                    QueueSyncWorker.enqueue(applicationContext)
                 }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val body = stream?.bufferedReader()?.use(BufferedReader::readText) ?: ""
-                conn.disconnect()
-
-                val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
-                if (code in 200..299 && (json.optBoolean("ok") || json.has("matched") || json.has("status"))) {
-                    storeName = json.optString("store_name", "Toko Merchant")
-                    Prefs.setLicense(applicationContext, key)
-                    Prefs.setAccount(applicationContext, "Kunci Gateway", storeName)
-                    DeviceManager.registerDeviceAsync(applicationContext, key, base) { _, _ -> }
-                    ok = true
-                    message = "Koneksi Berhasil | $storeName"
-                } else {
-                    message = "Kunci gateway tidak valid ($code): ${json.optString("error", body.take(120))}"
-                }
-            } catch (e: Exception) {
-                message = "Gagal terhubung ke server: ${e.message}"
+                "Koneksi Berhasil | ${verification.storeName}"
+            } else {
+                verification.errorMessage
             }
 
             val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
@@ -240,7 +228,7 @@ class LoginActivity : AppCompatActivity() {
             runOnUiThread {
                 connectKeyButton.isEnabled = true
                 loadingLayout.visibility = View.GONE
-                if (ok) {
+                if (verification.isValid) {
                     toast("Perangkat Berhasil Terhubung!")
                     goToMain()
                 } else {
@@ -264,7 +252,6 @@ class LoginActivity : AppCompatActivity() {
             showError("Silakan isi URL Server Gateway terlebih dahulu.")
             return
         }
-        Prefs.setBaseUrl(this, base)
 
         loginEmailButton.isEnabled = false
         loadingLayout.visibility = View.VISIBLE
@@ -299,13 +286,23 @@ class LoginActivity : AppCompatActivity() {
                 val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
                 if (code in 200..299 && json.optString("license_key").isNotBlank()) {
                     val lic = json.optString("license_key")
+                    Prefs.setBaseUrl(applicationContext, base)
                     Prefs.setLicense(applicationContext, lic)
                     Prefs.setAccount(
                         applicationContext,
                         json.optString("email", email),
-                        json.optString("store_name", "Toko Saya"),
+                        json.optString("store_name", "Toko Saya")
                     )
+                    Prefs.setSessionValid(applicationContext, true)
+                    // Ambil merchant_id via verifikasi silent agar merchant identity selalu akurat
+                    val verify = NotificationDeliveryManager.verifyApiKeySync(applicationContext, base, lic)
+                    if (verify.isValid) {
+                        Prefs.setMerchantId(applicationContext, verify.merchantId)
+                    }
                     DeviceManager.registerDeviceAsync(applicationContext, lic, base) { _, _ -> }
+                    if (OfflineQueue.count(applicationContext) > 0) {
+                        QueueSyncWorker.enqueue(applicationContext)
+                    }
                     ok = true
                     message = "Login Berhasil | Akun: ${json.optString("email", email)}"
                 } else {

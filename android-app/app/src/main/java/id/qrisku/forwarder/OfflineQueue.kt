@@ -6,8 +6,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * Model mutasi transaksi yang tertunda saat HP kasir offline.
- * Status antrean: QUEUED, SENDING, DELIVERED, UNMATCHED, NEEDS_VERIFICATION, FAILED
+ * Model mutasi transaksi yang tertunda saat HP kasir offline atau server gagal menyimpan.
+ * Status antrean: QUEUED, SENDING, FAILED, FAILED_PERMANENT
+ * (Item yang belum berhasil disimpan secara permanen di server TIDAK pernah dihapus otomatis).
  */
 data class PendingNotification(
     val id: Long,
@@ -49,6 +50,20 @@ data class SyncHistoryItem(
 )
 
 /**
+ * Model riwayat event diagnostik non-sensitif (tanpa isi OTP/PIN/pesan rahasia mentah).
+ */
+data class DiagnosticEventItem(
+    val id: Long,
+    val timestamp: Long,
+    val packageName: String,
+    val appName: String,
+    val outcome: String,
+    val reasonCode: String,
+    val detail: String,
+    val correlationId: String
+)
+
+/**
  * Model ringkasan performa finansial dan sinkronisasi hari ini.
  */
 data class TodayMetricsBreakdown(
@@ -59,7 +74,7 @@ data class TodayMetricsBreakdown(
 )
 
 class OfflineQueueHelper(context: Context) :
-    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 3) {
+    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -106,9 +121,25 @@ class OfflineQueueHelper(context: Context) :
             """.trimIndent()
         )
 
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS diagnostic_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                timestamp INTEGER NOT NULL,
+                package_name TEXT NOT NULL,
+                app_name TEXT NOT NULL,
+                outcome TEXT NOT NULL,
+                reason_code TEXT NOT NULL,
+                detail TEXT NOT NULL,
+                correlation_id TEXT NOT NULL DEFAULT ''
+            )
+            """.trimIndent()
+        )
+
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_created ON pending_notifications(created_at ASC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_time ON notification_history(timestamp DESC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_sync_time ON sync_history(timestamp DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_diag_time ON diagnostic_events(timestamp DESC)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -151,12 +182,29 @@ class OfflineQueueHelper(context: Context) :
                 db.execSQL("ALTER TABLE pending_notifications ADD COLUMN status TEXT NOT NULL DEFAULT 'QUEUED'")
             } catch (_: Exception) {}
         }
+        if (oldVersion < 4) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS diagnostic_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp INTEGER NOT NULL,
+                    package_name TEXT NOT NULL,
+                    app_name TEXT NOT NULL,
+                    outcome TEXT NOT NULL,
+                    reason_code TEXT NOT NULL,
+                    detail TEXT NOT NULL,
+                    correlation_id TEXT NOT NULL DEFAULT ''
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_diag_time ON diagnostic_events(timestamp DESC)")
+        }
     }
 }
 
 /**
  * Antrean persisten offline dan riwayat transaksi berbasis SQLite lokal.
- * Menjamin zero-drop mutasi saat koneksi terputus dan menyediakan audit trail lokal.
+ * Menjamin zero-drop mutasi saat koneksi terputus serta pencatatan diagnostik.
  */
 object OfflineQueue {
     private var helper: OfflineQueueHelper? = null
@@ -184,6 +232,25 @@ object OfflineQueue {
     ): Long {
         return try {
             val db = getDb(context)
+            // Cegah duplikasi item identik dengan idempotency_key yang sama di antrean
+            if (idempotencyKey.isNotBlank()) {
+                val existingCursor = db.query(
+                    "pending_notifications",
+                    arrayOf("id"),
+                    "idempotency_key = ?",
+                    arrayOf(idempotencyKey),
+                    null,
+                    null,
+                    null,
+                    "1"
+                )
+                existingCursor.use { c ->
+                    if (c.moveToFirst()) {
+                        return c.getLong(0)
+                    }
+                }
+            }
+
             val cv = ContentValues().apply {
                 put("created_at", System.currentTimeMillis())
                 put("license", license)
@@ -206,7 +273,6 @@ object OfflineQueue {
         val list = mutableListOf<PendingNotification>()
         try {
             val db = getDb(context)
-            // Hanya ambil item yang belum berhasil disimpan secara permanen di server
             val cursor = db.query(
                 "pending_notifications",
                 null,
@@ -265,6 +331,18 @@ object OfflineQueue {
     }
 
     @Synchronized
+    fun requeueAllFailed(context: Context) {
+        try {
+            val db = getDb(context)
+            val cv = ContentValues().apply {
+                put("status", "QUEUED")
+                put("retry_count", 0)
+            }
+            db.update("pending_notifications", cv, "status IN ('FAILED', 'SENDING')", null)
+        } catch (_: Exception) {}
+    }
+
+    @Synchronized
     fun remove(context: Context, id: Long) {
         try {
             val db = getDb(context)
@@ -272,23 +350,21 @@ object OfflineQueue {
         } catch (_: Exception) {}
     }
 
+    /**
+     * Mencatat kegagalan retry tanpa menghapus event yang belum tersimpan di server.
+     */
     @Synchronized
     fun incrementRetry(context: Context, id: Long, currentRetry: Int, errorMsg: String = "") {
         try {
             val db = getDb(context)
-            if (currentRetry >= 30) {
-                // Drop setelah 30x percobaan gagal agar database tidak tersumbat transaksi basi (>2 hari)
-                db.delete("pending_notifications", "id = ?", arrayOf(id.toString()))
-            } else {
-                val cv = ContentValues().apply {
-                    put("retry_count", currentRetry + 1)
-                    put("status", "FAILED")
-                    if (errorMsg.isNotEmpty()) {
-                        put("last_error", errorMsg.take(200))
-                    }
+            val cv = ContentValues().apply {
+                put("retry_count", currentRetry + 1)
+                put("status", "FAILED")
+                if (errorMsg.isNotEmpty()) {
+                    put("last_error", errorMsg.take(200))
                 }
-                db.update("pending_notifications", cv, "id = ?", arrayOf(id.toString()))
             }
+            db.update("pending_notifications", cv, "id = ?", arrayOf(id.toString()))
         } catch (_: Exception) {}
     }
 
@@ -338,7 +414,6 @@ object OfflineQueue {
                 put("source_name", sourceName.take(60))
             }
             db.insert("notification_history", null, cv)
-            // Pangkas riwayat agar tidak melebihi 200 baris terbaru
             db.execSQL("DELETE FROM notification_history WHERE id NOT IN (SELECT id FROM notification_history ORDER BY id DESC LIMIT 200)")
         } catch (_: Exception) {}
     }
@@ -383,6 +458,105 @@ object OfflineQueue {
             }
         } catch (_: Exception) {}
         return list
+    }
+
+    // ──────────────── RIWAYAT DIAGNOSTIK (NON-SENSITIF) ────────────────
+
+    @Synchronized
+    fun recordDiagnosticEvent(
+        context: Context,
+        packageName: String,
+        appName: String,
+        outcome: String,
+        reasonCode: String,
+        detail: String,
+        correlationId: String = ""
+    ) {
+        try {
+            val db = getDb(context)
+            val cv = ContentValues().apply {
+                put("timestamp", System.currentTimeMillis())
+                put("package_name", packageName.take(120))
+                put("app_name", appName.take(80))
+                put("outcome", outcome.take(30))
+                put("reason_code", reasonCode.take(50))
+                put("detail", detail.take(220))
+                put("correlation_id", correlationId.take(80))
+            }
+            db.insert("diagnostic_events", null, cv)
+            db.execSQL("DELETE FROM diagnostic_events WHERE id NOT IN (SELECT id FROM diagnostic_events ORDER BY id DESC LIMIT 300)")
+        } catch (_: Exception) {}
+    }
+
+    @Synchronized
+    fun getDiagnosticEvents(context: Context, limit: Int = 100): List<DiagnosticEventItem> {
+        val list = mutableListOf<DiagnosticEventItem>()
+        try {
+            val db = getDb(context)
+            val cursor = db.query(
+                "diagnostic_events",
+                null,
+                null,
+                null,
+                null,
+                null,
+                "timestamp DESC, id DESC",
+                limit.toString()
+            )
+            cursor.use { c ->
+                val idIdx = c.getColumnIndexOrThrow("id")
+                val tsIdx = c.getColumnIndexOrThrow("timestamp")
+                val pkgIdx = c.getColumnIndexOrThrow("package_name")
+                val appIdx = c.getColumnIndexOrThrow("app_name")
+                val outIdx = c.getColumnIndexOrThrow("outcome")
+                val rsnIdx = c.getColumnIndexOrThrow("reason_code")
+                val dtlIdx = c.getColumnIndexOrThrow("detail")
+                val cidIdx = c.getColumnIndexOrThrow("correlation_id")
+
+                while (c.moveToNext()) {
+                    list.add(
+                        DiagnosticEventItem(
+                            id = c.getLong(idIdx),
+                            timestamp = c.getLong(tsIdx),
+                            packageName = c.getString(pkgIdx),
+                            appName = c.getString(appIdx),
+                            outcome = c.getString(outIdx),
+                            reasonCode = c.getString(rsnIdx),
+                            detail = c.getString(dtlIdx),
+                            correlationId = c.getString(cidIdx)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {}
+        return list
+    }
+
+    @Synchronized
+    fun getRecentBlockedPackages(context: Context, limit: Int = 10): List<String> {
+        val list = mutableListOf<String>()
+        try {
+            val db = getDb(context)
+            val cursor = db.rawQuery(
+                "SELECT DISTINCT package_name FROM diagnostic_events WHERE reason_code = 'PACKAGE_NOT_ALLOWED' ORDER BY timestamp DESC LIMIT ?",
+                arrayOf(limit.toString())
+            )
+            cursor.use { c ->
+                while (c.moveToNext()) {
+                    val pkg = c.getString(0)
+                    if (pkg.isNotBlank()) list.add(pkg)
+                }
+            }
+        } catch (_: Exception) {}
+        return list
+    }
+
+    @Synchronized
+    fun clearDiagnosticEvents(context: Context) {
+        try {
+            val db = getDb(context)
+            db.delete("diagnostic_events", null, null)
+        } catch (_: Exception) {}
     }
 
     // ──────────────── RIWAYAT SINKRONISASI ────────────────
@@ -472,7 +646,7 @@ object OfflineQueue {
                 """
                 SELECT 
                     COUNT(*),
-                    SUM(CASE WHEN status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%' THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%' OR status LIKE '%EVENT_RECEIVED%' THEN 1 ELSE 0 END),
                     SUM(CASE WHEN status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%' THEN 1 ELSE 0 END)
                 FROM notification_history
                 WHERE timestamp >= ?
@@ -488,7 +662,6 @@ object OfflineQueue {
             }
         } catch (_: Exception) {}
 
-        // Fallback jika database riwayat baru diinisiasi tapi Prefs sudah mencatat
         val prefsToday = Prefs.getProcessedCountToday(context)
         if (totalToday < prefsToday) {
             totalToday = prefsToday
@@ -507,8 +680,8 @@ object OfflineQueue {
     fun searchAndFilterHistory(
         context: Context,
         query: String = "",
-        statusFilter: String = "ALL", // "ALL", "SUCCESS", "MATCHED", "QUEUED", "ERROR", "UNMATCHED", "NEEDS_VERIFICATION", "IGNORED"
-        dateFilter: String = "ALL",   // "ALL", "TODAY", "YESTERDAY", "WEEK"
+        statusFilter: String = "ALL",
+        dateFilter: String = "ALL",
         limit: Int = 100
     ): List<NotificationHistoryItem> {
         val list = mutableListOf<NotificationHistoryItem>()
@@ -517,7 +690,6 @@ object OfflineQueue {
             val whereClauses = mutableListOf<String>()
             val args = mutableListOf<String>()
 
-            // 1. Text Search
             if (query.trim().isNotEmpty()) {
                 val q = "%${query.trim()}%"
                 whereClauses.add("(snippet LIKE ? OR source_name LIKE ? OR pkg LIKE ?)")
@@ -526,13 +698,12 @@ object OfflineQueue {
                 args.add(q)
             }
 
-            // 2. Status Filter
             when (statusFilter.uppercase()) {
                 "SUCCESS", "MATCHED" -> {
-                    whereClauses.add("(status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%')")
+                    whereClauses.add("(status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%' OR status LIKE '%EVENT_RECEIVED%')")
                 }
                 "QUEUED", "PENDING" -> {
-                    whereClauses.add("(status LIKE '%QUEUED%' OR status LIKE '%PENDING%')")
+                    whereClauses.add("(status LIKE '%QUEUED%' OR status LIKE '%PENDING%' OR status LIKE '%SENDING%')")
                 }
                 "ERROR", "FAILED" -> {
                     whereClauses.add("(status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%')")
@@ -544,11 +715,10 @@ object OfflineQueue {
                     whereClauses.add("(status LIKE '%NEEDS%' OR status LIKE '%REVIEW%')")
                 }
                 "IGNORED" -> {
-                    whereClauses.add("status LIKE '%IGNORED%'")
+                    whereClauses.add("(status LIKE '%IGNORED%' OR status LIKE '%UNMATCHED%')")
                 }
             }
 
-            // 3. Date Filter
             val cal = java.util.Calendar.getInstance()
             cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
             cal.set(java.util.Calendar.MINUTE, 0)

@@ -1,6 +1,5 @@
 package id.qrisku.forwarder
 
-import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -13,8 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Pengelola enkripsi data kredensial berbasis Android Keystore hardware-backed.
- * Menggunakan algoritma standar industri AES-256 GCM (Galois/Counter Mode) dengan
- * padding otentikasi data (Auth Tag 128-bit) dan IV unik 12-byte per enkripsi.
+ * Menggunakan AES-256 GCM (Galois/Counter Mode) dengan 12-byte IV acak per enkripsi.
  */
 object KeystoreManager {
 
@@ -50,12 +48,13 @@ object KeystoreManager {
                 keyGenerator.generateKey()
             }
         } catch (_: Exception) {
-            // Fallback gracefully if keystore provider is unavailable on older test environments
+            // Fallback bila keystore tidak tersedia di lingkungan unit test JVM
         }
     }
 
     private fun getSecretKey(): SecretKey? {
         return try {
+            ensureKeyExists()
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
         } catch (_: Exception) {
@@ -64,7 +63,7 @@ object KeystoreManager {
     }
 
     /**
-     * Mengenkripsi teks mentah menjadi string Base64 yang memuat [12-byte IV] + [Ciphertext + Auth Tag].
+     * Mengenkripsi teks mentah menjadi string Base64 berisi [12-byte IV] + [Ciphertext + Auth Tag].
      */
     fun encrypt(plainText: String): String {
         if (plainText.isEmpty()) return ""
@@ -82,7 +81,6 @@ object KeystoreManager {
 
                 "ENC:" + Base64.encodeToString(combined, Base64.NO_WRAP)
             } else {
-                // Obfuscated fallback jika Keystore sistem tidak mendukung AES-GCM
                 "B64:" + Base64.encodeToString(plainText.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
             }
         } catch (_: Exception) {
@@ -91,13 +89,15 @@ object KeystoreManager {
     }
 
     /**
-     * Mendekripsi string Base64 kembali ke teks mentah asli.
+     * Mendekripsi string terenkripsi kembali ke teks asli.
+     * Jika dekripsi payload terenkripsi ("ENC:" / "B64:") gagal karena korup/key berubah,
+     * mengembalikan "" agar ciphertext mentah tidak pernah dikirim sebagai kredensial ke server.
      */
     fun decrypt(encryptedString: String): String {
         if (encryptedString.isEmpty()) return ""
-        return try {
-            when {
-                encryptedString.startsWith("ENC:") -> {
+        return when {
+            encryptedString.startsWith("ENC:") -> {
+                try {
                     val rawBase64 = encryptedString.substring(4)
                     val combined = Base64.decode(rawBase64, Base64.NO_WRAP)
                     if (combined.size <= GCM_IV_LENGTH) return ""
@@ -113,23 +113,25 @@ object KeystoreManager {
                     cipher.init(Cipher.DECRYPT_MODE, key, spec)
 
                     String(cipher.doFinal(cipherText), StandardCharsets.UTF_8)
-                }
-                encryptedString.startsWith("B64:") -> {
-                    val rawBase64 = encryptedString.substring(4)
-                    String(Base64.decode(rawBase64, Base64.NO_WRAP), StandardCharsets.UTF_8)
-                }
-                else -> {
-                    // Teks lama yang belum terenkripsi (backward-compatibility migrasi)
-                    encryptedString
+                } catch (_: Exception) {
+                    ""
                 }
             }
-        } catch (_: Exception) {
-            encryptedString
+            encryptedString.startsWith("B64:") -> {
+                try {
+                    val rawBase64 = encryptedString.substring(4)
+                    String(Base64.decode(rawBase64, Base64.NO_WRAP), StandardCharsets.UTF_8)
+                } catch (_: Exception) {
+                    ""
+                }
+            }
+            else -> encryptedString
         }
     }
 
     /**
-     * Menghapus master key dari Android Keystore saat perangkat dicabut / di-revoke.
+     * Menghapus master key dari Android Keystore HANYA saat perangkat dicabut (revoke).
+     * Tidak pernah dipanggil ketika pengguna sekadar mengganti API Key.
      */
     fun revokeMasterKey() {
         try {

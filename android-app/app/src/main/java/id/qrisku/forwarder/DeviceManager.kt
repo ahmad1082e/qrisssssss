@@ -9,9 +9,10 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
@@ -19,14 +20,13 @@ import kotlin.concurrent.thread
 
 /**
  * Pengelola identitas perangkat Android Forwarder.
- * Menangani pendaftaran perangkat (device registration), audit status kesehatan perangkat,
- * dan pencabutan hak akses perangkat (device revocation).
+ * Menangani pendaftaran perangkat (device registration) saat pairing atau ganti API key,
+ * audit kesehatan perangkat, serta pencabutan hak akses perangkat (revoke).
  */
 object DeviceManager {
 
-    /**
-     * Menghasilkan ID unik perangkat yang stabil dan terenkripsi menggunakan SHA-256.
-     */
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
     @SuppressLint("HardwareIds")
     fun getDeviceId(context: Context): String {
         var cached = Prefs.getDeviceId(context)
@@ -63,8 +63,15 @@ object DeviceManager {
         return "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
     }
 
-    fun getAppVersion(): String {
-        return "v2.2.0"
+    fun getAppVersion(): String = "v2.3.0"
+
+    fun getAppVersion(context: Context): String {
+        return try {
+            val ver = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.3.0"
+            if (ver.startsWith("v")) ver else "v$ver"
+        } catch (_: Exception) {
+            "v2.3.0"
+        }
     }
 
     fun getBatteryInfo(context: Context): Pair<Int, Boolean> {
@@ -76,7 +83,7 @@ object DeviceManager {
             val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else -1
             val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
             val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                    status == BatteryManager.BATTERY_STATUS_FULL
+                status == BatteryManager.BATTERY_STATUS_FULL
             Pair(pct, isCharging)
         } catch (_: Exception) {
             Pair(-1, false)
@@ -101,7 +108,7 @@ object DeviceManager {
     }
 
     /**
-     * Mendaftarkan identitas perangkat ke server saat proses pairing/login berhasil.
+     * Mendaftarkan / memperbarui identitas perangkat ke server melalui POST JSON + Bearer Auth.
      */
     fun registerDeviceAsync(
         context: Context,
@@ -111,18 +118,20 @@ object DeviceManager {
     ) {
         thread {
             try {
-                var base = baseUrl.trim().trimEnd('/')
-                if (!base.startsWith("http://") && !base.startsWith("https://")) {
-                    base = "https://$base"
+                val base = NotificationDeliveryManager.normalizeBaseUrl(baseUrl)
+                if (base.isBlank() || license.isBlank()) {
+                    onComplete(false, "URL atau API Key tidak lengkap.")
+                    return@thread
                 }
 
                 val deviceId = getDeviceId(context)
                 val deviceName = getDeviceName()
                 val osVersion = getOsVersion()
-                val appVersion = getAppVersion()
+                val appVersion = getAppVersion(context)
                 val (battery, charging) = getBatteryInfo(context)
+                val corrId = "reg_" + UUID.randomUUID().toString()
 
-                val payload = JSONObject().apply {
+                val textMetadata = JSONObject().apply {
                     put("event", "device.registered")
                     put("device_id", deviceId)
                     put("device_name", deviceName)
@@ -133,16 +142,26 @@ object DeviceManager {
                     put("timestamp", System.currentTimeMillis())
                 }.toString()
 
-                val url = "$base/api/public/ingest/notification" +
-                        "?key=" + URLEncoder.encode(license, "UTF-8") +
-                        "&source=DEVICE_REGISTER" +
-                        "&text=" + URLEncoder.encode(payload, "UTF-8") +
-                        "&device_id=" + URLEncoder.encode(deviceId, "UTF-8")
+                val bodyJson = JSONObject().apply {
+                    put("source", "DEVICE_REGISTER")
+                    put("text", textMetadata)
+                    put("device_id", deviceId)
+                    put("correlation_id", corrId)
+                    put("battery", battery)
+                    put("charging", charging)
+                    put("network", getNetworkType(context))
+                }
 
                 val request = Request.Builder()
-                    .url(url)
+                    .url("$base/api/public/ingest/notification")
+                    .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+                    .header("Authorization", "Bearer $license")
+                    .header("X-License-Key", license)
+                    .header("X-Correlation-Id", corrId)
                     .header("User-Agent", "Factqris-Forwarder-Android/$appVersion")
                     .header("X-Device-Id", deviceId)
+                    .header("Content-Type", "application/json")
+                    .header("Bypassed-Tunnel-Reminder", "true")
                     .build()
 
                 ApiClient.client.newCall(request).execute().use { response ->
@@ -151,7 +170,7 @@ object DeviceManager {
                         Prefs.setDeviceRegistered(context, true)
                         onComplete(true, "Perangkat berhasil terdaftar di server Gateway.")
                     } else {
-                        onComplete(false, "Server merespons kode: ${response.code} ($body)")
+                        onComplete(false, "Server merespons kode: ${response.code} (${body.take(100)})")
                     }
                 }
             } catch (e: Exception) {
@@ -161,7 +180,7 @@ object DeviceManager {
     }
 
     /**
-     * Mencabut hak akses perangkat dari server gateway dan membersihkan kredensial lokal.
+     * Mencabut hak akses perangkat dari server gateway dan membersihkan kredensial lokal secara penuh.
      */
     fun revokeDeviceAsync(
         context: Context,
@@ -173,29 +192,33 @@ object DeviceManager {
 
         thread {
             try {
-                if (license.isNotBlank() && baseUrl.isNotBlank()) {
-                    var base = baseUrl.trim().trimEnd('/')
-                    if (!base.startsWith("http://") && !base.startsWith("https://")) {
-                        base = "https://$base"
+                val base = NotificationDeliveryManager.normalizeBaseUrl(baseUrl)
+                if (license.isNotBlank() && base.isNotBlank()) {
+                    val corrId = "rev_" + UUID.randomUUID().toString()
+                    val bodyJson = JSONObject().apply {
+                        put("source", "DEVICE_REVOKE")
+                        put("text", "DEVICE_REVOKED: $deviceId")
+                        put("device_id", deviceId)
+                        put("correlation_id", corrId)
                     }
-                    val url = "$base/api/public/ingest/notification" +
-                            "?key=" + URLEncoder.encode(license, "UTF-8") +
-                            "&source=DEVICE_REVOKE" +
-                            "&text=" + URLEncoder.encode("DEVICE_REVOKED: $deviceId", "UTF-8") +
-                            "&device_id=" + URLEncoder.encode(deviceId, "UTF-8")
-
                     val request = Request.Builder()
-                        .url(url)
+                        .url("$base/api/public/ingest/notification")
+                        .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+                        .header("Authorization", "Bearer $license")
+                        .header("X-License-Key", license)
+                        .header("X-Correlation-Id", corrId)
                         .header("X-Device-Id", deviceId)
+                        .header("Content-Type", "application/json")
+                        .header("Bypassed-Tunnel-Reminder", "true")
                         .build()
                     ApiClient.client.newCall(request).execute().close()
                 }
             } catch (_: Exception) {
             } finally {
-                // Bersihkan kredensial dan master key lokal
                 Prefs.clearAccount(context)
                 KeystoreManager.revokeMasterKey()
                 OfflineQueue.clear(context)
+                NotificationDiagnostics.clearAll(context)
                 onComplete(true)
             }
         }

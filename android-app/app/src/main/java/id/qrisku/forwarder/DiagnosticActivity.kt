@@ -1,0 +1,470 @@
+package id.qrisku.forwarder
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.View
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Halaman Notification Diagnostic Center.
+ * Menampilkan seluruh metrik diagnostik real-time, mendeteksi akar penyebab masalah,
+ * menyediakan Test Listener ujung-ke-ujung melalui OS NotificationManager,
+ * serta menampilkan riwayat event terfilter/terkirim secara non-sensitif.
+ */
+class DiagnosticActivity : AppCompatActivity() {
+
+    private lateinit var btnDiagBack: Button
+    private lateinit var diagRootCauseContainer: LinearLayout
+    private lateinit var btnDiagTestListener: Button
+    private lateinit var btnDiagRefresh: Button
+    private lateinit var btnDiagOpenSettings: Button
+    private lateinit var diagSelfTestStatusBanner: TextView
+
+    private lateinit var diagPermStatus: TextView
+    private lateinit var diagConnStatus: TextView
+    private lateinit var diagLastNotifTime: TextView
+    private lateinit var diagLastPackage: TextView
+    private lateinit var diagTotalReceived: TextView
+    private lateinit var diagTotalFiltered: TextView
+    private lateinit var diagTotalSent: TextView
+    private lateinit var diagTotalFailed: TextView
+    private lateinit var diagLastSync: TextView
+    private lateinit var diagErrorDetails: TextView
+
+    private lateinit var btnDiagToggleHistory: Button
+    private lateinit var btnDiagClearHistory: Button
+    private lateinit var diagHistoryList: LinearLayout
+    private lateinit var diagHistoryEmptyText: TextView
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var historyExpanded = true
+    private var selfTestPendingTimeout: Runnable? = null
+
+    private val selfTestListener = NotificationDiagnostics.SelfTestListener { latencyMs, detail ->
+        runOnUiThread {
+            selfTestPendingTimeout?.let { mainHandler.removeCallbacks(it) }
+            selfTestPendingTimeout = null
+            cancelTestNotification()
+
+            diagSelfTestStatusBanner.visibility = View.VISIBLE
+            diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_connected)
+            diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_emerald_text))
+            diagSelfTestStatusBanner.text =
+                "BERHASIL: Listener terhubung dan menerima notifikasi OS dalam ${latencyMs}ms ($detail)."
+            btnDiagTestListener.isEnabled = true
+            renderDiagnostics()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_diagnostic)
+
+        bindViews()
+        setupListeners()
+        NotificationDiagnostics.addSelfTestListener(selfTestListener)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        renderDiagnostics()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        selfTestPendingTimeout?.let { mainHandler.removeCallbacks(it) }
+        NotificationDiagnostics.removeSelfTestListener(selfTestListener)
+    }
+
+    private fun bindViews() {
+        btnDiagBack = findViewById(R.id.btnDiagBack)
+        diagRootCauseContainer = findViewById(R.id.diagRootCauseContainer)
+        btnDiagTestListener = findViewById(R.id.btnDiagTestListener)
+        btnDiagRefresh = findViewById(R.id.btnDiagRefresh)
+        btnDiagOpenSettings = findViewById(R.id.btnDiagOpenSettings)
+        diagSelfTestStatusBanner = findViewById(R.id.diagSelfTestStatusBanner)
+
+        diagPermStatus = findViewById(R.id.diagPermStatus)
+        diagConnStatus = findViewById(R.id.diagConnStatus)
+        diagLastNotifTime = findViewById(R.id.diagLastNotifTime)
+        diagLastPackage = findViewById(R.id.diagLastPackage)
+        diagTotalReceived = findViewById(R.id.diagTotalReceived)
+        diagTotalFiltered = findViewById(R.id.diagTotalFiltered)
+        diagTotalSent = findViewById(R.id.diagTotalSent)
+        diagTotalFailed = findViewById(R.id.diagTotalFailed)
+        diagLastSync = findViewById(R.id.diagLastSync)
+        diagErrorDetails = findViewById(R.id.diagErrorDetails)
+
+        btnDiagToggleHistory = findViewById(R.id.btnDiagToggleHistory)
+        btnDiagClearHistory = findViewById(R.id.btnDiagClearHistory)
+        diagHistoryList = findViewById(R.id.diagHistoryList)
+        diagHistoryEmptyText = findViewById(R.id.diagHistoryEmptyText)
+    }
+
+    private fun setupListeners() {
+        btnDiagBack.setOnClickListener { finish() }
+
+        btnDiagTestListener.setOnClickListener {
+            runListenerSelfTest()
+        }
+
+        btnDiagRefresh.setOnClickListener {
+            ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = true)
+            renderDiagnostics()
+            toast("Status & requestRebind diperbarui.")
+        }
+
+        btnDiagOpenSettings.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
+                toast("Tidak dapat membuka pengaturan akses notifikasi.")
+            }
+        }
+
+        btnDiagToggleHistory.setOnClickListener {
+            historyExpanded = !historyExpanded
+            diagHistoryList.visibility = if (historyExpanded) View.VISIBLE else View.GONE
+            btnDiagToggleHistory.text = if (historyExpanded) "Sembunyikan" else "Lihat Riwayat"
+            if (historyExpanded) renderHistory()
+        }
+
+        btnDiagClearHistory.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Bersihkan Riwayat Diagnostik?")
+                .setMessage("Menghapus seluruh catatan diagnostik dan mereset penghitung received/filtered/sent/failed.")
+                .setPositiveButton("Bersihkan") { _, _ ->
+                    NotificationDiagnostics.clearAll(this)
+                    renderDiagnostics()
+                    toast("Riwayat diagnostik dibersihkan.")
+                }
+                .setNegativeButton("Batal", null)
+                .show()
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun renderDiagnostics() {
+        val snap = NotificationDiagnostics.getSnapshot(this)
+
+        // 1. Permission
+        if (snap.permissionEnabled) {
+            diagPermStatus.text = "AKTIF"
+            diagPermStatus.setBackgroundResource(R.drawable.bg_pill_connected)
+            diagPermStatus.setTextColor(getColor(R.color.color_emerald_text))
+        } else {
+            diagPermStatus.text = "MATI"
+            diagPermStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
+            diagPermStatus.setTextColor(getColor(R.color.color_rose_text))
+        }
+
+        // 2. Real Connection Status (Jangan pernah tampilkan aktif jika belum terikat OS)
+        if (snap.listenerConnected) {
+            diagConnStatus.text = "TERHUBUNG"
+            diagConnStatus.setBackgroundResource(R.drawable.bg_pill_connected)
+            diagConnStatus.setTextColor(getColor(R.color.color_emerald_text))
+        } else if (snap.permissionEnabled) {
+            diagConnStatus.text = "BELUM TERIKAT"
+            diagConnStatus.setBackgroundResource(R.drawable.bg_pill_pending)
+            diagConnStatus.setTextColor(getColor(R.color.color_amber_text))
+        } else {
+            diagConnStatus.text = "TERPUTUS"
+            diagConnStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
+            diagConnStatus.setTextColor(getColor(R.color.color_rose_text))
+        }
+
+        // 3. Last notification received
+        diagLastNotifTime.text = NotificationDiagnostics.formatTimestamp(snap.lastNotificationAtMs)
+
+        // 4. Last detected package
+        diagLastPackage.text = if (snap.lastDetectedPackage.isNotBlank()) {
+            "${snap.lastDetectedAppName} (${snap.lastDetectedPackage})"
+        } else {
+            "Belum ada notifikasi terdeteksi"
+        }
+
+        // 5-8. Totals
+        diagTotalReceived.text = snap.totalReceived.toString()
+        diagTotalFiltered.text = snap.totalFiltered.toString()
+        diagTotalSent.text = snap.totalSent.toString()
+        diagTotalFailed.text = snap.totalFailed.toString()
+
+        // 9. Last synchronization
+        diagLastSync.text = if (snap.lastSyncAtMs > 0L) {
+            "${NotificationDiagnostics.formatTimestamp(snap.lastSyncAtMs)} · ${snap.lastSyncSummary.ifBlank { "Selesai" }}"
+        } else {
+            "Belum ada sinkronisasi"
+        }
+
+        // 10. Error details
+        diagErrorDetails.text = snap.lastErrorDetail.ifBlank { "Tidak ada error tercatat" }
+        diagErrorDetails.setTextColor(
+            getColor(
+                if (snap.lastErrorDetail.isNotBlank()) R.color.color_rose_text else R.color.color_text_muted
+            )
+        )
+
+        renderRootCauses()
+        if (historyExpanded) {
+            renderHistory()
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun renderRootCauses() {
+        val issues = NotificationDiagnostics.diagnoseRootCauses(this)
+        diagRootCauseContainer.removeAllViews()
+
+        if (issues.isEmpty()) {
+            diagRootCauseContainer.visibility = View.GONE
+            return
+        }
+
+        diagRootCauseContainer.visibility = View.VISIBLE
+        val titleHeader = TextView(this).apply {
+            text = "DIAGNOSIS PENYEBAB MASALAH"
+            textSize = 10f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(getColor(R.color.color_text_muted))
+            setPadding(0, 0, 0, 12)
+        }
+        diagRootCauseContainer.addView(titleHeader)
+
+        for (issue in issues) {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(
+                    when (issue.severity) {
+                        "CRITICAL" -> R.drawable.bg_pill_disconnected
+                        "WARNING" -> R.drawable.bg_pill_pending
+                        else -> R.drawable.bg_card_surface
+                    }
+                )
+                setPadding(28, 22, 28, 22)
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                lp.bottomMargin = 16
+                layoutParams = lp
+            }
+
+            val textColor = when (issue.severity) {
+                "CRITICAL" -> getColor(R.color.color_rose_text)
+                "WARNING" -> getColor(R.color.color_amber_text)
+                else -> getColor(R.color.color_text_primary)
+            }
+
+            val titleView = TextView(this).apply {
+                text = "[${issue.severity}] ${issue.title}"
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(textColor)
+            }
+            val descView = TextView(this).apply {
+                text = issue.description
+                textSize = 11f
+                setTextColor(textColor)
+                setPadding(0, 6, 0, 4)
+            }
+            val hintView = TextView(this).apply {
+                text = "Solusi: ${issue.actionHint}"
+                textSize = 11f
+                setTypeface(null, Typeface.ITALIC)
+                setTextColor(getColor(R.color.color_text_secondary))
+            }
+
+            card.addView(titleView)
+            card.addView(descView)
+            card.addView(hintView)
+            diagRootCauseContainer.addView(card)
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun renderHistory() {
+        val events = OfflineQueue.getDiagnosticEvents(this, limit = 50)
+        diagHistoryList.removeAllViews()
+
+        if (events.isEmpty()) {
+            diagHistoryEmptyText.visibility = View.VISIBLE
+            diagHistoryList.addView(diagHistoryEmptyText)
+            btnDiagToggleHistory.text = "Sembunyikan"
+            return
+        }
+
+        btnDiagToggleHistory.text = "Muat Ulang (${events.size})"
+        val timeFmt = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
+
+        for (ev in events) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(8, 12, 8, 12)
+            }
+
+            val topRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+
+            val titleTv = TextView(this).apply {
+                text = "${ev.appName} (${ev.reasonCode})"
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(getColor(R.color.color_text_primary))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            val timeTv = TextView(this).apply {
+                text = timeFmt.format(Date(ev.timestamp))
+                textSize = 10f
+                setTextColor(getColor(R.color.color_text_muted))
+            }
+
+            topRow.addView(titleTv)
+            topRow.addView(timeTv)
+
+            val pkgTv = TextView(this).apply {
+                text = "${ev.outcome} · ${ev.packageName}"
+                textSize = 10f
+                typeface = Typeface.MONOSPACE
+                setTextColor(
+                    when (ev.outcome) {
+                        NotificationDiagnostics.Outcome.SENT -> getColor(R.color.color_emerald_text)
+                        NotificationDiagnostics.Outcome.FILTERED -> getColor(R.color.color_amber_text)
+                        NotificationDiagnostics.Outcome.FAILED -> getColor(R.color.color_rose_text)
+                        else -> getColor(R.color.color_text_secondary)
+                    }
+                )
+            }
+
+            val detailTv = TextView(this).apply {
+                text = ev.detail + if (ev.correlationId.isNotBlank()) " [${ev.correlationId.take(14)}]" else ""
+                textSize = 11f
+                setTextColor(getColor(R.color.color_text_secondary))
+            }
+
+            val divider = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+                    topMargin = 10
+                }
+                setBackgroundColor(getColor(R.color.color_stroke))
+            }
+
+            row.addView(topRow)
+            row.addView(pkgTv)
+            row.addView(detailTv)
+            row.addView(divider)
+            diagHistoryList.addView(row)
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun runListenerSelfTest() {
+        if (!NotificationDiagnostics.isNotificationPermissionEnabled(this)) {
+            diagSelfTestStatusBanner.visibility = View.VISIBLE
+            diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_disconnected)
+            diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_rose_text))
+            diagSelfTestStatusBanner.text =
+                "GAGAL: Izin Notification Listener belum diaktifkan di Pengaturan Android."
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1002)
+            toast("Berikan izin notifikasi agar pengujian notifikasi lokal dapat dijalankan.")
+            return
+        }
+
+        btnDiagTestListener.isEnabled = false
+        diagSelfTestStatusBanner.visibility = View.VISIBLE
+        diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_pending)
+        diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_amber_text))
+        diagSelfTestStatusBanner.text = "Mengirim notifikasi uji ke sistem Android... menunggu callback onNotificationPosted()..."
+
+        NotificationDiagnostics.markSelfTestStarted()
+        ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = false)
+
+        try {
+            val channelId = "factqris_test_channel"
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(
+                    channelId,
+                    "Diagnostik Listener",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+                nm.createNotificationChannel(ch)
+            }
+
+            val notif = NotificationCompat.Builder(this, channelId)
+                .setSmallIcon(R.mipmap.ic_launcher_round)
+                .setContentTitle("Factqris Listener Test")
+                .setContentText("[FACTQRIS_LISTENER_TEST] Pengujian deteksi NotificationListenerService")
+                .setAutoCancel(true)
+                .build()
+
+            nm.notify(9901, notif)
+        } catch (e: Exception) {
+            btnDiagTestListener.isEnabled = true
+            diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_disconnected)
+            diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_rose_text))
+            diagSelfTestStatusBanner.text = "Gagal memposting notifikasi uji: ${e.message}"
+            return
+        }
+
+        selfTestPendingTimeout?.let { mainHandler.removeCallbacks(it) }
+        val timeoutTask = Runnable {
+            btnDiagTestListener.isEnabled = true
+            cancelTestNotification()
+            diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_disconnected)
+            diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_rose_text))
+            diagSelfTestStatusBanner.text =
+                "TIMEOUT (2.5 detik): OS tidak mengirim callback ke onNotificationPosted(). Coba tekan 'Refresh Status' atau matikan-hidupkan ulang izin Akses Notifikasi."
+            OfflineQueue.recordDiagnosticEvent(
+                context = this,
+                packageName = packageName,
+                appName = "Factqris Self-Test",
+                outcome = NotificationDiagnostics.Outcome.FAILED,
+                reasonCode = "LISTENER_TEST_TIMEOUT",
+                detail = "Tidak menerima callback OS dalam 2.5s (connected=${NotificationDiagnostics.isListenerTrulyConnected(this)})"
+            )
+            renderDiagnostics()
+        }
+        selfTestPendingTimeout = timeoutTask
+        mainHandler.postDelayed(timeoutTask, 2500L)
+    }
+
+    private fun cancelTestNotification() {
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(9901)
+        } catch (_: Exception) {}
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+}

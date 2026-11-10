@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/color_surface"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Ganti Gateway API Key"
+        android:textColor="@color/color_text_primary"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/changeKeySubtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Key baru akan diverifikasi langsung ke server sebelum menggantikan key lama. Antrean offline dan master key Android Keystore tetap dipertahankan."
+        android:textColor="@color/color_text_secondary"
+        android:textSize="12sp" />
+
+    <!-- Current Masked Key Summary -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_card_surface"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="API KEY SAAT INI (TERMASKING)"
+            android:textColor="@color/color_text_muted"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/changeKeyCurrentMasked"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="monospace"
+            android:text="csk_live_••••••••"
+            android:textColor="@color/color_text_primary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Error Banner inside Dialog -->
+    <LinearLayout
+        android:id="@+id/changeKeyErrorBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_pill_disconnected"
+        android:orientation="vertical"
+        android:padding="10dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/changeKeyErrorText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="API Key tidak valid."
+            android:textColor="@color/color_rose_text"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- New API Key Input with Show/Hide Toggle -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:text="API KEY BARU"
+        android:textColor="@color/color_text_muted"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="6dp">
+
+        <EditText
+            android:id="@+id/inputNewApiKey"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_input_field"
+            android:fontFamily="monospace"
+            android:hint="Tempel csk_live_... atau JSON config"
+            android:inputType="textPassword"
+            android:paddingStart="12dp"
+            android:paddingEnd="46dp"
+            android:textColor="@color/color_text_primary"
+            android:textColorHint="@color/color_text_muted"
+            android:textSize="12sp" />
+
+        <ImageView
+            android:id="@+id/btnToggleNewKeyVisibility"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:layout_marginEnd="6dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Tampilkan atau sembunyikan API Key"
+            android:padding="8dp"
+            android:src="@drawable/ic_visibility" />
+    </RelativeLayout>
+
+    <!-- Progress Indicator -->
+    <LinearLayout
+        android:id="@+id/changeKeyProgressContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:indeterminateTint="@color/color_secondary" />
+
+        <TextView
+            android:id="@+id/changeKeyProgressText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Memverifikasi key baru melalui server..."
+            android:textColor="@color/color_text_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Action Buttons -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnCancelChangeKey"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_button_outline"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="Batal"
+            android:textAllCaps="false"
+            android:textColor="@color/color_text_secondary"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnVerifySaveApiKey"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_button_emerald"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="Verifikasi &amp; Simpan"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

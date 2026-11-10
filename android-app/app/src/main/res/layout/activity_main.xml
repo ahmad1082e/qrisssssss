@@ -86,6 +86,36 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
+                    <!-- Live Alert Banner (API Key Invalid / Listener Disconnected) -->
+                    <LinearLayout
+                        android:id="@+id/homeAlertBanner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_pill_disconnected"
+                        android:orientation="vertical"
+                        android:padding="12dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/homeAlertTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Perhatian Sistem"
+                            android:textColor="@color/color_rose_text"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/homeAlertDesc"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Ketuk untuk membuka diagnostik."
+                            android:textColor="@color/color_rose_text"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
                     <!-- Connection Status Banner -->
                     <LinearLayout
                         android:id="@+id/homeConnectionBanner"
@@ -937,7 +967,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="IZIN SISTEM ANDROID"
+                        android:text="IZIN &amp; STATUS LISTENER ANDROID"
                         android:textColor="@color/color_text_muted"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -994,6 +1024,57 @@
                         android:layout_marginBottom="12dp"
                         android:background="@color/color_stroke" />
 
+                    <!-- Real Listener Connection Status Row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Status Koneksi Listener OS"
+                                android:textColor="@color/color_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/notifListenerConnSubtext"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Memeriksa ikatan service..."
+                                android:textColor="@color/color_text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnQuickDiagnosticCenter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_button_primary"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="Diagnostik"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFF"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/color_stroke" />
+
                     <!-- Battery Anti-Doze Row -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -1010,7 +1091,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Mode Siaga Anti-Doze"
+                                android:text="Optimasi Baterai &amp; Batasan Latar Belakang"
                                 android:textColor="@color/color_text_primary"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -1019,7 +1100,7 @@
                                 android:id="@+id/notifBatterySubtext"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Optimal · Layanan tidak ditidurkan"
+                                android:text="Memeriksa batasan baterai..."
                                 android:textColor="@color/color_text_secondary"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -1031,12 +1112,21 @@
                             android:background="@drawable/bg_button_outline"
                             android:paddingStart="12dp"
                             android:paddingEnd="12dp"
-                            android:text="Optimasi"
+                            android:text="Atur Baterai"
                             android:textAllCaps="false"
                             android:textColor="@color/color_text_primary"
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/btnOemGuide"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Pelajari batasan latar belakang HP Android &amp; panduan OEM (Xiaomi/Oppo/Vivo) ?"
+                        android:textColor="@color/color_secondary"
+                        android:textSize="11sp" />
 
                     <View
                         android:layout_width="match_parent"
@@ -1069,7 +1159,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Mencegah HP kasir masuk deep sleep"
+                                android:text="Menjaga layar kasir aktif saat jam operasional"
                                 android:textColor="@color/color_text_secondary"
                                 android:textSize="11sp" />
                         </LinearLayout>
@@ -1079,14 +1169,26 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnOpenDiagnosticCenterMain"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/bg_button_primary"
+                        android:text="Buka Notification Diagnostic Center"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Whitelist Bank & E-Wallet Switches -->
+                <!-- Dynamic PackageManager Whitelist Card -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:text="APLIKASI SUMBER YANG DIIZINKAN"
+                    android:text="APPLICATION WHITELIST (PACKAGEMANAGER)"
                     android:textColor="@color/color_text_muted"
                     android:textSize="10sp"
                     android:textStyle="bold" />
@@ -1105,188 +1207,92 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="DANA &amp; DANA Bisnis"
-                            android:textColor="@color/color_text_primary"
-                            android:textSize="13sp" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Aktifkan Filter Whitelist"
+                                android:textColor="@color/color_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/whitelistModeSubtext"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Hanya menerima notifikasi dari aplikasi di daftar bawah"
+                                android:textColor="@color/color_text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
 
                         <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchAppDana"
+                            android:id="@+id/switchWhitelistEnabled"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checked="true" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btnPickInstalledApp"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_emerald"
+                            android:text="+ Pilih Aplikasi"
+                            android:textAllCaps="false"
+                            android:textColor="#FFFFFF"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btnAddManualPackage"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_button_outline"
+                            android:text="+ Manual Package"
+                            android:textAllCaps="false"
+                            android:textColor="@color/color_text_primary"
+                            android:textSize="11sp" />
+
+                        <Button
+                            android:id="@+id/btnResetDefaultPackages"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:background="@drawable/bg_button_outline"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="Default"
+                            android:textAllCaps="false"
+                            android:textColor="@color/color_text_secondary"
+                            android:textSize="11sp" />
                     </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:layout_marginBottom="10dp"
                         android:background="@color/color_stroke" />
 
                     <LinearLayout
+                        android:id="@+id/whitelistPackagesContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="GoPay &amp; GoBiz Merchant"
-                            android:textColor="@color/color_text_primary"
-                            android:textSize="13sp" />
-
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchAppGopay"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checked="true" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="10dp"
-                        android:layout_marginBottom="10dp"
-                        android:background="@color/color_stroke" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="OVO Merchant"
-                            android:textColor="@color/color_text_primary"
-                            android:textSize="13sp" />
-
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchAppOvo"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checked="true" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="10dp"
-                        android:layout_marginBottom="10dp"
-                        android:background="@color/color_stroke" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="ShopeePay &amp; Mitra Shopee"
-                            android:textColor="@color/color_text_primary"
-                            android:textSize="13sp" />
-
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchAppShopee"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checked="true" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="10dp"
-                        android:layout_marginBottom="10dp"
-                        android:background="@color/color_stroke" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="BCA Mobile &amp; myBCA"
-                            android:textColor="@color/color_text_primary"
-                            android:textSize="13sp" />
-
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchAppBca"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checked="true" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="10dp"
-                        android:layout_marginBottom="10dp"
-                        android:background="@color/color_stroke" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Livin' by Mandiri"
-                            android:textColor="@color/color_text_primary"
-                            android:textSize="13sp" />
-
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchAppMandiri"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checked="true" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="10dp"
-                        android:layout_marginBottom="10dp"
-                        android:background="@color/color_stroke" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="BRImo (Bank BRI)"
-                            android:textColor="@color/color_text_primary"
-                            android:textSize="13sp" />
-
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/switchAppBri"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checked="true" />
-                    </LinearLayout>
+                        android:orientation="vertical" />
                 </LinearLayout>
 
                 <!-- Privacy & Transparency Banner -->
@@ -1382,19 +1388,41 @@
                         android:layout_marginBottom="12dp"
                         android:background="@color/color_stroke" />
 
-                    <!-- Masked License Key with Reveal/Copy -->
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <!-- Masked License Key with Reveal, Copy & Ganti API Key -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="GATEWAY API KEY"
-                        android:textColor="@color/color_text_muted"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="GATEWAY API KEY"
+                            android:textColor="@color/color_text_muted"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/settingsKeyStatusBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill_connected"
+                            android:paddingStart="8dp"
+                            android:paddingTop="2dp"
+                            android:paddingEnd="8dp"
+                            android:paddingBottom="2dp"
+                            android:text="TERVERIFIKASI"
+                            android:textColor="@color/color_emerald_text"
+                            android:textSize="9sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -1404,9 +1432,22 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:fontFamily="monospace"
-                            android:text="fact_live_••••••••"
+                            android:text="csk_live_????????"
                             android:textColor="@color/color_text_primary"
                             android:textSize="12sp" />
+
+                        <Button
+                            android:id="@+id/btnToggleRevealLicenseKey"
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_button_outline"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="Lihat"
+                            android:textAllCaps="false"
+                            android:textColor="@color/color_text_secondary"
+                            android:textSize="11sp" />
 
                         <Button
                             android:id="@+id/btnCopyLicenseKey"
@@ -1420,6 +1461,18 @@
                             android:textColor="@color/color_text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/btnChangeApiKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_button_emerald"
+                        android:text="Ganti API Key"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <!-- Server Gateway URL Card -->

@@ -1,25 +1,30 @@
 package id.qrisku.forwarder
 
+import android.annotation.SuppressLint
 import android.content.Context
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Pengelola preferensi aplikasi yang diperkuat dengan enkripsi Android Keystore.
- * Kunci lisensi gateway (API key) dan metadata identitas merchant disimpan dalam
- * bentuk terenkripsi AES-256 GCM untuk mencegah ekstraksi kredensial dari backup perangkat.
+ * Pengelola preferensi aplikasi yang diperkuat dengan enkripsi Android Keystore (AES-256 GCM).
+ * Mengelola kredensial API Key, identitas merchant, konfigurasi whitelist persisten,
+ * serta status sesi secara aman.
  */
 object Prefs {
     private const val FILE = "qrisku_prefs"
     private const val KEY_LICENSE = "license_key"
     private const val KEY_BASE_URL = "base_url"
     private const val KEY_PACKAGES = "packages"
+    private const val KEY_WHITELIST_ENABLED = "whitelist_enabled"
     private const val KEY_LOG = "last_log"
     private const val KEY_EMAIL = "account_email"
     private const val KEY_STORE = "store_name"
+    private const val KEY_MERCHANT_ID = "merchant_id"
     private const val KEY_DEVICE_ID = "device_id"
     private const val KEY_DEVICE_REG = "device_registered"
+    private const val KEY_SESSION_VALID = "session_valid"
+    private const val KEY_LAST_SESSION_ERROR = "last_session_error"
     private const val KEY_TODAY_DATE = "processed_date"
     private const val KEY_TODAY_COUNT = "processed_count_today"
     private const val KEY_LAST_PING_MS = "last_ping_ms"
@@ -27,43 +32,148 @@ object Prefs {
 
     const val DEFAULT_BASE_URL = "https://qristest.foxcloud.my.id"
     const val DEFAULT_PACKAGES =
-        "id.dana,com.gojek.app,ovo.id,com.dana.id,com.bca,id.co.bri.brimo,com.jago.digitalBanking,com.shopee.id,com.telkom.tracencare,com.bca.msb,com.gojek.gopaymerchant,com.shopeepay.merchant.id,id.co.bankmandiri.livin,com.bankmandiri.mandiriglobal"
+        "id.dana,com.dana.id,id.dana.bisnis," +
+            "com.gojek.app,com.gojek.gopaymerchant,com.gojek.partner,com.gopay.app," +
+            "ovo.id,com.ovo.merchant,id.co.visionet.ovo," +
+            "com.shopee.id,com.shopeepay.merchant.id,com.shopeepay.id," +
+            "com.bca,com.bca.msb,com.bca.mybca.omni.android,id.co.bca.bcabusiness," +
+            "id.co.bankmandiri.livin,com.bankmandiri.mandiriglobal,id.co.bankmandiri.livinmerchant," +
+            "id.co.bri.brimo,id.co.bri.merchant," +
+            "com.jago.digitalBanking," +
+            "src.com.bni,id.co.bni.wondr,id.co.bni.merchant," +
+            "id.co.bankbkeb.seabank,com.bsm.activity2,com.telkom.tracencare"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    // Enkripsi Kunci Lisensi / Gateway Key
+    // ──────────────── KREDENSIAL & SESI ────────────────
+
     fun getLicense(c: Context): String {
         val raw = sp(c).getString(KEY_LICENSE, "") ?: ""
         return KeystoreManager.decrypt(raw).trim()
     }
 
+    @SuppressLint("ApplySharedPref")
     fun setLicense(c: Context, v: String) {
         val encrypted = KeystoreManager.encrypt(v.trim())
-        sp(c).edit().putString(KEY_LICENSE, encrypted).apply()
+        sp(c).edit()
+            .putString(KEY_LICENSE, encrypted)
+            .putBoolean(KEY_SESSION_VALID, v.trim().isNotEmpty())
+            .apply()
+        // Persist synchronously agar pergantian key tidak hilang saat app segera ditutup
+        sp(c).edit().putString(KEY_LICENSE, encrypted).commit()
     }
 
-    // Server Base URL (HTTPS diutamakan)
+    fun maskLicenseKey(key: String): String {
+        val clean = key.trim()
+        if (clean.isEmpty()) return "(Belum diatur)"
+        if (clean.length <= 10) return "••••••••"
+        return "${clean.take(9)}••••••••${clean.takeLast(4)}"
+    }
+
+    fun getMerchantId(c: Context): String {
+        val raw = sp(c).getString(KEY_MERCHANT_ID, "") ?: ""
+        return KeystoreManager.decrypt(raw).trim()
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun setMerchantId(c: Context, merchantId: String) {
+        sp(c).edit().putString(KEY_MERCHANT_ID, KeystoreManager.encrypt(merchantId.trim())).commit()
+    }
+
+    fun isSessionValid(c: Context): Boolean {
+        val lic = getLicense(c)
+        if (lic.isBlank()) return false
+        return sp(c).getBoolean(KEY_SESSION_VALID, true)
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun setSessionValid(c: Context, valid: Boolean, errorMsg: String = "") {
+        sp(c).edit()
+            .putBoolean(KEY_SESSION_VALID, valid)
+            .putString(KEY_LAST_SESSION_ERROR, errorMsg.take(200))
+            .commit()
+    }
+
+    fun getLastSessionError(c: Context): String = sp(c).getString(KEY_LAST_SESSION_ERROR, "") ?: ""
+
+    // ──────────────── SERVER URL ────────────────
+
     fun getBaseUrl(c: Context): String {
         val stored = sp(c).getString(KEY_BASE_URL, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
         return stored.trim().trimEnd('/')
     }
 
+    @SuppressLint("ApplySharedPref")
     fun setBaseUrl(c: Context, v: String) {
         var clean = v.trim().trimEnd('/')
         if (clean.isNotEmpty() && !clean.startsWith("http://") && !clean.startsWith("https://")) {
             clean = "https://$clean"
         }
-        sp(c).edit().putString(KEY_BASE_URL, clean).apply()
+        sp(c).edit().putString(KEY_BASE_URL, clean).commit()
     }
 
-    fun getPackages(c: Context): List<String> =
-        (sp(c).getString(KEY_PACKAGES, DEFAULT_PACKAGES) ?: DEFAULT_PACKAGES)
-            .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    // ──────────────── APPLICATION WHITELIST (PERSISTEN) ────────────────
 
-    fun setPackages(c: Context, v: String) =
-        sp(c).edit().putString(KEY_PACKAGES, v.trim()).apply()
+    fun isWhitelistEnabled(c: Context): Boolean = sp(c).getBoolean(KEY_WHITELIST_ENABLED, true)
 
-    // Email Akun & Nama Toko Terenkripsi
+    @SuppressLint("ApplySharedPref")
+    fun setWhitelistEnabled(c: Context, enabled: Boolean) {
+        sp(c).edit().putBoolean(KEY_WHITELIST_ENABLED, enabled).commit()
+    }
+
+    fun getPackages(c: Context): List<String> {
+        val prefs = sp(c)
+        val raw = if (!prefs.contains(KEY_PACKAGES)) {
+            DEFAULT_PACKAGES
+        } else {
+            prefs.getString(KEY_PACKAGES, "") ?: ""
+        }
+        return raw.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    }
+
+    @SuppressLint("ApplySharedPref")
+    fun setPackages(c: Context, v: String) {
+        val normalized = v.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .joinToString(",")
+        sp(c).edit().putString(KEY_PACKAGES, normalized).commit()
+    }
+
+    fun setPackagesList(c: Context, packages: Collection<String>) {
+        setPackages(c, packages.joinToString(","))
+    }
+
+    fun addPackage(c: Context, pkg: String): Boolean {
+        val clean = pkg.trim()
+        if (clean.isEmpty()) return false
+        val current = getPackages(c).toMutableList()
+        if (current.any { it.equals(clean, ignoreCase = true) }) return false
+        current.add(clean)
+        setPackagesList(c, current)
+        return true
+    }
+
+    fun removePackage(c: Context, pkg: String): Boolean {
+        val clean = pkg.trim()
+        val current = getPackages(c).toMutableList()
+        val removed = current.removeAll { it.equals(clean, ignoreCase = true) }
+        if (removed) {
+            setPackagesList(c, current)
+        }
+        return removed
+    }
+
+    fun resetPackagesToDefault(c: Context) {
+        setPackages(c, DEFAULT_PACKAGES)
+    }
+
+    // ──────────────── IDENTITAS AKUN & PERANGKAT ────────────────
+
     fun getEmail(c: Context): String {
         val raw = sp(c).getString(KEY_EMAIL, "") ?: ""
         return KeystoreManager.decrypt(raw)
@@ -74,21 +184,22 @@ object Prefs {
         return KeystoreManager.decrypt(raw)
     }
 
+    @SuppressLint("ApplySharedPref")
     fun setAccount(c: Context, email: String, store: String) {
         sp(c).edit()
             .putString(KEY_EMAIL, KeystoreManager.encrypt(email.trim()))
             .putString(KEY_STORE, KeystoreManager.encrypt(store.trim()))
-            .apply()
+            .commit()
     }
 
-    // Identitas Perangkat Terdaftar
     fun getDeviceId(c: Context): String = sp(c).getString(KEY_DEVICE_ID, "") ?: ""
     fun setDeviceId(c: Context, id: String) = sp(c).edit().putString(KEY_DEVICE_ID, id.trim()).apply()
 
     fun isDeviceRegistered(c: Context): Boolean = sp(c).getBoolean(KEY_DEVICE_REG, false)
     fun setDeviceRegistered(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_DEVICE_REG, v).apply()
 
-    // Metrik Transaksi Hari Ini
+    // ──────────────── METRIK HARIAN & KONSOL ────────────────
+
     @Synchronized
     fun incrementProcessedCount(c: Context) {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -106,15 +217,12 @@ object Prefs {
         return if (savedDate == today) sp(c).getInt(KEY_TODAY_COUNT, 0) else 0
     }
 
-    // Metrik Latensi Ping Terakhir
     fun getLastPingMs(c: Context): Long = sp(c).getLong(KEY_LAST_PING_MS, -1L)
     fun setLastPingMs(c: Context, ms: Long) = sp(c).edit().putLong(KEY_LAST_PING_MS, ms).apply()
 
-    // Opsi Layar Tetap Menyala
     fun isKeepScreenOn(c: Context): Boolean = sp(c).getBoolean(KEY_KEEP_SCREEN_ON, true)
     fun setKeepScreenOn(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_KEEP_SCREEN_ON, v).apply()
 
-    // Log Konsol
     fun getLog(c: Context): String = sp(c).getString(KEY_LOG, "") ?: ""
     fun appendLog(c: Context, line: String) {
         val prev = getLog(c)
@@ -123,13 +231,17 @@ object Prefs {
     }
     fun clearLog(c: Context) = sp(c).edit().remove(KEY_LOG).apply()
 
-    // Logout & Bersihkan Kredensial
+    // Logout & Bersihkan Kredensial (Hanya dipanggil saat Logout/Revoke eksplisit, TIDAK pernah saat Ganti API Key)
+    @SuppressLint("ApplySharedPref")
     fun clearAccount(c: Context) {
         sp(c).edit()
             .remove(KEY_EMAIL)
             .remove(KEY_STORE)
+            .remove(KEY_MERCHANT_ID)
             .remove(KEY_LICENSE)
             .remove(KEY_DEVICE_REG)
-            .apply()
+            .remove(KEY_SESSION_VALID)
+            .remove(KEY_LAST_SESSION_ERROR)
+            .commit()
     }
 }

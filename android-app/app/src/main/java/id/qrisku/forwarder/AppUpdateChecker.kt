@@ -21,23 +21,20 @@ object AppUpdateChecker {
         context: Context,
         onResult: (UpdateInfo) -> Unit
     ) {
-        val base = Prefs.getBaseUrl(context).trim().trimEnd('/')
+        val base = NotificationDeliveryManager.normalizeBaseUrl(Prefs.getBaseUrl(context))
+        val localVer = DeviceManager.getAppVersion(context).removePrefix("v")
+
         thread {
             try {
                 if (base.isBlank()) {
-                    onResult(UpdateInfo(false, "v2.1.0", "URL server belum diatur", ""))
+                    onResult(UpdateInfo(false, "v$localVer", "URL server belum diatur", ""))
                     return@thread
                 }
 
-                var urlStr = base
-                if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
-                    urlStr = "https://$urlStr"
-                }
-                urlStr += "/api/public/version"
-
                 val request = Request.Builder()
-                    .url(urlStr)
+                    .url("$base/api/public/app-version")
                     .header("User-Agent", "Factqris-Update-Checker")
+                    .header("Bypassed-Tunnel-Reminder", "true")
                     .build()
 
                 try {
@@ -45,24 +42,22 @@ object AppUpdateChecker {
                         if (response.isSuccessful) {
                             val body = response.body?.string() ?: ""
                             val json = JSONObject(body)
-                            val latestVersion = json.optString("latest_version", "2.1.0")
-                            val changelog = json.optString("changelog", "Peningkatan performa dan stabilitas")
+                            val latestVersion = json.optString("version", localVer)
+                            val changelog = json.optString("changelog", "Peningkatan stabilitas sinkronisasi QRIS & Diagnostik.")
                             val download = json.optString("download_url", "$base/android")
 
-                            // Bandingkan versi sederhana
-                            val hasUpdate = isVersionNewer(latestVersion, "2.1.0")
-                            onResult(UpdateInfo(hasUpdate, latestVersion, changelog, download))
+                            val hasUpdate = isVersionNewer(latestVersion, localVer)
+                            onResult(UpdateInfo(hasUpdate, "v$latestVersion", changelog, download))
                             return@thread
                         }
                     }
                 } catch (_: Exception) {}
 
-                // Jika endpoint khusus belum diimplementasikan di server, fallback ke halaman rilis APK web
                 onResult(
                     UpdateInfo(
                         hasUpdate = false,
-                        latestVersionName = "v2.1.0 (Terbaru)",
-                        changelog = "Anda menggunakan versi rilis terbaru dengan enkripsi Keystore dan SQLite offline queue.",
+                        latestVersionName = "v$localVer (Terbaru)",
+                        changelog = "Anda menggunakan rilis dengan enkripsi Keystore, Ganti API Key tanpa logout, dan Diagnostic Center.",
                         downloadUrl = "$base/android"
                     )
                 )
@@ -70,7 +65,7 @@ object AppUpdateChecker {
                 onResult(
                     UpdateInfo(
                         hasUpdate = false,
-                        latestVersionName = "v2.1.0",
+                        latestVersionName = "v$localVer",
                         changelog = "Tidak dapat memeriksa pembaruan: ${e.message}",
                         downloadUrl = ""
                     )

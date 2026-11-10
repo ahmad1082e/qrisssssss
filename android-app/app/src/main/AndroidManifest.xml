@@ -2,13 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Android 11+ Package Visibility agar PackageManager dapat mendeteksi aplikasi bank & e-wallet terpasang -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -32,34 +38,34 @@
             android:name=".MainActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".DiagnosticActivity"
+            android:exported="false" />
+
         <service
             android:name=".PaymentNotificationListener"
             android:exported="true"
             android:label="@string/app_name"
-            android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Memantau notifikasi pembayaran QRIS dari DANA/GoPay untuk diteruskan ke server QRIS Gateway" />
         </service>
 
-        <!-- BootReceiver: aktifkan kembali listener otomatis setelah HP restart, update aplikasi, atau colok charger -->
+        <!-- BootReceiver: memicu requestRebind resmi & menjadwalkan WorkManager setelah perangkat restart/update -->
         <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </receiver>
 
-        <!-- RestartReceiver: resusitasi instan via AlarmManager jika service di-swipe dari Recent Apps -->
+        <!-- RestartReceiver: pemulihan rebind aman jika permission aktif -->
         <receiver
             android:name=".RestartReceiver"
             android:exported="false">
@@ -69,4 +75,3 @@
         </receiver>
     </application>
 </manifest>
-

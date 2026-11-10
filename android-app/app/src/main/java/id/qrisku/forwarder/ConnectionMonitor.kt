@@ -7,13 +7,16 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import java.net.URLEncoder
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 /**
- * Pemantau konektivitas jaringan real-time dan pengukur latensi gateway.
+ * Pemantau konektivitas jaringan real-time dan pengukur latensi gateway melalui HTTPS POST JSON.
  */
 object ConnectionMonitor {
 
@@ -22,6 +25,7 @@ object ConnectionMonitor {
         fun onPingCompleted(latencyMs: Long, isSuccess: Boolean)
     }
 
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private val listeners = CopyOnWriteArrayList<ConnectionListener>()
     private var isConnected = false
     private var networkType = "Memeriksa..."
@@ -53,8 +57,10 @@ object ConnectionMonitor {
                     isConnected = true
                     networkType = type
                     notifyNetworkChanged(true, type)
-                    // Picu ping otomatis saat jaringan pulih
                     pingServer(context)
+                    if (OfflineQueue.count(context) > 0 && Prefs.isSessionValid(context)) {
+                        QueueSyncWorker.enqueue(context)
+                    }
                 }
 
                 override fun onLost(network: Network) {
@@ -83,10 +89,10 @@ object ConnectionMonitor {
     }
 
     /**
-     * Mengukur latensi jaringan ke server Factqris Gateway dalam satuan milidetik (ms).
+     * Mengukur latensi jaringan ke server Factqris Gateway menggunakan POST JSON & Bearer Auth.
      */
     fun pingServer(context: Context, callback: ((Long, Boolean) -> Unit)? = null) {
-        val base = Prefs.getBaseUrl(context).trim().trimEnd('/')
+        val base = NotificationDeliveryManager.normalizeBaseUrl(Prefs.getBaseUrl(context))
         val license = Prefs.getLicense(context)
         if (base.isBlank()) {
             notifyPing(-1L, false)
@@ -99,23 +105,41 @@ object ConnectionMonitor {
             var success = false
             var latency = -1L
             try {
-                var urlStr = base
-                if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
-                    urlStr = "https://$urlStr"
+                val corrId = "ping_" + UUID.randomUUID().toString()
+                val jsonBody = JSONObject().apply {
+                    put("source", "PING")
+                    put("text", "PING")
+                    put("device_id", DeviceManager.getDeviceId(context))
+                    put("correlation_id", corrId)
                 }
-                urlStr += "/api/public/ingest/notification?key=" +
-                        URLEncoder.encode(license.ifBlank { "csk_test" }, "UTF-8") +
-                        "&source=PING&text=PING"
 
-                val request = Request.Builder()
-                    .url(urlStr)
+                val builder = Request.Builder()
+                    .url("$base/api/public/ingest/notification")
+                    .post(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
                     .header("User-Agent", "Factqris-Connection-Monitor")
-                    .build()
+                    .header("X-Correlation-Id", corrId)
+                    .header("Content-Type", "application/json")
+                    .header("Bypassed-Tunnel-Reminder", "true")
 
-                ApiClient.client.newCall(request).execute().use { response ->
+                if (license.isNotBlank()) {
+                    builder.header("Authorization", "Bearer $license")
+                    builder.header("X-License-Key", license)
+                }
+
+                ApiClient.client.newCall(builder.build()).execute().use { response ->
                     latency = System.currentTimeMillis() - start
-                    // Server merespons (baik 200, 401, dll) membuktikan host hidup
                     success = response.code in 200..499
+                    if (license.isNotBlank()) {
+                        if (response.code == 401 || response.code == 403) {
+                            Prefs.setSessionValid(
+                                context,
+                                false,
+                                "API Key ditolak server saat ping (HTTP ${response.code})."
+                            )
+                        } else if (response.isSuccessful) {
+                            Prefs.setSessionValid(context, true)
+                        }
+                    }
                 }
             } catch (_: Exception) {
                 latency = -1L
