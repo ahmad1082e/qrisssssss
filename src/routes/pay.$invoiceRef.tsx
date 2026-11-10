@@ -122,17 +122,19 @@ function PayPage() {
   useEffect(() => {
     if (!invoiceRef || data?.status !== "PENDING") return;
     const channel = supabase
-      .channel(`invoice-status-${invoiceRef}`)
+      .channel(`invoice-status-${invoiceRef}-${Date.now()}`)
       .on(
         "postgres_changes",
         {
           event: "UPDATE",
           schema: "public",
           table: "invoices",
-          filter: `invoice_ref=eq.${invoiceRef}`,
         },
-        () => {
-          void refetch();
+        (payload) => {
+          const updated = payload.new as { invoice_ref?: string; status?: string } | undefined;
+          if (!updated || updated.invoice_ref === invoiceRef) {
+            void refetch();
+          }
         },
       )
       .subscribe();

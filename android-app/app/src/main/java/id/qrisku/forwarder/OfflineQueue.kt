@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /**
  * Model mutasi transaksi yang tertunda saat HP kasir offline.
+ * Status antrean: QUEUED, SENDING, DELIVERED, UNMATCHED, NEEDS_VERIFICATION, FAILED
  */
 data class PendingNotification(
     val id: Long,
@@ -16,18 +17,21 @@ data class PendingNotification(
     val payload: String,
     val retryCount: Int,
     val idempotencyKey: String = "",
-    val lastError: String = ""
+    val correlationId: String = "",
+    val lastError: String = "",
+    val status: String = "QUEUED"
 )
 
 /**
  * Model riwayat mutasi notifikasi yang diterima oleh Forwarder.
+ * Status: MATCHED, NEEDS_VERIFICATION, UNMATCHED, EVENT_RECEIVED, DELIVERY_FAILED, QUEUED, IGNORED
  */
 data class NotificationHistoryItem(
     val id: Long,
     val timestamp: Long,
     val pkg: String,
     val amount: Long,
-    val status: String, // "SUCCESS", "QUEUED", "PROMO_IGNORED", "OUTGOING_IGNORED", "ERROR"
+    val status: String,
     val snippet: String,
     val sourceName: String
 )
@@ -55,7 +59,7 @@ data class TodayMetricsBreakdown(
 )
 
 class OfflineQueueHelper(context: Context) :
-    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 2) {
+    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -68,7 +72,9 @@ class OfflineQueueHelper(context: Context) :
                 payload TEXT NOT NULL,
                 retry_count INTEGER NOT NULL DEFAULT 0,
                 idempotency_key TEXT,
-                last_error TEXT
+                correlation_id TEXT,
+                last_error TEXT,
+                status TEXT NOT NULL DEFAULT 'QUEUED'
             )
             """.trimIndent()
         )
@@ -137,6 +143,14 @@ class OfflineQueueHelper(context: Context) :
                 db.execSQL("ALTER TABLE pending_notifications ADD COLUMN last_error TEXT")
             } catch (_: Exception) {}
         }
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("ALTER TABLE pending_notifications ADD COLUMN correlation_id TEXT")
+            } catch (_: Exception) {}
+            try {
+                db.execSQL("ALTER TABLE pending_notifications ADD COLUMN status TEXT NOT NULL DEFAULT 'QUEUED'")
+            } catch (_: Exception) {}
+        }
     }
 }
 
@@ -164,7 +178,9 @@ object OfflineQueue {
         pkg: String,
         payload: String,
         idempotencyKey: String = "",
-        lastError: String = ""
+        correlationId: String = "",
+        lastError: String = "",
+        status: String = "QUEUED"
     ): Long {
         return try {
             val db = getDb(context)
@@ -175,7 +191,9 @@ object OfflineQueue {
                 put("payload", payload)
                 put("retry_count", 0)
                 put("idempotency_key", idempotencyKey)
+                put("correlation_id", correlationId)
                 put("last_error", lastError.take(200))
+                put("status", status)
             }
             db.insert("pending_notifications", null, cv)
         } catch (_: Exception) {
@@ -188,10 +206,11 @@ object OfflineQueue {
         val list = mutableListOf<PendingNotification>()
         try {
             val db = getDb(context)
+            // Hanya ambil item yang belum berhasil disimpan secara permanen di server
             val cursor = db.query(
                 "pending_notifications",
                 null,
-                null,
+                "status IN ('QUEUED', 'FAILED', 'SENDING')",
                 null,
                 null,
                 null,
@@ -206,7 +225,9 @@ object OfflineQueue {
                 val payIdx = c.getColumnIndexOrThrow("payload")
                 val retIdx = c.getColumnIndexOrThrow("retry_count")
                 val idmIdx = c.getColumnIndex("idempotency_key")
+                val cidIdx = c.getColumnIndex("correlation_id")
                 val errIdx = c.getColumnIndex("last_error")
+                val stIdx = c.getColumnIndex("status")
 
                 while (c.moveToNext()) {
                     list.add(
@@ -218,13 +239,29 @@ object OfflineQueue {
                             payload = c.getString(payIdx),
                             retryCount = c.getInt(retIdx),
                             idempotencyKey = if (idmIdx >= 0) (c.getString(idmIdx) ?: "") else "",
-                            lastError = if (errIdx >= 0) (c.getString(errIdx) ?: "") else ""
+                            correlationId = if (cidIdx >= 0) (c.getString(cidIdx) ?: "") else "",
+                            lastError = if (errIdx >= 0) (c.getString(errIdx) ?: "") else "",
+                            status = if (stIdx >= 0) (c.getString(stIdx) ?: "QUEUED") else "QUEUED"
                         )
                     )
                 }
             }
         } catch (_: Exception) {}
         return list
+    }
+
+    @Synchronized
+    fun updateStatus(context: Context, id: Long, status: String, lastError: String = "") {
+        try {
+            val db = getDb(context)
+            val cv = ContentValues().apply {
+                put("status", status)
+                if (lastError.isNotEmpty()) {
+                    put("last_error", lastError.take(200))
+                }
+            }
+            db.update("pending_notifications", cv, "id = ?", arrayOf(id.toString()))
+        } catch (_: Exception) {}
     }
 
     @Synchronized
@@ -245,6 +282,7 @@ object OfflineQueue {
             } else {
                 val cv = ContentValues().apply {
                     put("retry_count", currentRetry + 1)
+                    put("status", "FAILED")
                     if (errorMsg.isNotEmpty()) {
                         put("last_error", errorMsg.take(200))
                     }
@@ -258,7 +296,10 @@ object OfflineQueue {
     fun count(context: Context): Int {
         return try {
             val db = getDb(context)
-            val cursor = db.rawQuery("SELECT COUNT(*) FROM pending_notifications", null)
+            val cursor = db.rawQuery(
+                "SELECT COUNT(*) FROM pending_notifications WHERE status IN ('QUEUED', 'FAILED', 'SENDING')",
+                null
+            )
             cursor.use {
                 if (it.moveToFirst()) it.getInt(0) else 0
             }
@@ -297,7 +338,6 @@ object OfflineQueue {
                 put("source_name", sourceName.take(60))
             }
             db.insert("notification_history", null, cv)
-
             // Pangkas riwayat agar tidak melebihi 200 baris terbaru
             db.execSQL("DELETE FROM notification_history WHERE id NOT IN (SELECT id FROM notification_history ORDER BY id DESC LIMIT 200)")
         } catch (_: Exception) {}
@@ -432,8 +472,8 @@ object OfflineQueue {
                 """
                 SELECT 
                     COUNT(*),
-                    SUM(CASE WHEN status LIKE '%SUCCESS%' THEN 1 ELSE 0 END),
-                    SUM(CASE WHEN status LIKE '%ERROR%' OR status LIKE '%FAIL%' THEN 1 ELSE 0 END)
+                    SUM(CASE WHEN status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%' THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%' THEN 1 ELSE 0 END)
                 FROM notification_history
                 WHERE timestamp >= ?
                 """.trimIndent(),
@@ -467,7 +507,7 @@ object OfflineQueue {
     fun searchAndFilterHistory(
         context: Context,
         query: String = "",
-        statusFilter: String = "ALL", // "ALL", "SUCCESS", "QUEUED", "ERROR", "IGNORED"
+        statusFilter: String = "ALL", // "ALL", "SUCCESS", "MATCHED", "QUEUED", "ERROR", "UNMATCHED", "NEEDS_VERIFICATION", "IGNORED"
         dateFilter: String = "ALL",   // "ALL", "TODAY", "YESTERDAY", "WEEK"
         limit: Int = 100
     ): List<NotificationHistoryItem> {
@@ -488,14 +528,20 @@ object OfflineQueue {
 
             // 2. Status Filter
             when (statusFilter.uppercase()) {
-                "SUCCESS" -> {
-                    whereClauses.add("status LIKE '%SUCCESS%'")
+                "SUCCESS", "MATCHED" -> {
+                    whereClauses.add("(status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%')")
                 }
                 "QUEUED", "PENDING" -> {
                     whereClauses.add("(status LIKE '%QUEUED%' OR status LIKE '%PENDING%')")
                 }
                 "ERROR", "FAILED" -> {
-                    whereClauses.add("(status LIKE '%ERROR%' OR status LIKE '%FAIL%')")
+                    whereClauses.add("(status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%')")
+                }
+                "UNMATCHED" -> {
+                    whereClauses.add("status LIKE '%UNMATCHED%'")
+                }
+                "NEEDS_VERIFICATION", "REVIEW" -> {
+                    whereClauses.add("(status LIKE '%NEEDS%' OR status LIKE '%REVIEW%')")
                 }
                 "IGNORED" -> {
                     whereClauses.add("status LIKE '%IGNORED%'")

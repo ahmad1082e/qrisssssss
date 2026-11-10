@@ -32,7 +32,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -402,18 +405,42 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     amountText.text = "Notifikasi Transaksi"
                 }
 
-                if (item.status.contains("SUCCESS", ignoreCase = true)) {
-                    statusBadge.text = "SUKSES"
-                    statusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
-                    statusBadge.setTextColor(getColor(R.color.color_emerald_text))
-                } else if (item.status.contains("QUEUED", ignoreCase = true) || item.status.contains("PENDING", ignoreCase = true)) {
-                    statusBadge.text = "PENDING"
-                    statusBadge.setBackgroundResource(R.drawable.bg_pill_pending)
-                    statusBadge.setTextColor(getColor(R.color.color_amber_text))
-                } else {
-                    statusBadge.text = item.status.take(10)
-                    statusBadge.setBackgroundResource(R.drawable.bg_button_outline)
-                    statusBadge.setTextColor(getColor(R.color.color_text_muted))
+                when {
+                    item.status.contains("MATCHED", ignoreCase = true) || item.status.contains("LUNAS", ignoreCase = true) -> {
+                        statusBadge.text = "LUNAS"
+                        statusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
+                        statusBadge.setTextColor(getColor(R.color.color_emerald_text))
+                    }
+                    item.status.contains("VERIFICATION", ignoreCase = true) || item.status.contains("REVIEW", ignoreCase = true) -> {
+                        statusBadge.text = "VERIFIKASI"
+                        statusBadge.setBackgroundResource(R.drawable.bg_pill_pending)
+                        statusBadge.setTextColor(getColor(R.color.color_amber_text))
+                    }
+                    item.status.contains("UNMATCHED", ignoreCase = true) -> {
+                        statusBadge.text = "TIDAK COCOK"
+                        statusBadge.setBackgroundResource(R.drawable.bg_button_outline)
+                        statusBadge.setTextColor(getColor(R.color.color_text_muted))
+                    }
+                    item.status.contains("EVENT_RECEIVED", ignoreCase = true) || item.status.contains("SUCCESS", ignoreCase = true) || item.status.contains("DELIVERED", ignoreCase = true) -> {
+                        statusBadge.text = "TERSIMPAN"
+                        statusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
+                        statusBadge.setTextColor(getColor(R.color.color_emerald_text))
+                    }
+                    item.status.contains("QUEUED", ignoreCase = true) || item.status.contains("PENDING", ignoreCase = true) || item.status.contains("SENDING", ignoreCase = true) -> {
+                        statusBadge.text = "ANTREAN"
+                        statusBadge.setBackgroundResource(R.drawable.bg_pill_pending)
+                        statusBadge.setTextColor(getColor(R.color.color_amber_text))
+                    }
+                    item.status.contains("ERROR", ignoreCase = true) || item.status.contains("FAIL", ignoreCase = true) -> {
+                        statusBadge.text = "GAGAL KIRIM"
+                        statusBadge.setBackgroundResource(R.drawable.bg_pill_disconnected)
+                        statusBadge.setTextColor(getColor(R.color.color_rose_text))
+                    }
+                    else -> {
+                        statusBadge.text = item.status.take(12)
+                        statusBadge.setBackgroundResource(R.drawable.bg_button_outline)
+                        statusBadge.setTextColor(getColor(R.color.color_text_muted))
+                    }
                 }
 
                 snippetText.text = item.snippet
@@ -676,33 +703,66 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         val deviceId = DeviceManager.getDeviceId(this)
         val dummyText = "Pembayaran QRIS sebesar Rp 2.500 berhasil diterima dari TEST MERCHANT JOY"
         val idempotency = UUID.randomUUID().toString()
+        val correlationId = "test_" + UUID.randomUUID().toString()
 
         thread {
             var msg: String
             try {
-                val url = "$base/api/public/ingest/notification" +
-                        "?key=" + URLEncoder.encode(license, "UTF-8") +
-                        "&source=id.dana.test" +
-                        "&text=" + URLEncoder.encode(dummyText, "UTF-8") +
-                        "&device_id=" + URLEncoder.encode(deviceId, "UTF-8") +
-                        "&idempotency=" + URLEncoder.encode(idempotency, "UTF-8")
+                val jsonPayload = JSONObject().apply {
+                    put("text", dummyText)
+                    put("source", "id.dana.test")
+                    put("device_id", deviceId)
+                    put("correlation_id", correlationId)
+                    put("idempotency_key", idempotency)
+                    put("timestamp", System.currentTimeMillis())
+                }
+
+                val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+                val requestBody = jsonPayload.toString().toRequestBody(jsonMediaType)
 
                 val req = Request.Builder()
-                    .url(url)
+                    .url("$base/api/public/ingest/notification")
+                    .post(requestBody)
+                    .header("Authorization", "Bearer $license")
+                    .header("X-License-Key", license)
+                    .header("X-Correlation-Id", correlationId)
                     .header("X-Device-Id", deviceId)
                     .header("X-Idempotency-Key", idempotency)
+                    .header("Content-Type", "application/json")
                     .build()
 
                 ApiClient.client.newCall(req).execute().use { res ->
                     val body = res.body?.string() ?: ""
-                    msg = "TEST HTTP ${res.code} | ${body.take(100)}"
-                    if (res.isSuccessful) {
+                    val resJson = try { JSONObject(body) } catch (_: Exception) { null }
+                    val serverSaved = resJson?.optBoolean("saved", false) ?: false
+                    val serverStatus = resJson?.optString("status", "") ?: ""
+                    val serverMatched = resJson?.optBoolean("matched", false) ?: false
+                    val serverInvoiceRef = resJson?.optString("invoice_ref", "") ?: ""
+                    val serverMessage = resJson?.optString("message", "") ?: ""
+
+                    msg = "TEST HTTP ${res.code} [$serverStatus] | $serverMessage"
+                    if (serverSaved || (res.isSuccessful && serverStatus.isNotEmpty())) {
                         Prefs.incrementProcessedCount(applicationContext)
+                        val finalStatus = when {
+                            serverMatched || serverStatus == "MATCHED" -> "MATCHED"
+                            serverStatus == "NEEDS_VERIFICATION" || serverStatus == "NEEDS_REVIEW" -> "NEEDS_VERIFICATION"
+                            serverStatus == "UNMATCHED" -> "UNMATCHED"
+                            else -> "EVENT_RECEIVED"
+                        }
                         OfflineQueue.recordNotification(
                             applicationContext,
                             pkg = "id.dana.test",
                             amount = 2500L,
-                            status = "TEST_SUCCESS",
+                            status = finalStatus,
+                            snippet = dummyText,
+                            sourceName = "DANA (Test QRIS)"
+                        )
+                    } else {
+                        OfflineQueue.recordNotification(
+                            applicationContext,
+                            pkg = "id.dana.test",
+                            amount = 2500L,
+                            status = "DELIVERY_FAILED",
                             snippet = dummyText,
                             sourceName = "DANA (Test QRIS)"
                         )

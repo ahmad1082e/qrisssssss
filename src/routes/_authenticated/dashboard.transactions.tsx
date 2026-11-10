@@ -145,6 +145,7 @@ function TransactionsPage() {
         () => {
           void queryClient.invalidateQueries({ queryKey: ["invoices"] });
           void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+          void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
         },
       )
       .on(
@@ -152,6 +153,7 @@ function TransactionsPage() {
         { event: "*", schema: "public", table: "notification_events" },
         () => {
           void queryClient.invalidateQueries({ queryKey: ["notification-events"] });
+          void queryClient.invalidateQueries({ queryKey: ["workspace"] });
         },
       )
       .subscribe();

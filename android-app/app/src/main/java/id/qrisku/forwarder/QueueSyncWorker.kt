@@ -9,8 +9,11 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import java.net.URLEncoder
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.UUID
 
 /**
  * WorkManager Worker untuk menguras antrean offline transaksi secara background
@@ -46,34 +49,73 @@ class QueueSyncWorker(
         var successCount = 0
         var lastCode = -1
         var lastMessage = ""
+        val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
         for (item in pendingList) {
             try {
-                val url = "$base/api/public/ingest/notification" +
-                        "?key=" + URLEncoder.encode(item.license, "UTF-8") +
-                        "&source=" + URLEncoder.encode(item.pkg, "UTF-8") +
-                        "&text=" + URLEncoder.encode(item.payload, "UTF-8") +
-                        if (item.idempotencyKey.isNotEmpty()) "&idempotency=" + URLEncoder.encode(item.idempotencyKey, "UTF-8") else ""
+                val url = "$base/api/public/ingest/notification"
+                val correlationId = item.correlationId.ifEmpty { "sync_" + UUID.randomUUID().toString() }
+                val idempotencyKey = item.idempotencyKey.ifEmpty { "sync_${item.id}" }
 
+                val jsonPayload = JSONObject().apply {
+                    put("text", item.payload)
+                    put("source", item.pkg)
+                    put("device_id", DeviceManager.getDeviceId(context))
+                    put("correlation_id", correlationId)
+                    put("idempotency_key", idempotencyKey)
+                    put("timestamp", item.createdAt)
+                }
+
+                val requestBody = jsonPayload.toString().toRequestBody(jsonMediaType)
                 val request = Request.Builder()
                     .url(url)
-                    .header("Connection", "Keep-Alive")
+                    .post(requestBody)
+                    .header("Authorization", "Bearer ${item.license}")
+                    .header("X-License-Key", item.license)
+                    .header("X-Correlation-Id", correlationId)
                     .header("X-Device-Id", DeviceManager.getDeviceId(context))
-                    .header("X-Idempotency-Key", item.idempotencyKey.ifEmpty { "sync_${item.id}" })
+                    .header("X-Idempotency-Key", idempotencyKey)
+                    .header("Content-Type", "application/json")
+                    .header("Connection", "Keep-Alive")
                     .build()
 
+                var body = ""
                 ApiClient.client.newCall(request).execute().use { response ->
                     lastCode = response.code
-                    val body = response.body?.string() ?: ""
-                    lastMessage = body.take(80)
+                    body = response.body?.string() ?: ""
+                }
 
-                    if (response.isSuccessful) {
-                        OfflineQueue.remove(context, item.id)
-                        successCount++
-                        Prefs.incrementProcessedCount(context)
-                    } else {
-                        OfflineQueue.incrementRetry(context, item.id, item.retryCount, "HTTP $lastCode")
+                val resJson = try { JSONObject(body) } catch (_: Exception) { null }
+                val serverSaved = resJson?.optBoolean("saved", false) ?: false
+                val serverStatus = resJson?.optString("status", "") ?: ""
+                val serverMatched = resJson?.optBoolean("matched", false) ?: false
+                val serverInvoiceRef = resJson?.optString("invoice_ref", "") ?: ""
+                val serverMsg = resJson?.optString("message", "") ?: ""
+                lastMessage = serverMsg.ifEmpty { body.take(80) }
+
+                if (serverSaved || (lastCode in 200..299 && serverStatus.isNotEmpty())) {
+                    OfflineQueue.remove(context, item.id)
+                    successCount++
+                    Prefs.incrementProcessedCount(context)
+
+                    val finalStatus = when {
+                        serverMatched || serverStatus == "MATCHED" -> "MATCHED"
+                        serverStatus == "NEEDS_VERIFICATION" || serverStatus == "NEEDS_REVIEW" -> "NEEDS_VERIFICATION"
+                        serverStatus == "UNMATCHED" -> "UNMATCHED"
+                        else -> "EVENT_RECEIVED"
                     }
+                    OfflineQueue.recordNotification(
+                        context,
+                        pkg = item.pkg,
+                        amount = parseAmountRoughly(item.payload),
+                        status = finalStatus,
+                        snippet = item.payload,
+                        sourceName = resolveAppName(item.pkg)
+                    )
+                } else if (lastCode in 400..499 && lastCode != 429) {
+                    OfflineQueue.updateStatus(context, item.id, "FAILED", "HTTP $lastCode: $lastMessage")
+                } else {
+                    OfflineQueue.incrementRetry(context, item.id, item.retryCount, "HTTP $lastCode: $lastMessage")
                 }
             } catch (e: Exception) {
                 lastMessage = e.message ?: "Network error"
@@ -91,5 +133,31 @@ class QueueSyncWorker(
         )
 
         if (successCount == pendingList.size) Result.success() else Result.retry()
+    }
+
+    private fun parseAmountRoughly(text: String): Long {
+        return try {
+            val match = Regex("""(?:rp\.?|idr)\s*([\d.,]+)""", RegexOption.IGNORE_CASE).find(text)
+            if (match != null) {
+                val clean = match.groupValues[1].replace(".", "").replace(",", "")
+                clean.toLongOrNull() ?: 0L
+            } else 0L
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    private fun resolveAppName(pkg: String): String {
+        return when (pkg) {
+            "id.dana", "com.dana.id" -> "DANA"
+            "com.gojek.app", "com.gojek.gopaymerchant" -> "GoPay"
+            "ovo.id" -> "OVO"
+            "com.shopee.id", "com.shopeepay.merchant.id" -> "ShopeePay"
+            "com.bca", "com.bca.msb" -> "BCA Mobile"
+            "id.co.bankmandiri.livin", "com.bankmandiri.mandiriglobal" -> "Livin Mandiri"
+            "id.co.bri.brimo" -> "BRImo"
+            "com.jago.digitalBanking" -> "Bank Jago"
+            else -> pkg
+        }
     }
 }

@@ -23,7 +23,10 @@ import android.view.ViewGroup
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -349,30 +352,46 @@ class PaymentNotificationListener : NotificationListenerService() {
         }
 
         val idempotencyKey = UUID.randomUUID().toString()
+        val correlationId = "fwd_" + UUID.randomUUID().toString()
         val deviceId = DeviceManager.getDeviceId(this)
         val extractedAmount = parseAmountRoughly(payload)
 
-        val url = base + "/api/public/ingest/notification" +
-                "?key=" + enc(license) +
-                "&source=" + enc(pkg) +
-                "&text=" + enc(payload) +
-                "&device_id=" + enc(deviceId) +
-                "&idempotency=" + enc(idempotencyKey)
+        val jsonPayload = JSONObject().apply {
+            put("text", payload)
+            put("source", pkg)
+            put("device_id", deviceId)
+            put("correlation_id", correlationId)
+            put("idempotency_key", idempotencyKey)
+            put("timestamp", System.currentTimeMillis())
+        }
+
+        val endpointUrl = "$base/api/public/ingest/notification"
+        val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
         thread {
             try {
                 var lastCode = -1
                 var lastBody = ""
-                var success = false
+                var serverSaved = false
+                var serverStatus = "DELIVERY_FAILED"
+                var serverMatched = false
+                var serverInvoiceRef = ""
+                var serverMessage = ""
 
                 val attempts = 1 + RETRY_DELAYS_MS.size
                 for (attempt in 1..attempts) {
                     try {
+                        val requestBody = jsonPayload.toString().toRequestBody(jsonMediaType)
                         val request = Request.Builder()
-                            .url(url)
-                            .header("Connection", "Keep-Alive")
+                            .url(endpointUrl)
+                            .post(requestBody)
+                            .header("Authorization", "Bearer $license")
+                            .header("X-License-Key", license)
+                            .header("X-Correlation-Id", correlationId)
                             .header("X-Device-Id", deviceId)
                             .header("X-Idempotency-Key", idempotencyKey)
+                            .header("Content-Type", "application/json")
+                            .header("Connection", "Keep-Alive")
                             .header("Bypassed-Tunnel-Reminder", "true")
                             .build()
 
@@ -381,14 +400,30 @@ class PaymentNotificationListener : NotificationListenerService() {
                             lastBody = response.body?.string() ?: ""
                         }
 
-                        if (lastCode in 200..299) {
-                            success = true
+                        // Parse response JSON backend
+                        val resJson = try { JSONObject(lastBody) } catch (_: Exception) { null }
+                        serverSaved = resJson?.optBoolean("saved", false) ?: false
+                        serverStatus = resJson?.optString("status", "") ?: ""
+                        serverMatched = resJson?.optBoolean("matched", false) ?: false
+                        serverInvoiceRef = resJson?.optString("invoice_ref", "") ?: ""
+                        serverMessage = resJson?.optString("message", "") ?: ""
+
+                        if (serverSaved || (lastCode in 200..299 && serverStatus.isNotEmpty())) {
+                            if (serverStatus.isEmpty()) {
+                                serverStatus = if (serverMatched) "MATCHED" else "EVENT_RECEIVED"
+                            }
                             Prefs.incrementProcessedCount(applicationContext)
-                            if (attempt > 1) log("RETRY OK (ke-$attempt) $pkg | ${lastBody.take(120)}")
-                            else log("$lastCode $pkg | ${payload.take(80)} | ${lastBody.take(160)}")
+                            if (attempt > 1) {
+                                log("RETRY OK (ke-$attempt) [$serverStatus] $pkg | inv:$serverInvoiceRef | $serverMessage")
+                            } else {
+                                log("$lastCode [$serverStatus] $pkg | ${payload.take(60)} | inv:$serverInvoiceRef")
+                            }
+                            break
+                        } else if (lastCode in 400..499 && lastCode != 429) {
+                            log("ATTEMPT $attempt DITOLAK ($lastCode) $pkg | $serverMessage")
                             break
                         } else {
-                            log("ATTEMPT $attempt GAGAL ($lastCode) $pkg | ${lastBody.take(100)}")
+                            log("ATTEMPT $attempt GAGAL ($lastCode) $pkg | ${serverMessage.ifEmpty { lastBody.take(100) }}")
                         }
                     } catch (e: Exception) {
                         log("ATTEMPT $attempt ERROR $pkg | ${e.message}")
@@ -400,32 +435,42 @@ class PaymentNotificationListener : NotificationListenerService() {
                     }
                 }
 
-                if (!success) {
-                    // Masukkan ke antrean offline lokal SQLite
+                if (!serverSaved) {
+                    // Server GAGAL menerima atau menyimpan event (DELIVERY_FAILED)
                     val rowId = OfflineQueue.enqueue(
-                        applicationContext,
-                        license,
-                        pkg,
-                        payload,
-                        idempotencyKey,
-                        "HTTP $lastCode"
+                        context = applicationContext,
+                        license = license,
+                        pkg = pkg,
+                        payload = payload,
+                        idempotencyKey = idempotencyKey,
+                        correlationId = correlationId,
+                        lastError = "HTTP $lastCode: ${serverMessage.ifEmpty { lastBody.take(60) }}",
+                        status = "QUEUED"
                     )
                     OfflineQueue.recordNotification(
-                        applicationContext,
+                        context = applicationContext,
                         pkg = pkg,
                         amount = extractedAmount,
-                        status = "QUEUED",
+                        status = "DELIVERY_FAILED",
                         snippet = payload,
                         sourceName = resolveAppName(pkg)
                     )
-                    log("OFFLINE: Disimpan ke database antrean lokal (ID: $rowId). Otomatis dikirim saat internet pulih.")
+                    log("OFFLINE: Disimpan ke database antrean lokal (ID: $rowId, Corr: $correlationId). Otomatis dikirim saat internet pulih.")
                     QueueSyncWorker.enqueue(applicationContext)
                 } else {
+                    // Event berhasil tersimpan permanen di server
+                    val displayStatus = when {
+                        serverMatched || serverStatus == "MATCHED" -> "MATCHED"
+                        serverStatus == "NEEDS_VERIFICATION" || serverStatus == "NEEDS_REVIEW" -> "NEEDS_VERIFICATION"
+                        serverStatus == "UNMATCHED" -> "UNMATCHED"
+                        else -> "EVENT_RECEIVED"
+                    }
+
                     OfflineQueue.recordNotification(
-                        applicationContext,
+                        context = applicationContext,
                         pkg = pkg,
                         amount = extractedAmount,
-                        status = "SUCCESS",
+                        status = displayStatus,
                         snippet = payload,
                         sourceName = resolveAppName(pkg)
                     )
@@ -433,7 +478,16 @@ class PaymentNotificationListener : NotificationListenerService() {
                 }
             } catch (e: Exception) {
                 log("ERROR $pkg | ${e.message}")
-                OfflineQueue.enqueue(applicationContext, license, pkg, payload, idempotencyKey, e.message ?: "Error")
+                OfflineQueue.enqueue(
+                    context = applicationContext,
+                    license = license,
+                    pkg = pkg,
+                    payload = payload,
+                    idempotencyKey = idempotencyKey,
+                    correlationId = correlationId,
+                    lastError = e.message ?: "Error",
+                    status = "QUEUED"
+                )
             } finally {
                 try {
                     if (wakeLock?.isHeld == true) wakeLock.release()
@@ -453,23 +507,38 @@ class PaymentNotificationListener : NotificationListenerService() {
 
                 log("OFFLINE: Mengirim ${pendingList.size} transaksi dari antrean lokal...")
                 var successCount = 0
+                val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+
                 for (item in pendingList) {
                     var base = Prefs.getBaseUrl(applicationContext).trim().trimEnd('/')
                     if (base.isBlank()) break
                     if (!base.startsWith("http://") && !base.startsWith("https://")) base = "https://$base"
 
-                    val url = "$base/api/public/ingest/notification" +
-                            "?key=${enc(item.license)}" +
-                            "&source=${enc(item.pkg)}" +
-                            "&text=${enc(item.payload)}" +
-                            "&idempotency=${enc(item.idempotencyKey)}"
+                    val url = "$base/api/public/ingest/notification"
+                    val correlationId = item.correlationId.ifEmpty { "sync_" + UUID.randomUUID().toString() }
+                    val idempotencyKey = item.idempotencyKey.ifEmpty { "sync_" + item.id }
+
+                    val jsonPayload = JSONObject().apply {
+                        put("text", item.payload)
+                        put("source", item.pkg)
+                        put("device_id", DeviceManager.getDeviceId(applicationContext))
+                        put("correlation_id", correlationId)
+                        put("idempotency_key", idempotencyKey)
+                        put("timestamp", item.createdAt)
+                    }
 
                     try {
+                        val requestBody = jsonPayload.toString().toRequestBody(jsonMediaType)
                         val request = Request.Builder()
                             .url(url)
-                            .header("Connection", "Keep-Alive")
+                            .post(requestBody)
+                            .header("Authorization", "Bearer ${item.license}")
+                            .header("X-License-Key", item.license)
+                            .header("X-Correlation-Id", correlationId)
                             .header("X-Device-Id", DeviceManager.getDeviceId(applicationContext))
-                            .header("X-Idempotency-Key", item.idempotencyKey)
+                            .header("X-Idempotency-Key", idempotencyKey)
+                            .header("Content-Type", "application/json")
+                            .header("Connection", "Keep-Alive")
                             .build()
 
                         var code = -1
@@ -479,13 +548,38 @@ class PaymentNotificationListener : NotificationListenerService() {
                             body = res.body?.string() ?: ""
                         }
 
-                        if (code in 200..299) {
+                        val resJson = try { JSONObject(body) } catch (_: Exception) { null }
+                        val serverSaved = resJson?.optBoolean("saved", false) ?: false
+                        val serverStatus = resJson?.optString("status", "") ?: ""
+                        val serverMatched = resJson?.optBoolean("matched", false) ?: false
+                        val serverInvoiceRef = resJson?.optString("invoice_ref", "") ?: ""
+                        val serverMessage = resJson?.optString("message", "") ?: ""
+
+                        if (serverSaved || (code in 200..299 && serverStatus.isNotEmpty())) {
                             OfflineQueue.remove(applicationContext, item.id)
                             successCount++
                             Prefs.incrementProcessedCount(applicationContext)
-                            log("OFFLINE OK: ID ${item.id} (${item.pkg}) terkirim (${body.take(80)})")
+
+                            val finalStatus = when {
+                                serverMatched || serverStatus == "MATCHED" -> "MATCHED"
+                                serverStatus == "NEEDS_VERIFICATION" || serverStatus == "NEEDS_REVIEW" -> "NEEDS_VERIFICATION"
+                                serverStatus == "UNMATCHED" -> "UNMATCHED"
+                                else -> "EVENT_RECEIVED"
+                            }
+                            OfflineQueue.recordNotification(
+                                applicationContext,
+                                pkg = item.pkg,
+                                amount = parseAmountRoughly(item.payload),
+                                status = finalStatus,
+                                snippet = item.payload,
+                                sourceName = resolveAppName(item.pkg)
+                            )
+                            log("OFFLINE OK: ID ${item.id} (${item.pkg}) terkirim [$finalStatus, inv:$serverInvoiceRef]")
+                        } else if (code in 400..499 && code != 429) {
+                            OfflineQueue.updateStatus(applicationContext, item.id, "FAILED", "HTTP $code: $serverMessage")
+                            log("OFFLINE DITOLAK ID ${item.id} ($code): $serverMessage")
                         } else {
-                            OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount, "HTTP $code")
+                            OfflineQueue.incrementRetry(applicationContext, item.id, item.retryCount, "HTTP $code: $serverMessage")
                             log("OFFLINE RETRY ID ${item.id} gagal ($code)")
                             break
                         }
@@ -521,19 +615,35 @@ class PaymentNotificationListener : NotificationListenerService() {
             try {
                 val (batteryPct, isCharging) = DeviceManager.getBatteryInfo(this)
                 val deviceId = DeviceManager.getDeviceId(this)
-                val url = "$base/api/public/ingest/notification" +
-                        "?key=" + enc(license) +
-                        "&source=HEARTBEAT" +
-                        "&text=PING" +
-                        "&battery=$batteryPct" +
-                        "&charging=$isCharging" +
-                        "&device_id=" + enc(deviceId)
+                val networkType = DeviceManager.getNetworkType(this)
+                val appVersion = DeviceManager.getAppVersion()
+                val correlationId = "hb_" + UUID.randomUUID().toString()
+
+                val json = JSONObject().apply {
+                    put("source", "HEARTBEAT")
+                    put("text", "PING")
+                    put("battery", batteryPct)
+                    put("charging", isCharging)
+                    put("network", networkType)
+                    put("device_id", deviceId)
+                    put("correlation_id", correlationId)
+                }
+
+                val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+                val requestBody = json.toString().toRequestBody(jsonMediaType)
 
                 val req = Request.Builder()
-                    .url(url)
-                    .header("Connection", "Keep-Alive")
+                    .url("$base/api/public/ingest/notification")
+                    .post(requestBody)
+                    .header("Authorization", "Bearer $license")
+                    .header("X-License-Key", license)
+                    .header("X-Correlation-Id", correlationId)
                     .header("X-Device-Id", deviceId)
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", "Factqris-Forwarder/$appVersion")
+                    .header("Connection", "Keep-Alive")
                     .build()
+
                 ApiClient.client.newCall(req).execute().close()
             } catch (_: Exception) {}
         }

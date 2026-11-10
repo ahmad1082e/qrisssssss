@@ -69,23 +69,38 @@ class NotificationHistoryAdapter(
 
             // Status Badge
             when {
-                item.status.contains("SUCCESS", ignoreCase = true) -> {
-                    statusBadge.text = "SUKSES"
+                item.status.contains("MATCHED", ignoreCase = true) || item.status.contains("LUNAS", ignoreCase = true) -> {
+                    statusBadge.text = "LUNAS"
                     statusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
                     statusBadge.setTextColor(itemView.context.getColor(R.color.color_emerald_text))
                 }
-                item.status.contains("QUEUED", ignoreCase = true) || item.status.contains("PENDING", ignoreCase = true) -> {
-                    statusBadge.text = "PENDING"
+                item.status.contains("VERIFICATION", ignoreCase = true) || item.status.contains("REVIEW", ignoreCase = true) -> {
+                    statusBadge.text = "VERIFIKASI"
+                    statusBadge.setBackgroundResource(R.drawable.bg_pill_pending)
+                    statusBadge.setTextColor(itemView.context.getColor(R.color.color_amber_text))
+                }
+                item.status.contains("UNMATCHED", ignoreCase = true) -> {
+                    statusBadge.text = "TIDAK COCOK"
+                    statusBadge.setBackgroundResource(R.drawable.bg_button_outline)
+                    statusBadge.setTextColor(itemView.context.getColor(R.color.color_text_muted))
+                }
+                item.status.contains("EVENT_RECEIVED", ignoreCase = true) || item.status.contains("SUCCESS", ignoreCase = true) || item.status.contains("DELIVERED", ignoreCase = true) -> {
+                    statusBadge.text = "TERSIMPAN"
+                    statusBadge.setBackgroundResource(R.drawable.bg_pill_connected)
+                    statusBadge.setTextColor(itemView.context.getColor(R.color.color_emerald_text))
+                }
+                item.status.contains("QUEUED", ignoreCase = true) || item.status.contains("PENDING", ignoreCase = true) || item.status.contains("SENDING", ignoreCase = true) -> {
+                    statusBadge.text = "ANTREAN"
                     statusBadge.setBackgroundResource(R.drawable.bg_pill_pending)
                     statusBadge.setTextColor(itemView.context.getColor(R.color.color_amber_text))
                 }
                 item.status.contains("ERROR", ignoreCase = true) || item.status.contains("FAIL", ignoreCase = true) -> {
-                    statusBadge.text = "GAGAL"
+                    statusBadge.text = "GAGAL KIRIM"
                     statusBadge.setBackgroundResource(R.drawable.bg_pill_disconnected)
                     statusBadge.setTextColor(itemView.context.getColor(R.color.color_rose_text))
                 }
                 else -> {
-                    statusBadge.text = "DIABAIKAN"
+                    statusBadge.text = item.status.take(12)
                     statusBadge.setBackgroundResource(R.drawable.bg_button_outline)
                     statusBadge.setTextColor(itemView.context.getColor(R.color.color_text_muted))
                 }

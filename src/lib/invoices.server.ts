@@ -138,14 +138,18 @@ export async function getInvoiceByRef(ref: string): Promise<InvoiceRow | null> {
       .maybeSingle();
 
     if (matchedEvent) {
-      const channel = matchedEvent.source || "QRIS Forwarder (Otomatis)";
-      const paid = await markInvoicePaid(data.id, channel, true);
-      if (paid) {
-        await supabaseAdmin
-          .from("notification_events")
-          .update({ match_result: "VERIFIED" })
-          .eq("id", matchedEvent.id);
-        return paid;
+      // Pastikan invoice belum kedaluwarsa sebelum auto-settle
+      const isStillValid = new Date(data.expires_at).getTime() >= Date.now();
+      if (isStillValid) {
+        const channel = matchedEvent.source || "QRIS Forwarder (Otomatis)";
+        const paid = await markInvoicePaid(data.id, channel, false, data.merchant_id);
+        if (paid) {
+          await supabaseAdmin
+            .from("notification_events")
+            .update({ match_result: "VERIFIED" })
+            .eq("id", matchedEvent.id);
+          return paid;
+        }
       }
     }
   }
@@ -164,25 +168,55 @@ export async function getInvoiceByRef(ref: string): Promise<InvoiceRow | null> {
   return data as InvoiceRow;
 }
 
-/** Idempotent: only the first successful transition sends notifications. */
+/** Idempotent: only the first successful transition sends notifications and writes audit log. */
 export async function markInvoicePaid(
   invoiceId: string,
   paidVia: string,
   allowExpired: boolean = false,
+  merchantId?: string,
 ): Promise<InvoiceRow | null> {
   const allowedStatuses = allowExpired ? ["PENDING", "EXPIRED"] : ["PENDING"];
-  const { data, error } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("invoices")
     .update({ status: "PAID", paid_at: new Date().toISOString(), paid_via: paidVia })
     .eq("id", invoiceId)
-    .in("status", allowedStatuses)
-    .select(INVOICE_SELECT)
-    .maybeSingle();
+    .in("status", allowedStatuses);
 
-  if (error) throw new Error(error.message);
+  if (merchantId) {
+    query = query.eq("merchant_id", merchantId);
+  }
+
+  const { data, error } = await query.select(INVOICE_SELECT).maybeSingle();
+
+  if (error) {
+    console.error("[INVOICE_SETTLEMENT] Error updating invoice status to PAID:", error);
+    throw new Error(error.message);
+  }
   if (!data) return null;
 
   const invoice = data as InvoiceRow;
+
+  // Catat ke audit log rekonsiliasi secara permanen
+  try {
+    await supabaseAdmin.from("notification_events").insert({
+      merchant_id: invoice.merchant_id,
+      source: "AUDIT_PAYMENT_SETTLED",
+      raw_text: JSON.stringify({
+        action: "MARK_INVOICE_PAID",
+        invoiceRef: invoice.invoice_ref,
+        amount: invoice.amount_final,
+        paidVia: invoice.paid_via,
+        paidAt: invoice.paid_at,
+        actor: paidVia,
+        timestamp: new Date().toISOString(),
+      }),
+      parsed_amount: invoice.amount_final,
+      matched_invoice_id: invoice.id,
+      match_result: "VERIFIED",
+    });
+  } catch (auditErr) {
+    console.error("[INVOICE_SETTLEMENT] Gagal mencatat audit log pelunasan invoice:", auditErr);
+  }
 
   // Dispatch webhook in background asynchronously so response is instant (<100ms)
   void deliverInvoiceWebhook(invoice.merchant_id, invoice).catch((err) => {

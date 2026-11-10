@@ -13,8 +13,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import java.net.URLEncoder
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -78,23 +80,32 @@ class HeartbeatWorker(
                 val deviceName = DeviceManager.getDeviceName()
                 val networkType = DeviceManager.getNetworkType(context)
                 val appVersion = DeviceManager.getAppVersion()
+                val correlationId = "hb_" + UUID.randomUUID().toString()
 
-                val url = "$base/api/public/ingest/notification" +
-                        "?key=" + URLEncoder.encode(license, "UTF-8") +
-                        "&source=HEARTBEAT" +
-                        "&text=PING" +
-                        "&battery=$batteryPct" +
-                        "&charging=$isCharging" +
-                        "&network=" + URLEncoder.encode(networkType, "UTF-8") +
-                        "&device_id=" + URLEncoder.encode(deviceId, "UTF-8")
+                val json = JSONObject().apply {
+                    put("source", "HEARTBEAT")
+                    put("text", "PING")
+                    put("battery", batteryPct)
+                    put("charging", isCharging)
+                    put("network", networkType)
+                    put("device_id", deviceId)
+                    put("correlation_id", correlationId)
+                }
+
+                val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+                val requestBody = json.toString().toRequestBody(jsonMediaType)
 
                 val request = Request.Builder()
-                    .url(url)
-                    .header("Connection", "Keep-Alive")
-                    .header("User-Agent", "Factqris-Forwarder/$appVersion")
+                    .url("$base/api/public/ingest/notification")
+                    .post(requestBody)
+                    .header("Authorization", "Bearer $license")
+                    .header("X-License-Key", license)
+                    .header("X-Correlation-Id", correlationId)
                     .header("X-Device-Id", deviceId)
                     .header("X-Device-Name", deviceName)
-                    .header("X-Idempotency-Key", "hb_" + UUID.randomUUID())
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", "Factqris-Forwarder/$appVersion")
+                    .header("Connection", "Keep-Alive")
                     .build()
 
                 ApiClient.client.newCall(request).execute().close()

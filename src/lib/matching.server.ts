@@ -34,7 +34,6 @@ const PROMO_PATTERNS = [
   /penawaran\b/i,
   /ekstra voucher/i,
   /terpilih bisa daftar/i,
-  // Hapus /pesan masuk dari/ — beberapa notifikasi transfer masuk DANA / BCA mengandung frasa ini
   /panggilan dari/i,
   /segera bayar/i,
   /keranjangmu/i,
@@ -47,9 +46,6 @@ const OUTGOING_PATTERNS = [
   /kamu telah membayar/i,
   /anda telah (?:membayar|mengirim|transfer|mentransfer)/i,
   /telah (?:mengirim|mentransfer|membayar)/i,
-  // "pembelian berhasil" dihapus — notifikasi merchant QRIS dari GoPay/DANA/ShopeePay
-  // sering berisi "Pembayaran berhasil Rp X.XXX" dari sisi pembeli yang diteruskan ke merchant,
-  // pola ini salah memfilter pembayaran masuk yang sah.
   /transfer keluar/i,
   /pengeluaran/i,
   /debit\b/i,
@@ -77,13 +73,12 @@ const INCOMING_INTENT_PATTERNS = [
   /pembayaran masuk/i,
   /telah diterima dari/i,
   /terima pembayaran/i,
-  // Pola tambahan untuk notifikasi QRIS merchant dari e-wallet Indonesia
-  /berhasil\b/i,                          // GoPay: "Transaksi berhasil Rp X"
-  /transaksi berhasil/i,                   // ShopeePay / OVO merchant receipt
-  /pembayaran berhasil/i,                  // DANA merchant: "Pembayaran berhasil Rp X dari ..."
-  /telah terbayar/i,                       // BCA: "Tagihan telah terbayar"
+  /berhasil\b/i,
+  /transaksi berhasil/i,
+  /pembayaran berhasil/i,
+  /telah terbayar/i,
   /terbayar/i,
-  /bayar qris/i,                           // Notifikasi QRIS generic
+  /bayar qris/i,
   /qris berhasil/i,
   /notif pembayaran/i,
   /payment success/i,
@@ -117,7 +112,7 @@ export function detectSource(text: string): string {
 
 /**
  * Ekstraksi nominal dana dari teks mutasi notifikasi bank atau e-wallet.
- * Menangani "Rp150.317", "Rp 150.317,00", "IDR 150317" dan angka pecahan.
+ * Menangani "Rp150.317", "Rp 150.317,00", "IDR 150317" dan format ribuan.
  */
 export function parseNotificationAmount(rawText: string): number | null {
   const text = rawText.replace(/\u00a0/g, " ");
@@ -125,7 +120,7 @@ export function parseNotificationAmount(rawText: string): number | null {
 
   const patterns = [
     /(?:rp|idr)\s*\.?\s*([0-9][0-9.,]*)/gi,
-    /(?:sebesar|sejumlah|masuk|nominal)\s*(?:rp|idr)?\s*\.?\s*([0-9][0-9.,]*)/gi,
+    /(?:sebesar|sejumlah|masuk|nominal|terima|diterima|berhasil|bayar|transfer)\s*(?:rp|idr)?\s*\.?\s*([0-9][0-9.,]*)/gi,
   ];
 
   for (const pattern of patterns) {
@@ -146,27 +141,81 @@ export function parseNotificationAmount(rawText: string): number | null {
   return candidates[0] ?? null;
 }
 
-function normalizeAmount(raw: string | undefined): number | null {
+export function normalizeAmount(raw: string | undefined): number | null {
   if (!raw) return null;
-  let value = raw.trim().replace(/[.,](?:0{2})$/, "");
+  let value = raw.trim();
+  // Tangani format desimal dengan 2 digit nol di ujung ",00" atau ".00"
+  value = value.replace(/[.,](?:0{2})$/, "");
+  // Hapus semua pemisah ribuan titik dan koma
   value = value.replace(/[.,]/g, "");
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
   return parsed;
 }
 
+export type IngestOptions = {
+  correlationId?: string | undefined;
+  deviceId?: string | undefined;
+  idempotencyKey?: string | undefined;
+};
+
 export type IngestResult = {
+  ok: boolean;
+  saved: boolean;
+  status: "MATCHED" | "NEEDS_VERIFICATION" | "UNMATCHED" | "EVENT_RECEIVED" | "DELIVERY_FAILED";
   matched: boolean;
   invoiceRef: string | null;
   amount: number | null;
+  eventId: string | null;
+  correlationId: string;
   reason: string;
 };
+
+/** Helper aman untuk insert notification_events dengan error handling */
+async function recordNotificationEvent(
+  merchantId: string,
+  source: string,
+  rawText: string,
+  parsedAmount: number | null,
+  matchResult: string,
+  matchedInvoiceId: string | null = null,
+): Promise<{ id: string | null; error: string | null }> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("notification_events")
+      .insert({
+        merchant_id: merchantId,
+        source,
+        raw_text: rawText.slice(0, 2000),
+        parsed_amount: parsedAmount,
+        matched_invoice_id: matchedInvoiceId,
+        match_result: matchResult,
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (error) {
+      console.error("[MATCHING_ENGINE] Gagal menyimpan notification_event ke database:", error);
+      return { id: null, error: error.message };
+    }
+    return { id: data?.id ?? null, error: null };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Database connection exception";
+    console.error("[MATCHING_ENGINE] Exception saat menyimpan event:", err);
+    return { id: null, error: msg };
+  }
+}
 
 export async function ingestNotification(
   merchantId: string,
   rawText: string,
   sourceOverride?: string | null,
+  options?: IngestOptions,
 ): Promise<IngestResult> {
+  const correlationId =
+    options?.correlationId ||
+    `corr_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+
   const source = sourceOverride?.trim() || detectSource(rawText);
   const isDirectGatewaySource =
     sourceOverride?.toUpperCase() === "QRIS" ||
@@ -174,73 +223,108 @@ export async function ingestNotification(
     sourceOverride?.toUpperCase() === "ORDERKUOTA" ||
     sourceOverride?.toUpperCase() === "OKECONNECT";
 
+  console.log(
+    `[INGEST][${correlationId}] Menerima notifikasi dari sumber '${source}'. Device ID: ${options?.deviceId || "N/A"}`,
+  );
+
   // 1. Cek notifikasi promosi / noise non-pembayaran
   if (!isDirectGatewaySource && isPromotionalNotification(rawText)) {
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
       source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: null,
-      match_result: "PROMO_IGNORED",
-    });
+      rawText,
+      null,
+      "PROMO_IGNORED",
+    );
+    console.log(`[INGEST][${correlationId}] Event diabaikan karena mengandung pola promosi/iklan.`);
     return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "UNMATCHED",
       matched: false,
       invoiceRef: null,
       amount: null,
-      reason: "Notifikasi promosi/marketing diabaikan.",
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Notifikasi promosi/marketing diabaikan.",
     };
   }
 
   // 2. Cek notifikasi transaksi keluar (debit)
   if (!isDirectGatewaySource && isOutgoingNotification(rawText)) {
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
       source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: null,
-      match_result: "OUTGOING_IGNORED",
-    });
+      rawText,
+      null,
+      "OUTGOING_IGNORED",
+    );
+    console.log(`[INGEST][${correlationId}] Event diabaikan karena terdeteksi transaksi uang keluar/debit.`);
     return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "UNMATCHED",
       matched: false,
       invoiceRef: null,
       amount: null,
-      reason: "Transaksi uang keluar terdeteksi, bukan pembayaran masuk.",
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Transaksi uang keluar terdeteksi, bukan pembayaran masuk.",
     };
   }
 
   // 3. Ekstraksi nominal uang masuk
   const amount = parseNotificationAmount(rawText);
   if (amount === null) {
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
       source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: null,
-      match_result: "NO_AMOUNT",
-    });
-    return { matched: false, invoiceRef: null, amount: null, reason: "Nominal tidak terbaca." };
-  }
-
-  // 4. Verifikasi maksud pembayaran masuk jika sumber dari teks notifikasi biasa
-  if (!isDirectGatewaySource && !hasIncomingPaymentIntent(rawText)) {
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
-      source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: amount,
-      match_result: "NON_PAYMENT_IGNORED",
-    });
+      rawText,
+      null,
+      "NO_AMOUNT",
+    );
+    console.warn(`[INGEST][${correlationId}] Nominal tidak terbaca dari teks notifikasi.`);
     return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "UNMATCHED",
       matched: false,
       invoiceRef: null,
-      amount,
-      reason: "Teks tidak mengindikasikan mutasi uang masuk yang sah.",
+      amount: null,
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Nominal mutasi tidak terbaca dari notifikasi.",
     };
   }
 
-  // 5. Cek duplikasi: Apakah notifikasi dengan teks & nominal sama baru saja diterima?
+  console.log(`[INGEST][${correlationId}] Nominal berhasil diekstraksi: Rp ${amount.toLocaleString("id-ID")}`);
+
+  // 4. Verifikasi maksud pembayaran masuk jika sumber dari teks notifikasi biasa
+  if (!isDirectGatewaySource && !hasIncomingPaymentIntent(rawText)) {
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
+      source,
+      rawText,
+      amount,
+      "NON_PAYMENT_IGNORED",
+    );
+    console.log(`[INGEST][${correlationId}] Teks notifikasi tidak mengindikasikan maksud mutasi dana masuk.`);
+    return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "UNMATCHED",
+      matched: false,
+      invoiceRef: null,
+      amount,
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Teks tidak mengindikasikan mutasi uang masuk yang sah.",
+    };
+  }
+
+  // 5. Cek duplikasi (Idempotency): Apakah notifikasi dengan teks & nominal sama baru saja diterima?
   const tenMinutesAgo = new Date(Date.now() - 10 * 60_000).toISOString();
-  const { data: existingDuplicate } = await supabaseAdmin
+  const { data: existingDuplicate, error: dupCheckErr } = await supabaseAdmin
     .from("notification_events")
     .select("id, matched_invoice_id")
     .eq("merchant_id", merchantId)
@@ -250,61 +334,120 @@ export async function ingestNotification(
     .limit(1)
     .maybeSingle();
 
+  if (dupCheckErr) {
+    console.error(`[INGEST][${correlationId}] Database error saat cek duplikasi:`, dupCheckErr);
+  }
+
   if (existingDuplicate) {
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
       source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: amount,
-      matched_invoice_id: existingDuplicate.matched_invoice_id,
-      match_result: "DUPLICATE_CANDIDATE",
-    });
+      rawText,
+      amount,
+      "DUPLICATE_CANDIDATE",
+      existingDuplicate.matched_invoice_id,
+    );
+    console.log(`[INGEST][${correlationId}] Duplikasi notifikasi terdeteksi (sebelumnya ID: ${existingDuplicate.id}).`);
     return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "UNMATCHED",
       matched: false,
       invoiceRef: null,
       amount,
-      reason: "Terdeteksi kandidat duplikasi notifikasi dalam jendela waktu 10 menit.",
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Terdeteksi kandidat duplikasi notifikasi dalam jendela waktu 10 menit.",
     };
   }
 
-  // 6. Cari kandidat invoice PENDING yang masih berlaku (nominal & waktu cocok)
+  // 6. Cari kandidat invoice PENDING yang masih berlaku (nominal & merchant_id cocok)
   const nowIso = new Date().toISOString();
-  const { data: invoice } = await supabaseAdmin
+  const { data: matchingInvoices, error: invQueryError } = await supabaseAdmin
     .from("invoices")
-    .select("id, invoice_ref, amount_final, status, expires_at, description, external_id")
+    .select("id, invoice_ref, amount_final, status, expires_at, description, external_id, created_at")
     .eq("merchant_id", merchantId)
     .eq("amount_final", amount)
     .eq("status", "PENDING")
-    .gt("expires_at", nowIso)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .gt("expires_at", nowIso);
 
-  // Isolasi Sandbox: Notifikasi mutasi riil perbankan tidak boleh menyelesaikan invoice sandbox
-  if (
-    invoice &&
-    (invoice.description?.includes("[SANDBOX]") || invoice.external_id?.startsWith("SANDBOX"))
-  ) {
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
-      source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: amount,
-      matched_invoice_id: invoice.id,
-      match_result: "SANDBOX_PROTECTED_IGNORED",
-    });
+  if (invQueryError) {
+    console.error(`[INGEST][${correlationId}] Database error saat query invoices:`, invQueryError);
     return {
+      ok: false,
+      saved: false,
+      status: "DELIVERY_FAILED",
       matched: false,
-      invoiceRef: invoice.invoice_ref,
+      invoiceRef: null,
       amount,
-      reason:
-        "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
+      eventId: null,
+      correlationId,
+      reason: `Database error querying invoices: ${invQueryError.message}`,
     };
   }
 
-  if (invoice) {
-    // Cek apakah invoice ini sudah pernah diverifikasi lunas sebelumnya
-    const { data: priorVerified } = await supabaseAdmin
+  // ── AMBIGUITY CHECK (Requirement B) ──
+  // Jika terdapat LEBIH DARI SATU invoice aktif dengan nominal yang sama:
+  // Jangan otomatis memilih yang paling lama! Tandai NEEDS_REVIEW dan JANGAN ubah menjadi PAID.
+  if (matchingInvoices && matchingInvoices.length > 1) {
+    console.warn(
+      `[INGEST][${correlationId}] AMBIGUITY: Ditemukan ${matchingInvoices.length} invoice aktif dengan nominal sama Rp ${amount}. Ditandai NEEDS_REVIEW.`,
+    );
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
+      source,
+      rawText,
+      amount,
+      "NEEDS_REVIEW",
+    );
+    return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
+      matched: false,
+      invoiceRef: null,
+      amount,
+      eventId,
+      correlationId,
+      reason: error
+        ? `Gagal menyimpan ke database: ${error}`
+        : `Terdeteksi ${matchingInvoices.length} invoice aktif dengan nominal yang sama (Rp ${amount.toLocaleString("id-ID")}). Pencocokan ambigu memerlukan verifikasi manual di dashboard.`,
+    };
+  }
+
+  // ── EXACT SINGLE MATCH FOUND ──
+  if (matchingInvoices && matchingInvoices.length === 1 && matchingInvoices[0]) {
+    const invoice = matchingInvoices[0];
+
+    // Isolasi Sandbox: Notifikasi mutasi riil perbankan tidak boleh menyelesaikan invoice sandbox
+    if (
+      invoice.description?.includes("[SANDBOX]") ||
+      invoice.external_id?.startsWith("SANDBOX")
+    ) {
+      const { id: eventId, error } = await recordNotificationEvent(
+        merchantId,
+        source,
+        rawText,
+        amount,
+        "SANDBOX_PROTECTED_IGNORED",
+        invoice.id,
+      );
+      console.log(`[INGEST][${correlationId}] Invoice sandbox (${invoice.invoice_ref}) dilindungi dari mutasi bank riil.`);
+      return {
+        ok: error === null,
+        saved: error === null,
+        status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
+        matched: false,
+        invoiceRef: invoice.invoice_ref,
+        amount,
+        eventId,
+        correlationId,
+        reason: error ? `Gagal menyimpan ke database: ${error}` : "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
+      };
+    }
+
+    // Cek apakah invoice ini sudah pernah diverifikasi lunas sebelumnya (mencegah double-credit)
+    const { data: priorVerified, error: pvErr } = await supabaseAdmin
       .from("notification_events")
       .select("id, match_result")
       .eq("matched_invoice_id", invoice.id)
@@ -312,77 +455,85 @@ export async function ingestNotification(
       .limit(1)
       .maybeSingle();
 
-    if (priorVerified) {
-      await supabaseAdmin.from("notification_events").insert({
-        merchant_id: merchantId,
-        source,
-        raw_text: rawText.slice(0, 2000),
-        parsed_amount: amount,
-        matched_invoice_id: invoice.id,
-        match_result: "DUPLICATE_CANDIDATE",
-      });
+    if (pvErr) {
+      console.error(`[INGEST][${correlationId}] Error cek verifikasi sebelumnya:`, pvErr);
+    }
 
+    if (priorVerified) {
+      const { id: eventId, error } = await recordNotificationEvent(
+        merchantId,
+        source,
+        rawText,
+        amount,
+        "DUPLICATE_CANDIDATE",
+        invoice.id,
+      );
+      console.log(`[INGEST][${correlationId}] Invoice ${invoice.invoice_ref} sudah terverifikasi lunas sebelumnya.`);
       return {
+        ok: error === null,
+        saved: error === null,
+        status: error ? "DELIVERY_FAILED" : "UNMATCHED",
         matched: false,
         invoiceRef: invoice.invoice_ref,
         amount,
-        reason: "Kandidat duplikat: invoice sudah terverifikasi lunas sebelumnya.",
+        eventId,
+        correlationId,
+        reason: error ? `Gagal menyimpan ke database: ${error}` : "Kandidat duplikat: invoice sudah terverifikasi lunas sebelumnya.",
       };
     }
 
-    // OTOMATIS: Tandai invoice langsung menjadi PAID secara real-time!
+    // Eksekusi Pelunasan Otomatis Secara Atomik (Atomic Settlement)
     const channel = source || "QRIS Forwarder (Otomatis)";
-    const paidInvoice = await markInvoicePaid(invoice.id, channel, false);
+    const paidInvoice = await markInvoicePaid(invoice.id, channel, false, merchantId);
 
-    // Simpan event mutasi dengan status VERIFIED
-    const { data: eventRecord } = await supabaseAdmin
-      .from("notification_events")
-      .insert({
-        merchant_id: merchantId,
-        source,
-        raw_text: rawText.slice(0, 2000),
-        parsed_amount: amount,
-        matched_invoice_id: invoice.id,
-        match_result: paidInvoice ? "VERIFIED" : "MATCHED",
-      })
-      .select("id")
-      .single();
+    const matchStatus = paidInvoice ? "VERIFIED" : "NEEDS_REVIEW";
+    const { id: eventId, error: saveErr } = await recordNotificationEvent(
+      merchantId,
+      source,
+      rawText,
+      amount,
+      matchStatus,
+      invoice.id,
+    );
 
-    // Catat log rekonsiliasi audit trail resmi
-    if (paidInvoice) {
-      const auditDetails = JSON.stringify({
-        action: "AUTO_VERIFY_PAYMENT",
-        eventId: eventRecord?.id,
+    if (saveErr) {
+      return {
+        ok: false,
+        saved: false,
+        status: "DELIVERY_FAILED",
+        matched: false,
         invoiceRef: invoice.invoice_ref,
-        amount: invoice.amount_final,
-        operatorNote: `Verifikasi otomatis instan mutasi QRIS oleh Android Forwarder (${channel})`,
-        actor: "Android Forwarder (Otomatis)",
-        timestamp: new Date().toISOString(),
-      });
+        amount,
+        eventId: null,
+        correlationId,
+        reason: `Gagal mencatat event verifikasi: ${saveErr}`,
+      };
+    }
 
-      await supabaseAdmin.from("notification_events").insert({
-        merchant_id: merchantId,
-        source: "AUDIT_RECONCILIATION",
-        raw_text: auditDetails,
-        parsed_amount: invoice.amount_final,
-        matched_invoice_id: invoice.id,
-        match_result: "VERIFIED",
-      });
+    if (paidInvoice) {
+      console.log(`[INGEST][${correlationId}] SUKSES: Invoice ${invoice.invoice_ref} berhasil terverifikasi LUNAS.`);
+    } else {
+      console.warn(`[INGEST][${correlationId}] Gagal mengubah invoice ${invoice.invoice_ref} menjadi PAID (kemungkinan race condition status).`);
     }
 
     return {
-      matched: true,
+      ok: true,
+      saved: true,
+      status: paidInvoice ? "MATCHED" : "NEEDS_VERIFICATION",
+      matched: Boolean(paidInvoice),
       invoiceRef: invoice.invoice_ref,
-      amount,
+      amount: invoice.amount_final,
+      eventId,
+      correlationId,
       reason: paidInvoice
-        ? "Pembayaran QRIS berhasil diverifikasi dan ditandai LUNAS secara otomatis."
-        : "Kandidat pencocokan teridentifikasi.",
+        ? "Pembayaran QRIS berhasil dicocokkan dan terverifikasi lunas secara otomatis."
+        : "Kandidat invoice ditemukan tetapi gagal diubah menjadi lunas otomatis.",
     };
   }
 
   // 7. Jika tidak ada yang cocok tepat: Deteksi Amount Mismatch atau Invoice Expired (NEEDS_REVIEW)
   const oneDayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const { data: recentInvoices } = await supabaseAdmin
+  const { data: recentInvoices, error: recInvErr } = await supabaseAdmin
     .from("invoices")
     .select("id, invoice_ref, amount_final, status, expires_at")
     .eq("merchant_id", merchantId)
@@ -390,42 +541,58 @@ export async function ingestNotification(
     .order("created_at", { ascending: false })
     .limit(15);
 
+  if (recInvErr) {
+    console.error(`[INGEST][${correlationId}] Database error query recent invoices:`, recInvErr);
+  }
+
   const candidate = (recentInvoices ?? []).find(
     (cand) => Math.abs(cand.amount_final - amount) <= 1500 || cand.status === "EXPIRED",
   );
 
   if (candidate) {
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
       source,
-      raw_text: rawText.slice(0, 2000),
-      parsed_amount: amount,
-      matched_invoice_id: candidate.id,
-      match_result: "NEEDS_REVIEW",
-    });
-
+      rawText,
+      amount,
+      "NEEDS_REVIEW",
+      candidate.id,
+    );
+    console.log(
+      `[INGEST][${correlationId}] Potensi selisih nominal atau invoice expired untuk ${candidate.invoice_ref}. Ditandai NEEDS_REVIEW.`,
+    );
     return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
       matched: false,
       invoiceRef: candidate.invoice_ref,
       amount,
-      reason:
-        "Terdeteksi potensi selisih nominal atau tagihan kedaluwarsa. Memerlukan review manual.",
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Terdeteksi potensi selisih nominal atau tagihan kedaluwarsa. Memerlukan review manual di dashboard.",
     };
   }
 
-  // 8. UNMATCHED (Tidak ada kandidat)
-  await supabaseAdmin.from("notification_events").insert({
-    merchant_id: merchantId,
+  // 8. UNMATCHED (Tidak ada kandidat sama sekali)
+  const { id: eventId, error } = await recordNotificationEvent(
+    merchantId,
     source,
-    raw_text: rawText.slice(0, 2000),
-    parsed_amount: amount,
-    match_result: "UNMATCHED",
-  });
+    rawText,
+    amount,
+    "UNMATCHED",
+  );
+  console.log(`[INGEST][${correlationId}] Mutasi Rp ${amount.toLocaleString("id-ID")} disimpan dengan status UNMATCHED (tidak ada invoice cocok).`);
 
   return {
+    ok: error === null,
+    saved: error === null,
+    status: error ? "DELIVERY_FAILED" : "UNMATCHED",
     matched: false,
     invoiceRef: null,
     amount,
-    reason: "Tidak ditemukan invoice yang cocok dengan nominal mutasi ini.",
+    eventId,
+    correlationId,
+    reason: error ? `Gagal menyimpan ke database: ${error}` : "Tidak ditemukan invoice yang cocok dengan nominal mutasi ini.",
   };
 }
