@@ -475,7 +475,7 @@ export const listInvoices = createServerFn({ method: "GET" })
         const { markInvoicePaid } = await import("@/lib/invoices.server");
         for (const ev of matchedEvents) {
           if (!ev.matched_invoice_id) continue;
-          await markInvoicePaid(ev.matched_invoice_id, ev.source || "QRIS Forwarder (Otomatis)", true);
+          await markInvoicePaid(ev.matched_invoice_id, ev.source || "QRIS Forwarder (Otomatis)", false, merchant.id);
           await supabaseAdmin.from("notification_events").update({ match_result: "VERIFIED" }).eq("id", ev.id);
           const found = rows?.find((r) => r.id === ev.matched_invoice_id);
           if (found) {

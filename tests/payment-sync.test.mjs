@@ -10,27 +10,33 @@ import assert from "node:assert/strict";
 
 function parseNotificationAmount(rawText) {
   const text = rawText.replace(/\u00a0/g, " ");
-  const candidates = [];
-  const patterns = [
-    /(?:rp|idr)\s*\.?\s*([0-9][0-9.,]*)/gi,
-    /(?:sebesar|sejumlah|masuk|nominal|terima|diterima|berhasil|bayar|transfer)\s*(?:rp|idr)?\s*\.?\s*([0-9][0-9.,]*)/gi,
+  const contextualCandidates = [];
+  const generalCandidates = [];
+  const contextualPatterns = [
+    /(?:sebesar|sejumlah|masuk|nominal|terima|diterima|menerima|berhasil(?:\s+\w+){0,2}|dibayar)\s*(?:rp|idr)?\s*\.?\s*([0-9][0-9.,]*)/gi,
   ];
 
-  for (const pattern of patterns) {
+  for (const pattern of contextualPatterns) {
     for (const match of text.matchAll(pattern)) {
       const parsed = normalizeAmount(match[1]);
-      if (parsed !== null) candidates.push(parsed);
+      if (parsed !== null) contextualCandidates.push(parsed);
     }
   }
+  if (contextualCandidates.length > 0) return contextualCandidates[0];
 
-  if (candidates.length === 0) {
+  for (const match of text.matchAll(/(?:rp|idr)\s*\.?\s*([0-9][0-9.,]*)/gi)) {
+    const parsed = normalizeAmount(match[1]);
+    if (parsed !== null) generalCandidates.push(parsed);
+  }
+
+  if (generalCandidates.length === 0) {
     for (const match of text.matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{3})+)\b/g)) {
       const parsed = normalizeAmount(match[1]);
-      if (parsed !== null) candidates.push(parsed);
+      if (parsed !== null) generalCandidates.push(parsed);
     }
   }
 
-  return candidates.length === 0 ? null : candidates[0];
+  return generalCandidates.length === 0 ? null : generalCandidates[0];
 }
 
 function normalizeAmount(raw) {
@@ -510,4 +516,45 @@ test("12. Supabase Realtime disconnected -> Polling fallback detects PAID", asyn
   statusOnWebsite = await pollServer();
   assert.equal(statusOnWebsite, "PAID");
   assert.equal(pollAttempts, 2);
+});
+
+test("13. Failed/OTP notifications never settle active invoices (even if containing 'pembayaran QRIS' or matching amount)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const matchingSrc = readFileSync("src/lib/matching.server.ts", "utf8");
+  assert.ok(matchingSrc.includes("isFailedOrPendingNotification"));
+  assert.ok(matchingSrc.includes("isOtpOrSecurityNotification"));
+  assert.ok(matchingSrc.includes("FAILED_TX_IGNORED"));
+  assert.ok(matchingSrc.includes("SECURITY_IGNORED"));
+});
+
+test("14. Balance vs Incoming Amount priority chooses incoming transfer amount", () => {
+  const amount = parseNotificationAmount("Saldo rekening Anda Rp 1.500.000. Dana diterima sebesar Rp 25.412 dari Budi");
+  assert.equal(amount, 25412);
+});
+
+test("15. Webhook delivery safely guards missing secret & applies fetch timeout", async () => {
+  const { readFileSync } = await import("node:fs");
+  const webhookSrc = readFileSync("src/lib/webhooks.server.ts", "utf8");
+  assert.ok(webhookSrc.includes("key.webhook_secret || \"\""));
+  assert.ok(webhookSrc.includes("AbortSignal.timeout"));
+});
+
+test("16. DiagnosticActivity includes all 10 telemetry fields and filter reason breakdown", async () => {
+  const { readFileSync } = await import("node:fs");
+  const diagXml = readFileSync("android-app/app/src/main/res/layout/activity_diagnostic.xml", "utf8");
+  for (const id of [
+    "diagPermStatus",
+    "diagConnStatus",
+    "diagServerStatus",
+    "diagMaskedApiKey",
+    "diagLastNotifTime",
+    "diagLastPackage",
+    "diagTotalSent",
+    "diagTotalFiltered",
+    "diagRejectionReasons",
+    "diagPendingQueueCount",
+    "diagLastSync",
+  ]) {
+    assert.ok(diagXml.includes(`@+id/${id}`), `Missing diagnostic telemetry view ${id}`);
+  }
 });

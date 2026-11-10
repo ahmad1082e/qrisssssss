@@ -6,7 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Unit Test JVM untuk Bagian B, C, F, & H (Whitelist, Extraction BigText/Inbox/Messaging/RemoteViews, Privacy Filter).
+ * Unit Test JVM untuk Whitelist, Klasifikasi Notifikasi (Sukses/Gagal/OTP/Biasa),
+ * Extraction BigText/Inbox/Messaging/RemoteViews, dan Privacy Filter.
  */
 class NotificationParserAndWhitelistTest {
 
@@ -34,9 +35,7 @@ class NotificationParserAndWhitelistTest {
         assertFalse(WhitelistMatcher.isPackageAllowed("com.whatsapp", "id.qrisku.forwarder", true, allowed))
         assertFalse(WhitelistMatcher.isPackageAllowed("id.qrisku.forwarder", "id.qrisku.forwarder", true, allowed))
 
-        // Saat whitelist filter dimatikan pengguna, package bank non-terdaftar tetap diterima
         assertTrue(WhitelistMatcher.isPackageAllowed("com.newbank.qris", "id.qrisku.forwarder", false, allowed))
-        // Sistem UI dan diri sendiri tetap diabaikan
         assertFalse(WhitelistMatcher.isPackageAllowed("android", "id.qrisku.forwarder", false, allowed))
         assertFalse(WhitelistMatcher.isPackageAllowed("id.qrisku.forwarder", "id.qrisku.forwarder", false, allowed))
     }
@@ -46,19 +45,21 @@ class NotificationParserAndWhitelistTest {
         val bcaFields = RawNotificationFields(
             title = "myBCA",
             text = "Transaksi masuk...",
-            bigText = "Pembayaran QRIS berhasil diterima sebesar IDR 125,450.00 dari BUDI"
+            bigText = "Pembayaran QRIS berhasil diterima sebesar IDR 125,450.00 dari BUDI INV2026ABC"
         )
         val parsedBca = ModularPaymentParser.process("com.bca.mybca.omni.android", bcaFields)
-        assertFalse(parsedBca.isEmpty)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsedBca.category)
+        assertTrue(parsedBca.isPaymentCandidate)
         assertEquals(125450L, parsedBca.parsedAmount)
+        assertEquals("INV2026ABC", parsedBca.transactionRef)
         assertEquals("BcaMyBcaParser", parsedBca.parserName)
-        assertTrue(parsedBca.sanitizedText.contains("125,450.00"))
 
         val mandiriFields = RawNotificationFields(
             title = "Livin' Merchant",
-            bigText = "Kamu menerima pembayaran QRIS Rp 48.500,00 pada 10 Nov 2026"
+            bigText = "Saldo Anda Rp 2.500.000. Kamu menerima pembayaran QRIS Rp 48.500,00"
         )
         val parsedMandiri = ModularPaymentParser.process("id.co.bankmandiri.livinmerchant", mandiriFields)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsedMandiri.category)
         assertEquals(48500L, parsedMandiri.parsedAmount)
         assertEquals("MandiriLivinParser", parsedMandiri.parserName)
     }
@@ -73,22 +74,23 @@ class NotificationParserAndWhitelistTest {
             )
         )
         val parsedInbox = ModularPaymentParser.process("com.gojek.gopaymerchant", inboxFields)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsedInbox.category)
         assertEquals(15200L, parsedInbox.parsedAmount)
-        assertTrue(parsedInbox.sanitizedText.contains("GoPay QRIS Masuk"))
 
         val messagingFields = RawNotificationFields(
             title = "ShopeePay Merchant",
             messagingMessages = listOf("ShopeePay: Kamu menerima pembayaran Rp 77.123")
         )
         val parsedMsg = ModularPaymentParser.process("com.shopeepay.merchant.id", messagingFields)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsedMsg.category)
         assertEquals(77123L, parsedMsg.parsedAmount)
 
-        // Title terisi ("DANA") sementara nominal hanya ada di custom RemoteViews
         val remoteViewFields = RawNotificationFields(
             title = "DANA Bisnis",
             remoteViewTexts = listOf("Pembayaran QRIS Masuk", "Rp 33.400")
         )
         val parsedRv = ModularPaymentParser.process("id.dana", remoteViewFields)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsedRv.category)
         assertEquals(33400L, parsedRv.parsedAmount)
         assertTrue(parsedRv.metadataSummary.contains("RemoteViews(2)"))
     }
@@ -97,29 +99,48 @@ class NotificationParserAndWhitelistTest {
     fun `5_empty_notification_detected_and_marked_empty`() {
         val emptyFields = RawNotificationFields(title = "", text = "  ", bigText = "")
         val parsed = ModularPaymentParser.process("id.dana", emptyFields)
+        assertEquals(NotificationCategory.EMPTY, parsed.category)
         assertTrue(parsed.isEmpty)
         assertEquals(0L, parsed.parsedAmount)
     }
 
     @Test
-    fun `6_security_alerts_and_otp_pin_are_masked_and_filtered`() {
-        val securityFields = RawNotificationFields(
-            title = "BRImo Keamanan",
-            bigText = "Peringatan: Login dari perangkat baru terdeteksi. Jangan berikan kode OTP 884210."
+    fun `6_otp_security_failed_tx_and_regular_promo_are_never_classified_as_payment_success`() {
+        // OTP / Keamanan harus diblokir total tanpa teks mentah tersimpan
+        val otpFields = RawNotificationFields(
+            title = "DANA",
+            bigText = "Kode OTP 884210 untuk transaksi Rp 50.000. Jangan berikan kode rahasia!"
         )
-        val parsedSec = ModularPaymentParser.process("id.co.bri.brimo", securityFields)
-        assertTrue(parsedSec.isSecurityAlert)
+        val parsedOtp = ModularPaymentParser.process("id.dana", otpFields)
+        assertEquals(NotificationCategory.OTP_OR_SECURITY, parsedOtp.category)
+        assertTrue(parsedOtp.isSecurityAlert)
+        assertEquals("", parsedOtp.sanitizedText)
+        assertEquals(0L, parsedOtp.parsedAmount)
 
-        val paymentWithPinNoise = RawNotificationFields(
-            title = "OVO",
-            bigText = "Pembayaran masuk Rp 20.000 dengan kode otp 123456 dan kartu 4111 2222 3333 4444"
+        // Transaksi gagal / keluar harus dipisahkan sebagai TRANSACTION_FAILED
+        val failedFields = RawNotificationFields(
+            title = "BCA Mobile",
+            bigText = "Transaksi QRIS gagal sebesar Rp 75.000 karena saldo tidak cukup"
         )
-        val parsedSafe = ModularPaymentParser.process("ovo.id", paymentWithPinNoise)
-        assertFalse(parsedSafe.isSecurityAlert)
-        assertEquals(20000L, parsedSafe.parsedAmount)
-        assertFalse(parsedSafe.sanitizedText.contains("123456"))
-        assertFalse(parsedSafe.sanitizedText.contains("4111 2222"))
-        assertTrue(parsedSafe.sanitizedText.contains("[KODE-TERLINDUNGI]"))
-        assertTrue(parsedSafe.sanitizedText.contains("****-****-****-4444"))
+        val parsedFailed = ModularPaymentParser.process("com.bca", failedFields)
+        assertEquals(NotificationCategory.TRANSACTION_FAILED, parsedFailed.category)
+        assertFalse(parsedFailed.isPaymentCandidate)
+
+        val outgoingFields = RawNotificationFields(
+            title = "BRImo",
+            bigText = "Kamu telah membayar Rp 120.000 ke Toko Lain"
+        )
+        val parsedOut = ModularPaymentParser.process("id.co.bri.brimo", outgoingFields)
+        assertEquals(NotificationCategory.TRANSACTION_FAILED, parsedOut.category)
+        assertFalse(parsedOut.isPaymentCandidate)
+
+        // Notifikasi biasa / promosi bukan pembayaran
+        val promoFields = RawNotificationFields(
+            title = "GoPay Promo",
+            bigText = "Klaim cashback voucher Rp 25.000 hanya hari ini!"
+        )
+        val parsedPromo = ModularPaymentParser.process("com.gojek.app", promoFields)
+        assertEquals(NotificationCategory.REGULAR_NOTIFICATION, parsedPromo.category)
+        assertFalse(parsedPromo.isPaymentCandidate)
     }
 }

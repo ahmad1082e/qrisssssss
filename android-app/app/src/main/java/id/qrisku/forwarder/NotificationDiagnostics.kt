@@ -20,6 +20,8 @@ object NotificationDiagnostics {
         const val PACKAGE_NOT_ALLOWED = "PACKAGE_NOT_ALLOWED"
         const val EMPTY_NOTIFICATION = "EMPTY_NOTIFICATION"
         const val SECURITY_NOTIFICATION = "SECURITY_NOTIFICATION"
+        const val FAILED_OR_OUTGOING = "FAILED_OR_OUTGOING"
+        const val NON_PAYMENT_NOTIFICATION = "NON_PAYMENT_NOTIFICATION"
         const val DUPLICATE_NOTIFICATION = "DUPLICATE_NOTIFICATION"
         const val LISTENER_DISABLED = "LISTENER_DISABLED"
         const val API_KEY_MISSING = "API_KEY_MISSING"
@@ -37,10 +39,13 @@ object NotificationDiagnostics {
     data class Snapshot(
         val permissionEnabled: Boolean,
         val listenerConnected: Boolean,
+        val serverConnected: Boolean,
+        val lastPingMs: Long,
         val batteryOptimizedIgnored: Boolean,
         val whitelistEnabled: Boolean,
         val whitelistedCount: Int,
         val apiKeyConfigured: Boolean,
+        val maskedApiKey: String,
         val sessionValid: Boolean,
         val lastConnectedAtMs: Long,
         val lastDisconnectedAtMs: Long,
@@ -82,6 +87,7 @@ object NotificationDiagnostics {
     private const val K_LAST_SYNC_AT = "last_sync_at"
     private const val K_LAST_SYNC_SUMMARY = "last_sync_summary"
     private const val K_LAST_ERROR = "last_error"
+    private const val K_SERVER_REACHABLE = "server_reachable"
 
     @Volatile
     private var runtimeConnected: Boolean = false
@@ -290,6 +296,25 @@ object NotificationDiagnostics {
         OfflineQueue.clearDiagnosticEvents(context)
     }
 
+    fun setServerReachable(context: Context, reachable: Boolean, detail: String = "") {
+        val ed = sp(context).edit().putBoolean(K_SERVER_REACHABLE, reachable)
+        if (!reachable && detail.isNotBlank()) {
+            ed.putString(K_LAST_ERROR, detail.take(200))
+        }
+        ed.apply()
+    }
+
+    fun getRejectionReasonsSummary(context: Context): String {
+        val events = OfflineQueue.getDiagnosticEvents(context, limit = 300)
+            .filter { it.outcome == Outcome.FILTERED }
+        if (events.isEmpty()) return "Belum ada notifikasi ditolak"
+        val counts = linkedMapOf<String, Int>()
+        for (ev in events) {
+            counts[ev.reasonCode] = (counts[ev.reasonCode] ?: 0) + 1
+        }
+        return counts.entries.joinToString(", ") { "${it.key}: ${it.value}" }
+    }
+
     fun getSnapshot(context: Context): Snapshot {
         val p = sp(context)
         val permEnabled = isNotificationPermissionEnabled(context)
@@ -299,14 +324,18 @@ object NotificationDiagnostics {
         val effectiveSyncAt = maxOf(savedSyncAt, syncHistory.firstOrNull()?.timestamp ?: 0L)
         val syncSummary = p.getString(K_LAST_SYNC_SUMMARY, "")
             ?.ifBlank { syncHistory.firstOrNull()?.message ?: "" } ?: ""
+        val license = Prefs.getLicense(context)
 
         return Snapshot(
             permissionEnabled = permEnabled,
             listenerConnected = conn,
+            serverConnected = p.getBoolean(K_SERVER_REACHABLE, Prefs.getLastPingMs(context) >= 0L),
+            lastPingMs = Prefs.getLastPingMs(context),
             batteryOptimizedIgnored = isBatteryOptimizationIgnored(context),
             whitelistEnabled = Prefs.isWhitelistEnabled(context),
             whitelistedCount = Prefs.getPackages(context).size,
-            apiKeyConfigured = Prefs.getLicense(context).isNotBlank(),
+            apiKeyConfigured = license.isNotBlank(),
+            maskedApiKey = Prefs.maskLicenseKey(license),
             sessionValid = Prefs.isSessionValid(context),
             lastConnectedAtMs = p.getLong(K_CONNECTED_AT, 0L),
             lastDisconnectedAtMs = p.getLong(K_DISCONNECTED_AT, 0L),

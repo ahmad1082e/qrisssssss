@@ -44,11 +44,15 @@ class DiagnosticActivity : AppCompatActivity() {
 
     private lateinit var diagPermStatus: TextView
     private lateinit var diagConnStatus: TextView
+    private lateinit var diagServerStatus: TextView
+    private lateinit var diagMaskedApiKey: TextView
     private lateinit var diagLastNotifTime: TextView
     private lateinit var diagLastPackage: TextView
     private lateinit var diagTotalReceived: TextView
     private lateinit var diagTotalFiltered: TextView
+    private lateinit var diagRejectionReasons: TextView
     private lateinit var diagTotalSent: TextView
+    private lateinit var diagPendingQueueCount: TextView
     private lateinit var diagTotalFailed: TextView
     private lateinit var diagLastSync: TextView
     private lateinit var diagErrorDetails: TextView
@@ -108,11 +112,15 @@ class DiagnosticActivity : AppCompatActivity() {
 
         diagPermStatus = findViewById(R.id.diagPermStatus)
         diagConnStatus = findViewById(R.id.diagConnStatus)
+        diagServerStatus = findViewById(R.id.diagServerStatus)
+        diagMaskedApiKey = findViewById(R.id.diagMaskedApiKey)
         diagLastNotifTime = findViewById(R.id.diagLastNotifTime)
         diagLastPackage = findViewById(R.id.diagLastPackage)
         diagTotalReceived = findViewById(R.id.diagTotalReceived)
         diagTotalFiltered = findViewById(R.id.diagTotalFiltered)
+        diagRejectionReasons = findViewById(R.id.diagRejectionReasons)
         diagTotalSent = findViewById(R.id.diagTotalSent)
+        diagPendingQueueCount = findViewById(R.id.diagPendingQueueCount)
         diagTotalFailed = findViewById(R.id.diagTotalFailed)
         diagLastSync = findViewById(R.id.diagLastSync)
         diagErrorDetails = findViewById(R.id.diagErrorDetails)
@@ -132,8 +140,11 @@ class DiagnosticActivity : AppCompatActivity() {
 
         btnDiagRefresh.setOnClickListener {
             ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = true)
+            ConnectionMonitor.pingServer(this) { _, _ ->
+                runOnUiThread { renderDiagnostics() }
+            }
             renderDiagnostics()
-            toast("Status & requestRebind diperbarui.")
+            toast("Status listener & koneksi server sedang diperbarui.")
         }
 
         btnDiagOpenSettings.setOnClickListener {
@@ -195,23 +206,43 @@ class DiagnosticActivity : AppCompatActivity() {
             diagConnStatus.setTextColor(getColor(R.color.color_rose_text))
         }
 
-        // 3. Last notification received
+        // 3. Server Connection Status
+        if (snap.serverConnected) {
+            diagServerStatus.text = if (snap.lastPingMs >= 0) "TERHUBUNG (${snap.lastPingMs}ms)" else "TERHUBUNG"
+            diagServerStatus.setBackgroundResource(R.drawable.bg_pill_connected)
+            diagServerStatus.setTextColor(getColor(R.color.color_emerald_text))
+        } else {
+            diagServerStatus.text = "TIDAK TERJANGKAU"
+            diagServerStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
+            diagServerStatus.setTextColor(getColor(R.color.color_rose_text))
+        }
+
+        // 4. Masked API Key
+        diagMaskedApiKey.text = if (snap.sessionValid) {
+            snap.maskedApiKey
+        } else {
+            "${snap.maskedApiKey} [TIDAK VALID 401]"
+        }
+
+        // 5. Last notification received
         diagLastNotifTime.text = NotificationDiagnostics.formatTimestamp(snap.lastNotificationAtMs)
 
-        // 4. Last detected package
+        // 6. Last detected package
         diagLastPackage.text = if (snap.lastDetectedPackage.isNotBlank()) {
             "${snap.lastDetectedAppName} (${snap.lastDetectedPackage})"
         } else {
             "Belum ada notifikasi terdeteksi"
         }
 
-        // 5-8. Totals
-        diagTotalReceived.text = snap.totalReceived.toString()
+        // 7-9. Totals & rejection breakdown & pending queue
+        diagTotalReceived.text = "${snap.totalReceived} masuk ·"
+        diagTotalSent.text = "${snap.totalSent} berhasil"
         diagTotalFiltered.text = snap.totalFiltered.toString()
-        diagTotalSent.text = snap.totalSent.toString()
-        diagTotalFailed.text = snap.totalFailed.toString()
+        diagRejectionReasons.text = NotificationDiagnostics.getRejectionReasonsSummary(this)
+        diagPendingQueueCount.text = "${snap.pendingQueueCount} antrean"
+        diagTotalFailed.text = "(${snap.totalFailed} gagal)"
 
-        // 9. Last synchronization
+        // 10. Last synchronization
         diagLastSync.text = if (snap.lastSyncAtMs > 0L) {
             "${NotificationDiagnostics.formatTimestamp(snap.lastSyncAtMs)} · ${snap.lastSyncSummary.ifBlank { "Selesai" }}"
         } else {

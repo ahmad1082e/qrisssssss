@@ -781,14 +781,18 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             }
 
-            val statusSuffix = if (entry.isInstalled) "Terpasang" else "Belum terpasang"
+            val statusSuffix = if (entry.isInstalled) {
+                "Terpasang"
+            } else {
+                "Package tidak dikenal / belum terpasang"
+            }
             val nameTv = TextView(this).apply {
                 text = "${entry.appName} ($statusSuffix)"
                 textSize = 13f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(
                     getColor(
-                        if (entry.isInstalled) R.color.color_text_primary else R.color.color_text_secondary
+                        if (entry.isInstalled) R.color.color_text_primary else R.color.color_amber_text
                     )
                 )
             }

@@ -4,6 +4,10 @@ import { z } from "zod";
 const postBodySchema = z.object({
   text: z.string().min(3).max(2000),
   source: z.string().max(60).optional().nullable(),
+  app_name: z.string().max(80).optional().nullable(),
+  amount: z.number().int().positive().optional().nullable(),
+  reference: z.string().max(120).optional().nullable(),
+  timestamp: z.number().optional().nullable(),
   device_id: z.string().max(100).optional().nullable(),
   correlation_id: z.string().max(100).optional().nullable(),
   idempotency_key: z.string().max(100).optional().nullable(),
@@ -297,10 +301,12 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const deviceId = parsed.device_id || request.headers.get("x-device-id") || undefined;
         const idempotencyKey = parsed.idempotency_key || request.headers.get("x-idempotency-key") || undefined;
 
-        const result = await ingestNotification(owner.merchantId, parsed.text, parsed.source, {
+        const result = await ingestNotification(owner.merchantId, parsed.text, parsed.app_name || parsed.source, {
           correlationId,
           deviceId,
           idempotencyKey,
+          declaredAmount: parsed.amount ?? undefined,
+          reference: parsed.reference ?? undefined,
         });
 
         const httpStatus = result.status === "DELIVERY_FAILED" ? 500 : 200;

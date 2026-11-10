@@ -15,8 +15,7 @@ import android.widget.TextView
 import androidx.annotation.RequiresApi
 
 /**
- * Representasi struktur seluruh metadata teks yang diekstrak dari sebuah Notification Android.
- * Terpisah agar dapat diuji secara penuh oleh unit test JVM.
+ * Representasi terstruktur metadata teks notifikasi Android.
  */
 data class RawNotificationFields(
     val title: String = "",
@@ -32,16 +31,28 @@ data class RawNotificationFields(
     val remoteViewTexts: List<String> = emptyList()
 )
 
+enum class NotificationCategory {
+    PAYMENT_SUCCESS,
+    TRANSACTION_FAILED,
+    OTP_OR_SECURITY,
+    REGULAR_NOTIFICATION,
+    EMPTY
+}
+
 data class ParsedPaymentPayload(
     val packageName: String,
+    val category: NotificationCategory,
     val rawCombinedText: String,
     val sanitizedText: String,
     val parsedAmount: Long,
+    val transactionRef: String,
     val parserName: String,
     val isSecurityAlert: Boolean,
     val isEmpty: Boolean,
     val metadataSummary: String
-)
+) {
+    val isPaymentCandidate: Boolean get() = category == NotificationCategory.PAYMENT_SUCCESS && parsedAmount > 0L
+}
 
 interface BankNotificationParser {
     val name: String
@@ -50,20 +61,54 @@ interface BankNotificationParser {
 }
 
 /**
- * Mesin parsing & normalisasi teks notifikasi modular berbasis Kotlin murni.
+ * Mesin klasifikasi dan parsing notifikasi pembayaran modular berbasis Kotlin murni.
+ * Memisahkan secara tegas notifikasi pembayaran masuk berhasil, transaksi gagal/keluar,
+ * OTP/keamanan, dan notifikasi biasa/promosi.
  */
 object ModularPaymentParser {
+
+    private val CONTEXTUAL_AMOUNT_PATTERN = Regex(
+        """(?i)(?:sebesar|sejumlah|masuk|nominal|senilai|terima|diterima|menerima|berhasil(?:\s+\w+){0,2}|dibayar)\s*(?:rp\.?|idr)?\s*[:=]?\s*([0-9][0-9.,]*)"""
+    )
 
     private val CURRENCY_PATTERN = Regex(
         """(?i)(?:rp\.?|idr)\s*([0-9][0-9.,]*)"""
     )
 
-    private val CONTEXTUAL_AMOUNT_PATTERN = Regex(
-        """(?i)(?:sebesar|sejumlah|nominal|senilai|jumlah|transfer\s+masuk|dana\s+masuk|pembayaran\s+masuk|diterima|masuk)\s*(?:rp\.?|idr)?\s*[:=]?\s*([0-9][0-9.,]*)"""
-    )
-
     private val GROUPED_THOUSANDS_PATTERN = Regex(
         """\b([1-9][0-9]{0,2}(?:[.,][0-9]{3})+)\b"""
+    )
+
+    private val INV_REF_PATTERN = Regex("""\b(INV[A-Z0-9-]{4,32})\b""", RegexOption.IGNORE_CASE)
+    private val GENERIC_REF_PATTERN = Regex(
+        """(?i)\b(?:ref|reff|rrn|id\s*transaksi|order\s*id|no\.?\s*ref)\s*[:#-]?\s*([A-Z0-9_-]{5,32})"""
+    )
+
+    private val FAILED_OR_OUTGOING_PATTERNS = listOf(
+        Regex("""(?i)transaksi\s+gagal"""),
+        Regex("""(?i)pembayaran\s+gagal"""),
+        Regex("""(?i)\bgagal\b"""),
+        Regex("""(?i)\bfailed\b"""),
+        Regex("""(?i)dibatalkan|\bcancelled\b|\bditolak\b|\brejected\b"""),
+        Regex("""(?i)kadaluarsa|kedaluwarsa|\bexpired\b"""),
+        Regex("""(?i)saldo\s+(?:tidak\s+cukup|kurang|habis)"""),
+        Regex("""(?i)menunggu\s+pembayaran|belum\s+(?:dibayar|terbayar)|pending\s+payment"""),
+        Regex("""(?i)\brefund\b|pengembalian\s+dana"""),
+        Regex("""(?i)berhasil\s+transfer\s+ke|transfer\s+ke\s+rekening|pembayaran\s+ke\b"""),
+        Regex("""(?i)kamu\s+telah\s+membayar|anda\s+telah\s+(?:membayar|mengirim|transfer|mentransfer)"""),
+        Regex("""(?i)transfer\s+keluar|pengeluaran|\bdebit\b|\bdebet\b|kirim\s+uang\s+ke|telah\s+terkirim\s+ke""")
+    )
+
+    private val PROMO_PATTERNS = listOf(
+        Regex("""(?i)\bcashback\b|\bdiskon\b|\bpromo\b|\bvoucher\b|\bkupon\b|\bklaim\b|\bhadiah\b|\bpenawaran\b""")
+    )
+
+    private val INCOMING_CONFIRMATION_PATTERNS = listOf(
+        Regex("""(?i)\bmasuk\b|\bditerima\b|\bmenerima\b|berhasil\s+terima|terima\s+(?:dana|pembayaran)"""),
+        Regex("""(?i)pembayaran\s+qris|qris\s+(?:masuk|berhasil)|transaksi\s+qris\s+berhasil"""),
+        Regex("""(?i)pembayaran\s+berhasil|transaksi\s+berhasil|payment\s+success|\bpaid\b|\bterbayar\b"""),
+        Regex("""(?i)transfer\s+masuk|dana\s+masuk|uang\s+masuk|pembayaran\s+masuk|trx\s+masuk|m-transfer"""),
+        Regex("""(?i)\bkredit\b|\bcr\b|\bsettlement\b|\bincome\b|penerimaan""")
     )
 
     private class KeywordBankParser(
@@ -103,29 +148,15 @@ object ModularPaymentParser {
                 Regex("""(?i)(?:gopay|gobiz|qris)[^0-9]{0,25}(?:rp\.?|idr)\s*([0-9][0-9.,]+)""")
             )
         ),
-        KeywordBankParser(
-            name = "OvoParser",
-            packageKeywords = listOf("ovo")
-        ),
-        KeywordBankParser(
-            name = "ShopeePayParser",
-            packageKeywords = listOf("shopee")
-        ),
+        KeywordBankParser(name = "OvoParser", packageKeywords = listOf("ovo")),
+        KeywordBankParser(name = "ShopeePayParser", packageKeywords = listOf("shopee")),
         KeywordBankParser(
             name = "BcaMyBcaParser",
             packageKeywords = listOf("bca"),
-            customPatterns = listOf(
-                Regex("""(?i)(?:idr|rp\.?)\s*([0-9][0-9.,]+)""")
-            )
+            customPatterns = listOf(Regex("""(?i)(?:idr|rp\.?)\s*([0-9][0-9.,]+)"""))
         ),
-        KeywordBankParser(
-            name = "MandiriLivinParser",
-            packageKeywords = listOf("mandiri", "livin")
-        ),
-        KeywordBankParser(
-            name = "BriBrimoParser",
-            packageKeywords = listOf("bri", "brimo")
-        ),
+        KeywordBankParser(name = "MandiriLivinParser", packageKeywords = listOf("mandiri", "livin")),
+        KeywordBankParser(name = "BriBrimoParser", packageKeywords = listOf("bri", "brimo")),
         KeywordBankParser(
             name = "BniJagoBankLainParser",
             packageKeywords = listOf("bni", "wondr", "jago", "seabank", "bsm", "bsi", "cimb", "permata")
@@ -145,7 +176,6 @@ object ModularPaymentParser {
 
         addUnique(fields.titleBig.ifBlank { fields.title })
 
-        // Prioritaskan BigText sebelum text ringkas bila BigText memuat pesan lebih lengkap
         if (fields.bigText.isNotBlank()) {
             addUnique(fields.bigText)
         }
@@ -153,22 +183,31 @@ object ModularPaymentParser {
             addUnique(fields.text)
         }
 
-        for (line in fields.inboxLines) {
-            addUnique(line)
-        }
-        for (msg in fields.messagingMessages) {
-            addUnique(msg)
-        }
-        for (rvText in fields.remoteViewTexts) {
-            addUnique(rvText)
-        }
+        for (line in fields.inboxLines) addUnique(line)
+        for (msg in fields.messagingMessages) addUnique(msg)
+        for (rvText in fields.remoteViewTexts) addUnique(rvText)
 
-        addUnique(fields.subText)
-        addUnique(fields.infoText)
-        addUnique(fields.summaryText)
         addUnique(fields.tickerText)
+        addUnique(fields.subText)
 
         return parts.joinToString(" ").replace(Regex("""\s+"""), " ").trim()
+    }
+
+    /**
+     * Menghasilkan ringkasan pembayaran ringkas (< 240 karakter) agar tidak mengirim
+     * teks UI berlebih yang tidak relevan ke backend.
+     */
+    fun buildCompactPaymentSummary(sanitizedText: String): String {
+        val clean = sanitizedText.replace(Regex("""\s+"""), " ").trim()
+        return if (clean.length <= 240) clean else clean.take(240)
+    }
+
+    fun extractTransactionReference(text: String): String {
+        val inv = INV_REF_PATTERN.find(text)
+        if (inv != null) return inv.groupValues[1].uppercase()
+        val ref = GENERIC_REF_PATTERN.find(text)
+        if (ref != null) return ref.groupValues[1]
+        return ""
     }
 
     fun process(packageName: String, fields: RawNotificationFields): ParsedPaymentPayload {
@@ -188,9 +227,11 @@ object ModularPaymentParser {
         if (combined.length < 3) {
             return ParsedPaymentPayload(
                 packageName = packageName,
-                rawCombinedText = combined,
+                category = NotificationCategory.EMPTY,
+                rawCombinedText = "",
                 sanitizedText = "",
                 parsedAmount = 0L,
+                transactionRef = "",
                 parserName = parserName,
                 isSecurityAlert = false,
                 isEmpty = true,
@@ -198,12 +239,15 @@ object ModularPaymentParser {
             )
         }
 
+        // Keamanan Utama: Tolak seluruh OTP, PIN, CVV, password, atau peringatan keamanan
         if (NotificationPrivacyFilter.isSecurityAlert(combined)) {
             return ParsedPaymentPayload(
                 packageName = packageName,
-                rawCombinedText = combined,
+                category = NotificationCategory.OTP_OR_SECURITY,
+                rawCombinedText = "",
                 sanitizedText = "",
                 parsedAmount = 0L,
+                transactionRef = "",
                 parserName = parserName,
                 isSecurityAlert = true,
                 isEmpty = false,
@@ -212,13 +256,40 @@ object ModularPaymentParser {
         }
 
         val sanitized = NotificationPrivacyFilter.sanitize(combined)
+
+        // Deteksi transaksi gagal / batal / uang keluar (debit)
+        if (FAILED_OR_OUTGOING_PATTERNS.any { it.containsMatchIn(sanitized) }) {
+            return ParsedPaymentPayload(
+                packageName = packageName,
+                category = NotificationCategory.TRANSACTION_FAILED,
+                rawCombinedText = combined,
+                sanitizedText = buildCompactPaymentSummary(sanitized),
+                parsedAmount = 0L,
+                transactionRef = extractTransactionReference(sanitized),
+                parserName = parserName,
+                isSecurityAlert = false,
+                isEmpty = false,
+                metadataSummary = metadataSummary
+            )
+        }
+
         val amount = parser?.extractAmount(sanitized) ?: extractAmountDefault(sanitized)
+        val hasIncomingIntent = INCOMING_CONFIRMATION_PATTERNS.any { it.containsMatchIn(sanitized) }
+        val hasPromo = PROMO_PATTERNS.any { it.containsMatchIn(sanitized) }
+
+        val category = when {
+            hasPromo && !hasIncomingIntent -> NotificationCategory.REGULAR_NOTIFICATION
+            amount <= 0L || !hasIncomingIntent -> NotificationCategory.REGULAR_NOTIFICATION
+            else -> NotificationCategory.PAYMENT_SUCCESS
+        }
 
         return ParsedPaymentPayload(
             packageName = packageName,
+            category = category,
             rawCombinedText = combined,
-            sanitizedText = sanitized,
+            sanitizedText = buildCompactPaymentSummary(sanitized),
             parsedAmount = amount,
+            transactionRef = extractTransactionReference(sanitized),
             parserName = parserName,
             isSecurityAlert = false,
             isEmpty = false,
@@ -227,14 +298,14 @@ object ModularPaymentParser {
     }
 
     fun extractAmountDefault(text: String): Long {
-        val currencyMatches = CURRENCY_PATTERN.findAll(text).toList()
-        for (m in currencyMatches) {
+        val contextualMatches = CONTEXTUAL_AMOUNT_PATTERN.findAll(text).toList()
+        for (m in contextualMatches) {
             val valNum = normalizeAmount(m.groupValues[1])
             if (valNum > 0L) return valNum
         }
 
-        val contextualMatches = CONTEXTUAL_AMOUNT_PATTERN.findAll(text).toList()
-        for (m in contextualMatches) {
+        val currencyMatches = CURRENCY_PATTERN.findAll(text).toList()
+        for (m in currencyMatches) {
             val valNum = normalizeAmount(m.groupValues[1])
             if (valNum > 0L) return valNum
         }
@@ -248,19 +319,10 @@ object ModularPaymentParser {
         return 0L
     }
 
-    /**
-     * Menormalisasi format rupiah / IDR menjadi nilai Long utuh:
-     * - "25.412" -> 25412
-     * - "150.317,00" -> 150317
-     * - "150,000.00" -> 150000
-     * - "50000" -> 50000
-     */
     fun normalizeAmount(raw: String?): Long {
         if (raw.isNullOrBlank()) return 0L
         var clean = raw.trim().replace(" ", "")
-        // Hapus pecahan desimal ,00 atau .00 di akhir string
         clean = clean.replace(Regex("""[.,]0{2}$"""), "")
-        // Hapus semua pemisah ribuan
         clean = clean.replace(".", "").replace(",", "")
         val parsed = clean.toLongOrNull() ?: 0L
         return if (parsed > 0L) parsed else 0L
@@ -268,8 +330,7 @@ object ModularPaymentParser {
 }
 
 /**
- * Ekstraktor metadata Android Notification (termasuk BigText, InboxStyle, MessagingStyle,
- * Ticker text, dan RemoteViews aplikasi pihak ketiga).
+ * Ekstraktor metadata Android Notification (BigText, InboxStyle, MessagingStyle, Ticker, dan RemoteViews).
  */
 object NotificationExtractor {
 
@@ -277,9 +338,11 @@ object NotificationExtractor {
         val pkg = sbn.packageName ?: ""
         val notification = sbn.notification ?: return ParsedPaymentPayload(
             packageName = pkg,
+            category = NotificationCategory.EMPTY,
             rawCombinedText = "",
             sanitizedText = "",
             parsedAmount = 0L,
+            transactionRef = "",
             parserName = "None",
             isSecurityAlert = false,
             isEmpty = true,
@@ -295,7 +358,6 @@ object NotificationExtractor {
         val summaryText = extras?.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()?.trim() ?: ""
         val infoText = extras?.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString()?.trim() ?: ""
 
-        // InboxStyle lines
         val inboxLines = mutableListOf<String>()
         val rawLines = extras?.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
         if (rawLines != null) {
@@ -305,14 +367,12 @@ object NotificationExtractor {
             }
         }
 
-        // MessagingStyle messages (EXTRA_MESSAGES & historical messages)
         val messagingMessages = mutableListOf<String>()
         extractMessagingBundles(extras, Notification.EXTRA_MESSAGES, messagingMessages)
         extractMessagingBundles(extras, "android.messages.historic", messagingMessages)
 
         val tickerText = notification.tickerText?.toString()?.trim() ?: ""
 
-        // RemoteViews selalu diperiksa dengan aman karena sebagian app perbankan menaruh nominal hanya di RemoteViews
         val remoteViewTexts = mutableListOf<String>()
         extractRemoteViewSafe(context, pkg, notification.bigContentView, remoteViewTexts)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

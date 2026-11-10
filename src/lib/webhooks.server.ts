@@ -47,7 +47,8 @@ export async function deliverInvoiceWebhook(
     timestamp,
   });
 
-  const signature = signPayload(key.webhook_secret, body);
+  const secret = key.webhook_secret || "";
+  const signature = secret ? signPayload(secret, body) : "";
 
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     let status: number | null = null;
@@ -67,6 +68,7 @@ export async function deliverInvoiceWebhook(
           "x-casaku-event": event,
         },
         body,
+        signal: AbortSignal.timeout(10_000),
       });
       status = response.status;
       responseBody = (await response.text()).slice(0, 500);

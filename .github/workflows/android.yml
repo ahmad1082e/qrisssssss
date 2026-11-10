@@ -46,6 +46,9 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Run Android unit tests
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
       - name: Build release APK
         run: gradle assembleRelease --no-daemon --stacktrace
 

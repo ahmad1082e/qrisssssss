@@ -282,6 +282,7 @@ object NotificationDeliveryManager {
         appName: String,
         sanitizedPayload: String,
         extractedAmount: Long,
+        transactionRef: String = "",
         correlationId: String,
         idempotencyKey: String,
         timestampMs: Long = System.currentTimeMillis()
@@ -315,10 +316,14 @@ object NotificationDeliveryManager {
         for (attempt in 1..attempts) {
             val currentLicense = Prefs.getLicense(context).ifBlank { license }
             lastResponse = executeSinglePost(
+                context = context,
                 baseUrl = base,
                 apiKey = currentLicense,
                 deviceId = deviceId,
                 pkg = pkg,
+                appName = appName,
+                amount = extractedAmount,
+                transactionRef = transactionRef,
                 payload = sanitizedPayload,
                 correlationId = correlationId,
                 idempotencyKey = idempotencyKey,
@@ -440,12 +445,18 @@ object NotificationDeliveryManager {
                 val corrId = item.correlationId.ifBlank { "sync_" + UUID.randomUUID().toString() }
                 val idempKey = item.idempotencyKey.ifBlank { "sync_${item.id}_${item.createdAt}" }
                 val appName = WhitelistManager.resolveAppName(context, item.pkg)
+                val parsedAmount = ModularPaymentParser.extractAmountDefault(item.payload)
+                val parsedRef = ModularPaymentParser.extractTransactionReference(item.payload)
 
                 val resp = executeSinglePost(
+                    context = context,
                     baseUrl = base,
                     apiKey = activeKey,
                     deviceId = deviceId,
                     pkg = item.pkg,
+                    appName = appName,
+                    amount = parsedAmount,
+                    transactionRef = parsedRef,
                     payload = item.payload,
                     correlationId = corrId,
                     idempotencyKey = idempKey,
@@ -535,10 +546,14 @@ object NotificationDeliveryManager {
     }
 
     private fun executeSinglePost(
+        context: Context,
         baseUrl: String,
         apiKey: String,
         deviceId: String,
         pkg: String,
+        appName: String,
+        amount: Long,
+        transactionRef: String,
         payload: String,
         correlationId: String,
         idempotencyKey: String,
@@ -547,6 +562,9 @@ object NotificationDeliveryManager {
         val jsonBody = JSONObject().apply {
             put("text", payload)
             put("source", pkg)
+            if (appName.isNotBlank()) put("app_name", appName)
+            if (amount > 0L) put("amount", amount)
+            if (transactionRef.isNotBlank()) put("reference", transactionRef)
             put("device_id", deviceId)
             put("correlation_id", correlationId)
             put("idempotency_key", idempotencyKey)
@@ -568,10 +586,12 @@ object NotificationDeliveryManager {
                 .build()
 
             ApiClient.client.newCall(req).execute().use { response ->
+                NotificationDiagnostics.setServerReachable(context, true)
                 val body = response.body?.string() ?: ""
                 DeliveryResponseParser.parseIngestResponse(response.code, body, correlationId)
             }
         } catch (e: Exception) {
+            NotificationDiagnostics.setServerReachable(context, false, e.message ?: "Network error")
             DeliveryResponseParser.parseIngestResponse(
                 httpCode = -1,
                 responseBody = e.message ?: "Network error",

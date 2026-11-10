@@ -41,7 +41,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Notification Diagnostic Center"
+                android:text="Diagnostik &amp; Deteksi Otomatis"
                 android:textColor="@color/color_text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -49,7 +49,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Audit izin, koneksi listener &amp; riwayat filter real-time"
+                android:text="Izin sistem, koneksi server, antrean &amp; alasan filter"
                 android:textColor="@color/color_text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -66,7 +66,7 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- Root-Cause Diagnosis Panel (Visible when issues or 0 notifications exist) -->
+            <!-- Root-Cause Diagnosis Panel -->
             <LinearLayout
                 android:id="@+id/diagRootCauseContainer"
                 android:layout_width="match_parent"
@@ -140,12 +140,12 @@
                 android:textSize="11sp"
                 android:visibility="gone" />
 
-            <!-- 10 Required Telemetry Fields -->
+            <!-- Complete Diagnostic Telemetry Card -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
-                android:text="TELEMETRI REAL-TIME (10 INDIKATOR)"
+                android:text="STATUS DIAGNOSTIK REAL-TIME"
                 android:textColor="@color/color_text_muted"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -158,125 +158,94 @@
                 android:orientation="vertical"
                 android:padding="14dp">
 
-                <!-- 1. Notification Listener permission -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="1. Notification Listener Permission"
-                        android:textColor="@color/color_text_secondary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:id="@+id/diagPermStatus"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_pill_disconnected"
-                        android:paddingStart="8dp"
-                        android:paddingTop="3dp"
-                        android:paddingEnd="8dp"
-                        android:paddingBottom="3dp"
-                        android:text="MATI"
-                        android:textColor="@color/color_rose_text"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
+                <!-- 1. Izin Akses Notifikasi -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Status Izin Akses Notifikasi" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/diagPermStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_disconnected" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="MATI" android:textColor="@color/color_rose_text" android:textSize="11sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
 
-                <!-- 2. Listener connection status -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="2. Listener Connection Status"
-                        android:textColor="@color/color_text_secondary"
-                        android:textSize="12sp" />
-                    <TextView
-                        android:id="@+id/diagConnStatus"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_pill_disconnected"
-                        android:paddingStart="8dp"
-                        android:paddingTop="3dp"
-                        android:paddingEnd="8dp"
-                        android:paddingBottom="3dp"
-                        android:text="TERPUTUS"
-                        android:textColor="@color/color_rose_text"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
+                <!-- 2. Koneksi NotificationListenerService -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Status Koneksi ListenerService" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/diagConnStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_disconnected" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="TERPUTUS" android:textColor="@color/color_rose_text" android:textSize="11sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
 
-                <!-- 3. Last notification received -->
+                <!-- 3. Koneksi Server Gateway -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Status Koneksi Server" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/diagServerStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_pending" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="MEMERIKSA" android:textColor="@color/color_amber_text" android:textSize="11sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
+
+                <!-- 4. API Key Aktif (Disamarkan) -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="API Key Aktif (Disamarkan)" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/diagMaskedApiKey" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFamily="monospace" android:text="csk_live_••••••••" android:textColor="@color/color_text_primary" android:textSize="11sp" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
+
+                <!-- 5. Notifikasi terakhir terdeteksi -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="3. Last Notification Received" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Notifikasi Terakhir Terdeteksi" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
                     <TextView android:id="@+id/diagLastNotifTime" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Belum pernah" android:textColor="@color/color_text_primary" android:textSize="12sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
 
-                <!-- 4. Last detected package -->
+                <!-- 6. Nama Package Sumber -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="4. Last Detected Package" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Nama Package Sumber Terakhir" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
                     <TextView android:id="@+id/diagLastPackage" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFamily="monospace" android:text="-" android:textColor="@color/color_text_primary" android:textSize="11sp" />
                 </LinearLayout>
 
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
 
-                <!-- 5. Total notifications received -->
+                <!-- 7. Jumlah berhasil diproses & diterima -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="5. Total Notifications Received" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
-                    <TextView android:id="@+id/diagTotalReceived" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/color_text_primary" android:textSize="12sp" android:textStyle="bold" />
-                </LinearLayout>
-
-                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
-
-                <!-- 6. Total notifications filtered -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="6. Total Notifications Filtered" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
-                    <TextView android:id="@+id/diagTotalFiltered" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/color_amber_text" android:textSize="12sp" android:textStyle="bold" />
-                </LinearLayout>
-
-                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
-
-                <!-- 7. Total events sent -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="7. Total Events Sent" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Notifikasi Masuk / Berhasil Diproses" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/diagTotalReceived" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:text="0" android:textColor="@color/color_text_muted" android:textSize="12sp" />
                     <TextView android:id="@+id/diagTotalSent" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/color_emerald_text" android:textSize="12sp" android:textStyle="bold" />
                 </LinearLayout>
 
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
 
-                <!-- 8. Failed events -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="8. Failed Events" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
-                    <TextView android:id="@+id/diagTotalFailed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/color_rose_text" android:textSize="12sp" android:textStyle="bold" />
+                <!-- 8. Jumlah ditolak + alasannya -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Jumlah Notifikasi Ditolak / Difilter" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                        <TextView android:id="@+id/diagTotalFiltered" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0" android:textColor="@color/color_amber_text" android:textSize="12sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/diagRejectionReasons" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFamily="monospace" android:text="Belum ada penolakan" android:textColor="@color/color_text_muted" android:textSize="10sp" />
                 </LinearLayout>
 
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
 
-                <!-- 9. Last synchronization -->
+                <!-- 9. Jumlah transaksi dalam antrean & gagal -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Transaksi Dalam Antrean / Gagal Kirim" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:id="@+id/diagPendingQueueCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:text="0 antrean" android:textColor="@color/color_amber_text" android:textSize="12sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/diagTotalFailed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="(0 gagal)" android:textColor="@color/color_rose_text" android:textSize="11sp" />
+                </LinearLayout>
+
+                <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
+
+                <!-- 10. Waktu pengiriman terakhir -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="9. Last Synchronization" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Waktu Pengiriman Transaksi Terakhir" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
                     <TextView android:id="@+id/diagLastSync" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Belum ada sinkronisasi" android:textColor="@color/color_text_primary" android:textSize="11sp" />
                 </LinearLayout>
 
                 <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="@color/color_stroke" />
 
-                <!-- 10. Error details -->
+                <!-- Error Details -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10. Error Details" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Detail Error Terakhir" android:textColor="@color/color_text_secondary" android:textSize="12sp" />
                     <TextView android:id="@+id/diagErrorDetails" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:fontFamily="monospace" android:text="Tidak ada error" android:textColor="@color/color_text_muted" android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>

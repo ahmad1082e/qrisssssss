@@ -219,45 +219,65 @@ class PaymentNotificationListener : NotificationListenerService() {
         // Catat metrik notifikasi diterima dari aplikasi sumber yang diizinkan
         NotificationDiagnostics.recordReceived(applicationContext, pkg, appName)
 
-        // 3. Ekstrak seluruh metadata (BigText, InboxStyle, MessagingStyle, Ticker, RemoteViews) & parser modular
+        // 3. Ekstrak metadata & klasifikasi kategori notifikasi (Sukses / Gagal / OTP / Biasa)
         val parsed = NotificationExtractor.extract(this, sbn)
-        if (parsed.isEmpty) {
-            NotificationDiagnostics.recordFiltered(
-                applicationContext, pkg, appName,
-                NotificationDiagnostics.FilterReason.EMPTY_NOTIFICATION,
-                "Tidak ada teks yang terbaca (${parsed.metadataSummary})."
-            )
-            log("FILTER [EMPTY_NOTIFICATION] $pkg (${parsed.metadataSummary})")
-            return
+        when (parsed.category) {
+            NotificationCategory.EMPTY -> {
+                NotificationDiagnostics.recordFiltered(
+                    applicationContext, pkg, appName,
+                    NotificationDiagnostics.FilterReason.EMPTY_NOTIFICATION,
+                    "Tidak ada teks yang terbaca (${parsed.metadataSummary})."
+                )
+                log("FILTER [EMPTY_NOTIFICATION] $pkg (${parsed.metadataSummary})")
+                return
+            }
+            NotificationCategory.OTP_OR_SECURITY -> {
+                NotificationDiagnostics.recordFiltered(
+                    applicationContext, pkg, appName,
+                    NotificationDiagnostics.FilterReason.SECURITY_NOTIFICATION,
+                    "OTP/PIN/keamanan diblokir di perangkat & tidak dikirim ke server (${parsed.parserName})."
+                )
+                log("FILTER [SECURITY_NOTIFICATION] $appName disaring demi privasi")
+                return
+            }
+            NotificationCategory.TRANSACTION_FAILED -> {
+                NotificationDiagnostics.recordFiltered(
+                    applicationContext, pkg, appName,
+                    NotificationDiagnostics.FilterReason.FAILED_OR_OUTGOING,
+                    "Transaksi gagal/dibatalkan/uang keluar diabaikan (${parsed.metadataSummary})."
+                )
+                log("FILTER [FAILED_OR_OUTGOING] $appName bukan pembayaran masuk sukses")
+                return
+            }
+            NotificationCategory.REGULAR_NOTIFICATION -> {
+                NotificationDiagnostics.recordFiltered(
+                    applicationContext, pkg, appName,
+                    NotificationDiagnostics.FilterReason.NON_PAYMENT_NOTIFICATION,
+                    "Notifikasi biasa/promosi tanpa nominal pembayaran masuk (${parsed.metadataSummary})."
+                )
+                return
+            }
+            NotificationCategory.PAYMENT_SUCCESS -> {
+                // Lanjut ke dedup & pengiriman otomatis ke backend
+            }
         }
 
-        // 4. Filter privasi: OTP / PIN / Peringatan Keamanan tidak diteruskan dan tidak disimpan mentah
-        if (parsed.isSecurityAlert) {
-            NotificationDiagnostics.recordFiltered(
-                applicationContext, pkg, appName,
-                NotificationDiagnostics.FilterReason.SECURITY_NOTIFICATION,
-                "Disaring oleh filter keamanan/OTP (${parsed.parserName})."
-            )
-            log("FILTER [SECURITY_NOTIFICATION] $pkg disensor demi privasi")
-            return
-        }
-
-        // 5. Deduplikasi event identik dalam jendela waktu 5 detik
-        val dedupKey = "$pkg|${parsed.sanitizedText}"
+        // 4. Deduplikasi event identik dalam jendela waktu 5 detik
+        val dedupKey = "$pkg|${parsed.parsedAmount}|${parsed.transactionRef}|${parsed.sanitizedText}"
         val now = System.currentTimeMillis()
         val lastSent = recentSent[dedupKey] ?: 0L
         if (now - lastSent < DEDUP_WINDOW_MS) {
             NotificationDiagnostics.recordFiltered(
                 applicationContext, pkg, appName,
                 NotificationDiagnostics.FilterReason.DUPLICATE_NOTIFICATION,
-                "Duplikasi teks identik dalam 5 detik (${parsed.metadataSummary})."
+                "Duplikasi notifikasi pembayaran dalam 5 detik (${parsed.metadataSummary})."
             )
             return
         }
         recentSent[dedupKey] = now
         recentSent.entries.removeAll { now - it.value > 30_000L }
 
-        // 6. Periksa ketersediaan API Key (tetap simpan transaksi ke OfflineQueue bila mengandung nominal)
+        // 5. Periksa ketersediaan API Key (tetap tahan ke OfflineQueue karena sudah terkonfirmasi pembayaran masuk)
         val correlationId = "corr_" + UUID.randomUUID().toString()
         val idempotencyKey = "idemp_" + UUID.randomUUID().toString()
         val license = Prefs.getLicense(this)
@@ -267,23 +287,21 @@ class PaymentNotificationListener : NotificationListenerService() {
                 NotificationDiagnostics.FilterReason.API_KEY_MISSING,
                 "API Key kosong; transaksi ditahan sementara di antrean offline."
             )
-            if (parsed.parsedAmount > 0L) {
-                OfflineQueue.enqueue(
-                    context = applicationContext,
-                    license = "",
-                    pkg = pkg,
-                    payload = parsed.sanitizedText,
-                    idempotencyKey = idempotencyKey,
-                    correlationId = correlationId,
-                    lastError = NotificationDiagnostics.FilterReason.API_KEY_MISSING,
-                    status = "QUEUED"
-                )
-            }
+            OfflineQueue.enqueue(
+                context = applicationContext,
+                license = "",
+                pkg = pkg,
+                payload = parsed.sanitizedText,
+                idempotencyKey = idempotencyKey,
+                correlationId = correlationId,
+                lastError = NotificationDiagnostics.FilterReason.API_KEY_MISSING,
+                status = "QUEUED"
+            )
             log("FILTER [API_KEY_MISSING] $pkg | ${parsed.metadataSummary}")
             return
         }
 
-        // 7. Kunci WakeLock sementara dan kirim melalui NotificationDeliveryManager tunggal
+        // 6. Kunci WakeLock sementara dan kirim otomatis dengan data terstruktur
         var wakeLock: PowerManager.WakeLock? = null
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -299,6 +317,7 @@ class PaymentNotificationListener : NotificationListenerService() {
                     appName = appName,
                     sanitizedPayload = parsed.sanitizedText,
                     extractedAmount = parsed.parsedAmount,
+                    transactionRef = parsed.transactionRef,
                     correlationId = correlationId,
                     idempotencyKey = idempotencyKey,
                     timestampMs = now

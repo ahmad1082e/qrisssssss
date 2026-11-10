@@ -39,6 +39,46 @@ const PROMO_PATTERNS = [
   /keranjangmu/i,
 ];
 
+/** Pola transaksi gagal, batal, tertunda, atau refund yang TIDAK BOLEH melunaskan tagihan */
+const FAILED_OR_PENDING_PATTERNS = [
+  /transaksi\s+gagal/i,
+  /pembayaran\s+gagal/i,
+  /gagal\s+(?:bayar|transfer|memproses|menerima|dikirim)/i,
+  /\bgagal\b/i,
+  /\bfailed\b/i,
+  /dibatalkan/i,
+  /\bcancelled\b/i,
+  /\bditolak\b/i,
+  /\brejected\b/i,
+  /kadaluarsa/i,
+  /kedaluwarsa/i,
+  /\bexpired\b/i,
+  /saldo\s+(?:tidak\s+cukup|kurang|habis)/i,
+  /menunggu\s+pembayaran/i,
+  /belum\s+(?:dibayar|terbayar)/i,
+  /pending\s+payment/i,
+  /\brefund\b/i,
+  /pengembalian\s+dana/i,
+];
+
+/** Pola OTP, PIN, atau peringatan keamanan yang wajib ditolak tanpa dicocokkan */
+const OTP_OR_SECURITY_PATTERNS = [
+  /\bkode\s+otp\b/i,
+  /\botp\b/i,
+  /kode\s+verifikasi/i,
+  /verification\s+code/i,
+  /one[- ]time\s+password/i,
+  /kode\s+keamanan/i,
+  /jangan\s+(?:berikan|bagikan)\s+kode/i,
+  /\bmpin\b/i,
+  /pin\s+anda/i,
+  /\bcvv\b/i,
+  /\bcvc\b/i,
+  /login\s+dari\s+perangkat/i,
+  /percobaan\s+masuk/i,
+  /device\s+baru\s+terdeteksi/i,
+];
+
 /** Pola transaksi keluar / debit (pengeluaran toko atau bayar tagihan lain) */
 const OUTGOING_PATTERNS = [
   /berhasil transfer ke/i,
@@ -98,11 +138,22 @@ export function isPromotionalNotification(text: string): boolean {
   return PROMO_PATTERNS.some((pattern) => pattern.test(text));
 }
 
+export function isFailedOrPendingNotification(text: string): boolean {
+  return FAILED_OR_PENDING_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+export function isOtpOrSecurityNotification(text: string): boolean {
+  return OTP_OR_SECURITY_PATTERNS.some((pattern) => pattern.test(text));
+}
+
 export function isOutgoingNotification(text: string): boolean {
   return OUTGOING_PATTERNS.some((pattern) => pattern.test(text));
 }
 
 export function hasIncomingPaymentIntent(text: string): boolean {
+  if (isFailedOrPendingNotification(text) || isOtpOrSecurityNotification(text)) {
+    return false;
+  }
   return INCOMING_INTENT_PATTERNS.some((pattern) => pattern.test(text));
 }
 
@@ -110,35 +161,56 @@ export function detectSource(text: string): string {
   return SOURCE_HINTS.find((hint) => hint.pattern.test(text))?.label ?? "Notifikasi";
 }
 
+export function extractTransactionReference(rawText: string, explicitRef?: string | null): string | null {
+  const cleanExplicit = explicitRef?.trim();
+  if (cleanExplicit && cleanExplicit.length >= 4) {
+    return cleanExplicit.slice(0, 80);
+  }
+  const invMatch = rawText.match(/\b(INV[A-Z0-9-]{4,32})\b/i);
+  if (invMatch?.[1]) return invMatch[1].toUpperCase();
+
+  const refMatch = rawText.match(/(?:ref|reff|rrn|id\s*transaksi|order\s*id)\s*[:#-]?\s*([A-Z0-9_-]{5,32})/i);
+  if (refMatch?.[1]) return refMatch[1];
+
+  return null;
+}
+
 /**
  * Ekstraksi nominal dana dari teks mutasi notifikasi bank atau e-wallet.
- * Menangani "Rp150.317", "Rp 150.317,00", "IDR 150317" dan format ribuan.
+ * Memprioritaskan nominal di dekat kata kerja dana masuk sebelum fallback "Rp/IDR" umum
+ * agar tidak tertukar dengan info sisa saldo di kalimat awal.
  */
 export function parseNotificationAmount(rawText: string): number | null {
   const text = rawText.replace(/\u00a0/g, " ");
-  const candidates: number[] = [];
+  const contextualCandidates: number[] = [];
+  const generalCandidates: number[] = [];
 
-  const patterns = [
-    /(?:rp|idr)\s*\.?\s*([0-9][0-9.,]*)/gi,
-    /(?:sebesar|sejumlah|masuk|nominal|terima|diterima|berhasil|bayar|transfer)\s*(?:rp|idr)?\s*\.?\s*([0-9][0-9.,]*)/gi,
+  const contextualPatterns = [
+    /(?:sebesar|sejumlah|masuk|nominal|terima|diterima|menerima|berhasil(?:\s+\w+){0,2}|dibayar)\s*(?:rp|idr)?\s*\.?\s*([0-9][0-9.,]*)/gi,
   ];
-
-  for (const pattern of patterns) {
+  for (const pattern of contextualPatterns) {
     for (const match of text.matchAll(pattern)) {
       const parsed = normalizeAmount(match[1]);
-      if (parsed !== null) candidates.push(parsed);
+      if (parsed !== null) contextualCandidates.push(parsed);
     }
   }
+  if (contextualCandidates.length > 0 && contextualCandidates[0]) {
+    return contextualCandidates[0];
+  }
 
-  if (candidates.length === 0) {
+  for (const match of text.matchAll(/(?:rp|idr)\s*\.?\s*([0-9][0-9.,]*)/gi)) {
+    const parsed = normalizeAmount(match[1]);
+    if (parsed !== null) generalCandidates.push(parsed);
+  }
+
+  if (generalCandidates.length === 0) {
     for (const match of text.matchAll(/\b([0-9]{1,3}(?:[.,][0-9]{3})+)\b/g)) {
       const parsed = normalizeAmount(match[1]);
-      if (parsed !== null) candidates.push(parsed);
+      if (parsed !== null) generalCandidates.push(parsed);
     }
   }
 
-  if (candidates.length === 0) return null;
-  return candidates[0] ?? null;
+  return generalCandidates[0] ?? null;
 }
 
 export function normalizeAmount(raw: string | undefined): number | null {
@@ -157,7 +229,39 @@ export type IngestOptions = {
   correlationId?: string | undefined;
   deviceId?: string | undefined;
   idempotencyKey?: string | undefined;
+  declaredAmount?: number | undefined;
+  reference?: string | undefined;
 };
+
+type CachedIdempotencyEntry = {
+  expiresAt: number;
+  result: IngestResult;
+};
+
+const idempotencyCache = new Map<string, CachedIdempotencyEntry>();
+const IDEMPOTENCY_TTL_MS = 15 * 60_000;
+
+function getIdempotencyCached(key: string): IngestResult | null {
+  const entry = idempotencyCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    idempotencyCache.delete(key);
+    return null;
+  }
+  return entry.result;
+}
+
+function storeIdempotencyResult(key: string, result: IngestResult) {
+  if (!result.saved) return;
+  if (idempotencyCache.size >= 1000) {
+    const firstKey = idempotencyCache.keys().next().value;
+    if (firstKey) idempotencyCache.delete(firstKey);
+  }
+  idempotencyCache.set(key, {
+    expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
+    result,
+  });
+}
 
 export type IngestResult = {
   ok: boolean;
@@ -227,7 +331,70 @@ export async function ingestNotification(
     `[INGEST][${correlationId}] Menerima notifikasi dari sumber '${source}'. Device ID: ${options?.deviceId || "N/A"}`,
   );
 
-  // 1. Cek notifikasi promosi / noise non-pembayaran
+  // 0. Idempotency replay guard: jika request yang sama sudah berhasil diproses, kembalikan hasil tersimpan tanpa double-process
+  const cleanIdemp = options?.idempotencyKey?.trim();
+  const idempCacheKey = cleanIdemp ? `${merchantId}:${cleanIdemp}` : null;
+  if (idempCacheKey) {
+    const cached = getIdempotencyCached(idempCacheKey);
+    if (cached) {
+      console.log(`[INGEST][${correlationId}] Replay idempotent ditangani (${cleanIdemp}) -> status: ${cached.status}`);
+      return { ...cached, correlationId };
+    }
+  }
+
+  const finalize = (res: IngestResult): IngestResult => {
+    if (idempCacheKey && res.saved) {
+      storeIdempotencyResult(idempCacheKey, res);
+    }
+    return res;
+  };
+
+  // 1a. Tolak OTP / PIN / Security Alerts agar tidak pernah dicocokkan dengan transaksi
+  if (!isDirectGatewaySource && isOtpOrSecurityNotification(rawText)) {
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
+      source,
+      "[REDACTED_SECURITY_NOTIFICATION]",
+      null,
+      "SECURITY_IGNORED",
+    );
+    return finalize({
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "UNMATCHED",
+      matched: false,
+      invoiceRef: null,
+      amount: null,
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Notifikasi OTP/keamanan ditolak dan tidak disimpan mentah.",
+    });
+  }
+
+  // 1b. Tolak transaksi gagal, dibatalkan, tertunda, atau kedaluwarsa sebelum pencocokan
+  if (!isDirectGatewaySource && isFailedOrPendingNotification(rawText)) {
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
+      source,
+      rawText,
+      null,
+      "FAILED_TX_IGNORED",
+    );
+    console.log(`[INGEST][${correlationId}] Event diabaikan karena berstatus gagal/batal/pending.`);
+    return finalize({
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "UNMATCHED",
+      matched: false,
+      invoiceRef: null,
+      amount: null,
+      eventId,
+      correlationId,
+      reason: error ? `Gagal menyimpan ke database: ${error}` : "Notifikasi transaksi gagal/batal tidak dapat melunaskan invoice.",
+    });
+  }
+
+  // 1c. Cek notifikasi promosi / noise non-pembayaran
   if (!isDirectGatewaySource && isPromotionalNotification(rawText)) {
     const { id: eventId, error } = await recordNotificationEvent(
       merchantId,
@@ -298,6 +465,35 @@ export async function ingestNotification(
   }
 
   console.log(`[INGEST][${correlationId}] Nominal berhasil diekstraksi: Rp ${amount.toLocaleString("id-ID")}`);
+
+  // 3b. Validasi silang nominal terstruktur bila klien menyertakan amount eksplisit
+  if (options?.declaredAmount && options.declaredAmount > 0 && options.declaredAmount !== amount) {
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
+      source,
+      rawText,
+      amount,
+      "NEEDS_REVIEW",
+    );
+    console.warn(
+      `[INGEST][${correlationId}] Ketidakcocokan nominal klien (${options.declaredAmount}) vs parser (${amount}).`,
+    );
+    return finalize({
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
+      matched: false,
+      invoiceRef: null,
+      amount,
+      eventId,
+      correlationId,
+      reason: error
+        ? `Gagal menyimpan ke database: ${error}`
+        : "Nominal terstruktur tidak cocok dengan teks notifikasi. Membutuhkan verifikasi manual.",
+    });
+  }
+
+  const trxRef = extractTransactionReference(rawText, options?.reference);
 
   // 4. Verifikasi maksud pembayaran masuk jika sumber dari teks notifikasi biasa
   if (!isDirectGatewaySource && !hasIncomingPaymentIntent(rawText)) {
@@ -386,12 +582,26 @@ export async function ingestNotification(
     };
   }
 
-  // ── AMBIGUITY CHECK (Requirement B) ──
-  // Jika terdapat LEBIH DARI SATU invoice aktif dengan nominal yang sama:
+  // ── AMBIGUITY CHECK + DISAMBIGUATION VIA REFERENSI ──
+  let resolvedMatching = matchingInvoices ?? [];
+  if (resolvedMatching.length > 1 && trxRef) {
+    const refUpper = trxRef.toUpperCase();
+    const byRef = resolvedMatching.filter(
+      (inv) =>
+        inv.invoice_ref?.toUpperCase() === refUpper ||
+        inv.external_id?.toUpperCase() === refUpper,
+    );
+    if (byRef.length === 1) {
+      resolvedMatching = byRef;
+      console.log(`[INGEST][${correlationId}] Disambiguasi referensi cocok: ${byRef[0]?.invoice_ref}`);
+    }
+  }
+
+  // Jika tetap terdapat LEBIH DARI SATU invoice aktif dengan nominal yang sama:
   // Jangan otomatis memilih yang paling lama! Tandai NEEDS_REVIEW dan JANGAN ubah menjadi PAID.
-  if (matchingInvoices && matchingInvoices.length > 1) {
+  if (resolvedMatching.length > 1) {
     console.warn(
-      `[INGEST][${correlationId}] AMBIGUITY: Ditemukan ${matchingInvoices.length} invoice aktif dengan nominal sama Rp ${amount}. Ditandai NEEDS_REVIEW.`,
+      `[INGEST][${correlationId}] AMBIGUITY: Ditemukan ${resolvedMatching.length} invoice aktif dengan nominal sama Rp ${amount}. Ditandai NEEDS_REVIEW.`,
     );
     const { id: eventId, error } = await recordNotificationEvent(
       merchantId,
@@ -400,7 +610,7 @@ export async function ingestNotification(
       amount,
       "NEEDS_REVIEW",
     );
-    return {
+    return finalize({
       ok: error === null,
       saved: error === null,
       status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
@@ -411,13 +621,13 @@ export async function ingestNotification(
       correlationId,
       reason: error
         ? `Gagal menyimpan ke database: ${error}`
-        : `Terdeteksi ${matchingInvoices.length} invoice aktif dengan nominal yang sama (Rp ${amount.toLocaleString("id-ID")}). Pencocokan ambigu memerlukan verifikasi manual di dashboard.`,
-    };
+        : `Terdeteksi ${resolvedMatching.length} invoice aktif dengan nominal yang sama (Rp ${amount.toLocaleString("id-ID")}). Pencocokan ambigu memerlukan verifikasi manual di dashboard.`,
+    });
   }
 
   // ── EXACT SINGLE MATCH FOUND ──
-  if (matchingInvoices && matchingInvoices.length === 1 && matchingInvoices[0]) {
-    const invoice = matchingInvoices[0];
+  if (resolvedMatching.length === 1 && resolvedMatching[0]) {
+    const invoice = resolvedMatching[0];
 
     // Isolasi Sandbox: Notifikasi mutasi riil perbankan tidak boleh menyelesaikan invoice sandbox
     if (
@@ -469,7 +679,7 @@ export async function ingestNotification(
         invoice.id,
       );
       console.log(`[INGEST][${correlationId}] Invoice ${invoice.invoice_ref} sudah terverifikasi lunas sebelumnya.`);
-      return {
+      return finalize({
         ok: error === null,
         saved: error === null,
         status: error ? "DELIVERY_FAILED" : "UNMATCHED",
@@ -479,7 +689,7 @@ export async function ingestNotification(
         eventId,
         correlationId,
         reason: error ? `Gagal menyimpan ke database: ${error}` : "Kandidat duplikat: invoice sudah terverifikasi lunas sebelumnya.",
-      };
+      });
     }
 
     // Eksekusi Pelunasan Otomatis Secara Atomik (Atomic Settlement)
@@ -516,7 +726,7 @@ export async function ingestNotification(
       console.warn(`[INGEST][${correlationId}] Gagal mengubah invoice ${invoice.invoice_ref} menjadi PAID (kemungkinan race condition status).`);
     }
 
-    return {
+    return finalize({
       ok: true,
       saved: true,
       status: paidInvoice ? "MATCHED" : "NEEDS_VERIFICATION",
@@ -528,14 +738,14 @@ export async function ingestNotification(
       reason: paidInvoice
         ? "Pembayaran QRIS berhasil dicocokkan dan terverifikasi lunas secara otomatis."
         : "Kandidat invoice ditemukan tetapi gagal diubah menjadi lunas otomatis.",
-    };
+    });
   }
 
   // 7. Jika tidak ada yang cocok tepat: Deteksi Amount Mismatch atau Invoice Expired (NEEDS_REVIEW)
   const oneDayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { data: recentInvoices, error: recInvErr } = await supabaseAdmin
     .from("invoices")
-    .select("id, invoice_ref, amount_final, status, expires_at")
+    .select("id, invoice_ref, external_id, amount_final, status, expires_at")
     .eq("merchant_id", merchantId)
     .gte("created_at", oneDayAgo)
     .order("created_at", { ascending: false })
@@ -546,7 +756,12 @@ export async function ingestNotification(
   }
 
   const candidate = (recentInvoices ?? []).find(
-    (cand) => Math.abs(cand.amount_final - amount) <= 1500 || cand.status === "EXPIRED",
+    (cand) =>
+      (trxRef &&
+        (cand.invoice_ref?.toUpperCase() === trxRef.toUpperCase() ||
+          cand.external_id?.toUpperCase() === trxRef.toUpperCase())) ||
+      (cand.status === "PENDING" && Math.abs(cand.amount_final - amount) <= 1500) ||
+      (cand.status === "EXPIRED" && cand.amount_final === amount),
   );
 
   if (candidate) {
@@ -561,7 +776,7 @@ export async function ingestNotification(
     console.log(
       `[INGEST][${correlationId}] Potensi selisih nominal atau invoice expired untuk ${candidate.invoice_ref}. Ditandai NEEDS_REVIEW.`,
     );
-    return {
+    return finalize({
       ok: error === null,
       saved: error === null,
       status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
@@ -571,7 +786,7 @@ export async function ingestNotification(
       eventId,
       correlationId,
       reason: error ? `Gagal menyimpan ke database: ${error}` : "Terdeteksi potensi selisih nominal atau tagihan kedaluwarsa. Memerlukan review manual di dashboard.",
-    };
+    });
   }
 
   // 8. UNMATCHED (Tidak ada kandidat sama sekali)
@@ -584,7 +799,7 @@ export async function ingestNotification(
   );
   console.log(`[INGEST][${correlationId}] Mutasi Rp ${amount.toLocaleString("id-ID")} disimpan dengan status UNMATCHED (tidak ada invoice cocok).`);
 
-  return {
+  return finalize({
     ok: error === null,
     saved: error === null,
     status: error ? "DELIVERY_FAILED" : "UNMATCHED",
@@ -594,5 +809,5 @@ export async function ingestNotification(
     eventId,
     correlationId,
     reason: error ? `Gagal menyimpan ke database: ${error}` : "Tidak ditemukan invoice yang cocok dengan nominal mutasi ini.",
-  };
+  });
 }

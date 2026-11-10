@@ -129,6 +129,7 @@ object ConnectionMonitor {
                 ApiClient.client.newCall(builder.build()).execute().use { response ->
                     latency = System.currentTimeMillis() - start
                     success = response.code in 200..499
+                    NotificationDiagnostics.setServerReachable(context, success)
                     if (license.isNotBlank()) {
                         if (response.code == 401 || response.code == 403) {
                             Prefs.setSessionValid(
@@ -141,9 +142,10 @@ object ConnectionMonitor {
                         }
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 latency = -1L
                 success = false
+                NotificationDiagnostics.setServerReachable(context, false, e.message ?: "Ping timeout")
             }
 
             if (success && latency >= 0) {
