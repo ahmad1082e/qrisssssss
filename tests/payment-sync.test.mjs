@@ -605,3 +605,11 @@ test("17. Android UI redesign preserves dashboard telemetry, unified history for
   const darkColors = [...readFileSync("android-app/app/src/main/res/values-night/colors.xml", "utf8").matchAll(/<color name="([^"]+)">/g)].map((m) => m[1]);
   assert.deepEqual(lightColors.sort(), darkColors.sort());
 });
+
+test("18. Android NotificationExtractor prioritizes incoming payment amount over account balance (Mandiri Livin' / myBCA)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const extractorKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/NotificationExtractor.kt", "utf8");
+  assert.ok(extractorKt.includes("BALANCE_CONTEXT_PATTERN"), "Missing balance precedence guard");
+  assert.ok(extractorKt.includes("isBalancePreceded("), "Missing isBalancePreceded helper");
+  assert.ok(extractorKt.includes("trimEnd('.', ',')"), "Missing trailing punctuation trim in normalizeAmount");
+});

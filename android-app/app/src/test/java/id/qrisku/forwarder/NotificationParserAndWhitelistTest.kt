@@ -62,6 +62,14 @@ class NotificationParserAndWhitelistTest {
         assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsedMandiri.category)
         assertEquals(48500L, parsedMandiri.parsedAmount)
         assertEquals("MandiriLivinParser", parsedMandiri.parserName)
+
+        val balanceFirstBca = RawNotificationFields(
+            title = "myBCA",
+            bigText = "Saldo Rp 5.000.000. Terima transfer berhasil Rp 48.500,00."
+        )
+        val parsedBalanceBca = ModularPaymentParser.process("com.bca.mybca.omni.android", balanceFirstBca)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsedBalanceBca.category)
+        assertEquals(48500L, parsedBalanceBca.parsedAmount)
     }
 
     @Test

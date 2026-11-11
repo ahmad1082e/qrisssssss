@@ -237,7 +237,7 @@ object OfflineQueue {
     @Synchronized
     fun enqueue(
         context: Context,
-        license: String,
+        @Suppress("UNUSED_PARAMETER") license: String,
         pkg: String,
         payload: String,
         idempotencyKey: String = "",
@@ -303,7 +303,6 @@ object OfflineQueue {
             cursor.use { c ->
                 val idIdx = c.getColumnIndexOrThrow("id")
                 val caIdx = c.getColumnIndexOrThrow("created_at")
-                val licIdx = c.getColumnIndexOrThrow("license")
                 val pkgIdx = c.getColumnIndexOrThrow("pkg")
                 val payIdx = c.getColumnIndexOrThrow("payload")
                 val retIdx = c.getColumnIndexOrThrow("retry_count")

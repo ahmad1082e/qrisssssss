@@ -68,7 +68,11 @@ interface BankNotificationParser {
 object ModularPaymentParser {
 
     private val CONTEXTUAL_AMOUNT_PATTERN = Regex(
-        """(?i)(?:sebesar|sejumlah|masuk|nominal|senilai|terima|diterima|menerima|berhasil(?:\s+\w+){0,2}|dibayar)\s*(?:rp\.?|idr)?\s*[:=]?\s*([0-9][0-9.,]*)"""
+        """(?i)(?:\b(?:sebesar|sejumlah|nominal|senilai|terima|diterima|menerima|masuk|berhasil|dibayar|pembayaran(?:\s+qris)?)(?:\s+[a-z0-9/&'().-]+){0,4}\s*(?:rp\.?|idr)\s*[:=]?\s*([0-9][0-9.,]*)|\b(?:sebesar|sejumlah|nominal|senilai)\s*[:=]?\s*([1-9][0-9]{2,}(?:[.,][0-9]{3})*(?:[.,][0-9]{2})?)\b)"""
+    )
+
+    private val BALANCE_CONTEXT_PATTERN = Regex(
+        """(?i)(?:^|\b)(?:sisa\s+|total\s+|info\s+|cek\s+)?saldo(?:\s+(?:anda|saat\s+ini|akhir|awal|rekening|tabungan|tersedia|sekarang|terbaru)){0,3}\s*[:=]?\s*$"""
     )
 
     private val CURRENCY_PATTERN = Regex(
@@ -152,8 +156,7 @@ object ModularPaymentParser {
         KeywordBankParser(name = "ShopeePayParser", packageKeywords = listOf("shopee")),
         KeywordBankParser(
             name = "BcaMyBcaParser",
-            packageKeywords = listOf("bca"),
-            customPatterns = listOf(Regex("""(?i)(?:idr|rp\.?)\s*([0-9][0-9.,]+)"""))
+            packageKeywords = listOf("bca")
         ),
         KeywordBankParser(name = "MandiriLivinParser", packageKeywords = listOf("mandiri", "livin")),
         KeywordBankParser(name = "BriBrimoParser", packageKeywords = listOf("bri", "brimo")),
@@ -297,31 +300,46 @@ object ModularPaymentParser {
         )
     }
 
+    private fun isBalancePreceded(text: String, matchStartIndex: Int): Boolean {
+        if (matchStartIndex <= 0) return false
+        val lookbackStart = maxOf(0, matchStartIndex - 45)
+        val prefix = text.substring(lookbackStart, matchStartIndex)
+        return BALANCE_CONTEXT_PATTERN.containsMatchIn(prefix)
+    }
+
     fun extractAmountDefault(text: String): Long {
         val contextualMatches = CONTEXTUAL_AMOUNT_PATTERN.findAll(text).toList()
         for (m in contextualMatches) {
-            val valNum = normalizeAmount(m.groupValues[1])
+            val raw = m.groupValues[1].ifBlank { m.groupValues[2] }
+            val valNum = normalizeAmount(raw)
             if (valNum > 0L) return valNum
         }
 
         val currencyMatches = CURRENCY_PATTERN.findAll(text).toList()
+        var balanceCurrencyFallback = 0L
         for (m in currencyMatches) {
             val valNum = normalizeAmount(m.groupValues[1])
-            if (valNum > 0L) return valNum
+            if (valNum <= 0L) continue
+            if (!isBalancePreceded(text, m.range.first)) {
+                return valNum
+            }
+            if (balanceCurrencyFallback == 0L) balanceCurrencyFallback = valNum
         }
 
         val groupedMatches = GROUPED_THOUSANDS_PATTERN.findAll(text).toList()
         for (m in groupedMatches) {
             val valNum = normalizeAmount(m.groupValues[1])
-            if (valNum >= 100L) return valNum
+            if (valNum >= 100L && !isBalancePreceded(text, m.range.first)) {
+                return valNum
+            }
         }
 
-        return 0L
+        return balanceCurrencyFallback
     }
 
     fun normalizeAmount(raw: String?): Long {
         if (raw.isNullOrBlank()) return 0L
-        var clean = raw.trim().replace(" ", "")
+        var clean = raw.trim().replace(" ", "").trimEnd('.', ',')
         clean = clean.replace(Regex("""[.,]0{2}$"""), "")
         clean = clean.replace(".", "").replace(",", "")
         val parsed = clean.toLongOrNull() ?: 0L
@@ -374,6 +392,7 @@ object NotificationExtractor {
         val tickerText = notification.tickerText?.toString()?.trim() ?: ""
 
         val remoteViewTexts = mutableListOf<String>()
+        @Suppress("DEPRECATION")
         extractRemoteViewSafe(context, pkg, notification.bigContentView, remoteViewTexts)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             @Suppress("DEPRECATION")

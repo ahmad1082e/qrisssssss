@@ -102,8 +102,8 @@ object ConnectionMonitor {
 
         thread {
             val start = System.currentTimeMillis()
-            var success = false
-            var latency = -1L
+            var success: Boolean
+            var latency: Long
             try {
                 val corrId = "ping_" + UUID.randomUUID().toString()
                 val jsonBody = JSONObject().apply {
