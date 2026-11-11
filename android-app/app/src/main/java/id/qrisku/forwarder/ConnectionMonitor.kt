@@ -102,9 +102,7 @@ object ConnectionMonitor {
 
         thread {
             val start = System.currentTimeMillis()
-            var success: Boolean
-            var latency: Long
-            try {
+            val (latency, success) = try {
                 val corrId = "ping_" + UUID.randomUUID().toString()
                 val jsonBody = JSONObject().apply {
                     put("source", "PING")
@@ -127,9 +125,9 @@ object ConnectionMonitor {
                 }
 
                 ApiClient.client.newCall(builder.build()).execute().use { response ->
-                    latency = System.currentTimeMillis() - start
-                    success = response.code in 200..499
-                    NotificationDiagnostics.setServerReachable(context, success)
+                    val lat = System.currentTimeMillis() - start
+                    val ok = response.code in 200..499
+                    NotificationDiagnostics.setServerReachable(context, ok)
                     if (license.isNotBlank()) {
                         if (response.code == 401 || response.code == 403) {
                             Prefs.setSessionValid(
@@ -141,11 +139,11 @@ object ConnectionMonitor {
                             Prefs.setSessionValid(context, true)
                         }
                     }
+                    lat to ok
                 }
             } catch (e: Exception) {
-                latency = -1L
-                success = false
                 NotificationDiagnostics.setServerReachable(context, false, e.message ?: "Ping timeout")
+                -1L to false
             }
 
             if (success && latency >= 0) {

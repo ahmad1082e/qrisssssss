@@ -108,7 +108,7 @@ object ModularPaymentParser {
     )
 
     private val INCOMING_CONFIRMATION_PATTERNS = listOf(
-        Regex("""(?i)\bmasuk\b|\bditerima\b|\bmenerima\b|berhasil\s+terima|terima\s+(?:dana|pembayaran)"""),
+        Regex("""(?i)\bmasuk\b|\bditerima\b|\bmenerima\b|berhasil\s+terima|terima\s+(?:dana|pembayaran|transfer|uang|qris)"""),
         Regex("""(?i)pembayaran\s+qris|qris\s+(?:masuk|berhasil)|transaksi\s+qris\s+berhasil"""),
         Regex("""(?i)pembayaran\s+berhasil|transaksi\s+berhasil|payment\s+success|\bpaid\b|\bterbayar\b"""),
         Regex("""(?i)transfer\s+masuk|dana\s+masuk|uang\s+masuk|pembayaran\s+masuk|trx\s+masuk|m-transfer"""),
