@@ -18,6 +18,52 @@ const postBodySchema = z.object({
   license_key: z.string().optional().nullable(),
 });
 
+async function resolveIngestOwner(
+  licenseKey: string,
+  correlationId: string,
+  secHeaders: Record<string, string>,
+): Promise<{ ok: true; owner: { merchantId: string; apiKeyId: string } } | { ok: false; response: Response }> {
+  const { hashLicenseKey } = await import("@/lib/keys.server");
+  const { resolveMerchantByLicenseKey, isSupabaseAdminAuthError } = await import("@/lib/merchant.server");
+  try {
+    const owner = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
+    if (!owner) {
+      return {
+        ok: false,
+        response: Response.json(
+          {
+            ok: false,
+            saved: false,
+            status: "DELIVERY_FAILED",
+            correlation_id: correlationId,
+            error: "License key tidak valid atau merchant dinonaktifkan.",
+          },
+          { status: 401, headers: secHeaders },
+        ),
+      };
+    }
+    return { ok: true, owner };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Kesalahan database server.";
+    console.error("[ingest] resolve owner failed:", msg);
+    return {
+      ok: false,
+      response: Response.json(
+        {
+          ok: false,
+          saved: false,
+          status: "DELIVERY_FAILED",
+          correlation_id: correlationId,
+          error: isSupabaseAdminAuthError(err)
+            ? "Konfigurasi SUPABASE_SERVICE_ROLE_KEY server bermasalah. Periksa env di Vercel."
+            : "Terjadi kesalahan server saat memverifikasi license key.",
+        },
+        { status: 500, headers: secHeaders },
+      ),
+    };
+  }
+}
+
 export const Route = createFileRoute("/api/public/ingest/notification")({
   server: {
     handlers: {
@@ -27,8 +73,7 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
        * Retained for full backwards compatibility.
        */
       GET: async ({ request }) => {
-        const { readBearerKey, hashLicenseKey } = await import("@/lib/keys.server");
-        const { resolveMerchantByLicenseKey } = await import("@/lib/merchant.server");
+        const { readBearerKey } = await import("@/lib/keys.server");
         const { ingestNotification } = await import("@/lib/matching.server");
         const { checkRateLimit } = await import("@/lib/ratelimit.server");
 
@@ -87,19 +132,9 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           );
         }
 
-        const owner = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
-        if (!owner) {
-          return Response.json(
-            {
-              ok: false,
-              saved: false,
-              status: "DELIVERY_FAILED",
-              correlation_id: correlationId,
-              error: "License key tidak valid atau merchant dinonaktifkan.",
-            },
-            { status: 401, headers: secHeaders },
-          );
-        }
+        const authResult = await resolveIngestOwner(licenseKey, correlationId, secHeaders);
+        if (!authResult.ok) return authResult.response;
+        const owner = authResult.owner;
 
         const upperSource = source?.toUpperCase() ?? "";
         if (
@@ -171,8 +206,7 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
        * Standard endpoint for Factqris Android Forwarder 2.2+.
        */
       POST: async ({ request }) => {
-        const { readBearerKey, hashLicenseKey } = await import("@/lib/keys.server");
-        const { resolveMerchantByLicenseKey } = await import("@/lib/merchant.server");
+        const { readBearerKey } = await import("@/lib/keys.server");
         const { ingestNotification } = await import("@/lib/matching.server");
         const { checkRateLimit } = await import("@/lib/ratelimit.server");
 
@@ -259,19 +293,9 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           );
         }
 
-        const owner = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
-        if (!owner) {
-          return Response.json(
-            {
-              ok: false,
-              saved: false,
-              status: "DELIVERY_FAILED",
-              correlation_id: correlationId,
-              error: "License key tidak valid atau merchant dinonaktifkan.",
-            },
-            { status: 401, headers: secHeaders },
-          );
-        }
+        const authResult = await resolveIngestOwner(licenseKey, correlationId, secHeaders);
+        if (!authResult.ok) return authResult.response;
+        const owner = authResult.owner;
 
         const upperPostSource = parsed.source?.toUpperCase() ?? "";
         if (

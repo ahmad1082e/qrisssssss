@@ -35,7 +35,7 @@ function createSupabaseAdminClient() {
     process.env['VITE_SUPABASE_URL'] ||
     'https://pnfrxqmvubpjcvleiibm.supabase.co';
 
-  const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'];
+  const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY']?.trim();
 
   if (!SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error('CRITICAL SECURITY ERROR: SUPABASE_SERVICE_ROLE_KEY is missing from environment variables.');

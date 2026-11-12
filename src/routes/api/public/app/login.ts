@@ -43,27 +43,36 @@ export const Route = createFileRoute("/api/public/app/login")({
           return Response.json({ error: "Email dan password wajib diisi." }, { status: 400, headers: secHeaders });
         }
 
-        const { loginForwarderDevice } = await import("@/lib/appLogin.server");
-        const result = await loginForwarderDevice({
-          email: parsed.email.trim().toLowerCase(),
-          password: parsed.password,
-          device: (parsed.device ?? "HP").trim(),
-        });
+        try {
+          const { loginForwarderDevice } = await import("@/lib/appLogin.server");
+          const result = await loginForwarderDevice({
+            email: parsed.email.trim().toLowerCase(),
+            password: parsed.password,
+            device: (parsed.device ?? "HP").trim(),
+          });
 
-        if (!result.ok) {
-          return Response.json({ error: result.error }, { status: result.status, headers: secHeaders });
+          if (!result.ok) {
+            return Response.json({ error: result.error }, { status: result.status, headers: secHeaders });
+          }
+
+          return Response.json(
+            {
+              license_key: result.licenseKey,
+              store_name: result.storeName,
+              email: result.email,
+              server_version: APP_VERSION,
+              min_supported_version: MIN_SUPPORTED_APK_VERSION,
+            },
+            { headers: secHeaders },
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat memproses login.";
+          console.error("[app/login] unhandled error:", msg);
+          return Response.json(
+            { error: "Terjadi kesalahan internal server saat login." },
+            { status: 500, headers: secHeaders },
+          );
         }
-
-        return Response.json(
-          {
-            license_key: result.licenseKey,
-            store_name: result.storeName,
-            email: result.email,
-            server_version: APP_VERSION,
-            min_supported_version: MIN_SUPPORTED_APK_VERSION,
-          },
-          { headers: secHeaders },
-        );
       },
     },
   },

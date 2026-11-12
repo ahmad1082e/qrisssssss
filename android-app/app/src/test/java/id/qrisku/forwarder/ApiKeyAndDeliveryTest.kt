@@ -177,4 +177,16 @@ class ApiKeyAndDeliveryTest {
         assertFalse(DeliveryResponseParser.isAllowedGatewayUrl("file:///etc/passwd"))
         assertFalse(DeliveryResponseParser.isAllowedGatewayUrl(""))
     }
+
+    @Test
+    fun `11_html_error_page_response_is_formatted_cleanly_without_raw_html`() {
+        val html500 = """<!doctype html><html lang="en"><head><title>This page didn't load</title></head></html>"""
+        val msg = DeliveryResponseParser.extractReadableHttpError(500, html500)
+        assertFalse(msg.contains("<!doctype", ignoreCase = true))
+        assertFalse(msg.contains("<html", ignoreCase = true))
+        assertTrue(msg.contains("500"))
+
+        val jsonErr = DeliveryResponseParser.extractReadableHttpError(500, """{"error":"Konfigurasi SUPABASE_SERVICE_ROLE_KEY tidak valid"}""")
+        assertEquals("Konfigurasi SUPABASE_SERVICE_ROLE_KEY tidak valid", jsonErr)
+    }
 }

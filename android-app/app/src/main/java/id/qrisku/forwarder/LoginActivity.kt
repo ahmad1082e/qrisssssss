@@ -305,7 +305,12 @@ class LoginActivity : AppCompatActivity() {
                     ok = true
                     message = "Login Berhasil | Akun: ${json.optString("email", email)}"
                 } else {
-                    message = "Login gagal ($code): ${json.optString("error", body.take(160))}"
+                    val detail = DeliveryResponseParser.extractReadableHttpError(
+                        code,
+                        body,
+                        "Terjadi kesalahan saat login."
+                    )
+                    message = "Login gagal ($code): $detail"
                 }
             } catch (e: Exception) {
                 message = "Koneksi gagal: ${e.message}"

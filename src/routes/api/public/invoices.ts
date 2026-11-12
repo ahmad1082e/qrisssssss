@@ -9,15 +9,45 @@ const createSchema = z.object({
   external_id: z.string().max(80).optional().nullable(),
 });
 
-async function authenticate(request: Request) {
+async function authenticate(request: Request): Promise<
+  | { ok: true; owner: { merchantId: string; apiKeyId: string; licenseKey: string; isSandbox: boolean } }
+  | { ok: false; response: Response }
+> {
   const { readBearerKey, hashLicenseKey } = await import("@/lib/keys.server");
-  const { resolveMerchantByLicenseKey } = await import("@/lib/merchant.server");
+  const { resolveMerchantByLicenseKey, isSupabaseAdminAuthError } = await import("@/lib/merchant.server");
+  const baseHeaders = { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" };
   const licenseKey = readBearerKey(request);
-  if (!licenseKey) return null;
-  const resolved = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
-  if (!resolved) return null;
-  const isSandbox = licenseKey.startsWith("csk_test_");
-  return { ...resolved, licenseKey, isSandbox };
+  if (!licenseKey) {
+    return {
+      ok: false,
+      response: Response.json({ error: "API key tidak valid." }, { status: 401, headers: baseHeaders }),
+    };
+  }
+  try {
+    const resolved = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
+    if (!resolved) {
+      return {
+        ok: false,
+        response: Response.json({ error: "API key tidak valid." }, { status: 401, headers: baseHeaders }),
+      };
+    }
+    const isSandbox = licenseKey.startsWith("csk_test_");
+    return { ok: true, owner: { ...resolved, licenseKey, isSandbox } };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Kesalahan database server.";
+    console.error("[invoices] auth error:", msg);
+    return {
+      ok: false,
+      response: Response.json(
+        {
+          error: isSupabaseAdminAuthError(err)
+            ? "Konfigurasi SUPABASE_SERVICE_ROLE_KEY server bermasalah."
+            : "Terjadi kesalahan internal pada server API.",
+        },
+        { status: 500, headers: baseHeaders },
+      ),
+    };
+  }
 }
 
 function buildHeaders(
@@ -57,13 +87,11 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
-        const owner = await authenticate(request);
-        if (!owner) {
-          return Response.json(
-            { error: "License key tidak valid." },
-            { status: 401, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
-          );
+        const authRes = await authenticate(request);
+        if (!authRes.ok) {
+          return authRes.response;
         }
+        const owner = authRes.owner;
 
         // Rate limiting check
         const limitMax = owner.isSandbox ? 120 : 60;
@@ -165,13 +193,11 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
-        const owner = await authenticate(request);
-        if (!owner) {
-          return Response.json(
-            { error: "API key tidak valid." },
-            { status: 401, headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } },
-          );
+        const authRes = await authenticate(request);
+        if (!authRes.ok) {
+          return authRes.response;
         }
+        const owner = authRes.owner;
 
         // Rate limiting check
         const limitMax = owner.isSandbox ? 120 : 60;

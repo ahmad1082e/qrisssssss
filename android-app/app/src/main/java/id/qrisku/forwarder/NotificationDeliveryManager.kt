@@ -58,6 +58,40 @@ object DeliveryResponseParser {
         return if (v == "null") "" else v
     }
 
+    /**
+     * Mengekstrak pesan error yang ramah dibaca manusia dan mencegah HTML mentah
+     * (misalnya <!doctype html> halaman error SSR/Vercel/Cloudflare) muncul di UI.
+     */
+    fun extractReadableHttpError(
+        httpCode: Int,
+        responseBody: String,
+        fallback: String = "Terjadi kesalahan server."
+    ): String {
+        val json = try {
+            if (responseBody.isBlank()) null else JSONObject(responseBody)
+        } catch (_: Exception) {
+            null
+        }
+        val jsonMsg = json?.safeStr("error")?.ifBlank { json.safeStr("message") }
+        if (!jsonMsg.isNullOrBlank()) return jsonMsg
+
+        val trimmed = responseBody.trim()
+        val isHtml = trimmed.startsWith("<") ||
+            trimmed.contains("<!doctype", ignoreCase = true) ||
+            trimmed.contains("<html", ignoreCase = true)
+
+        if (isHtml) {
+            return when {
+                httpCode == 404 -> "Endpoint server tidak ditemukan (HTTP 404). Periksa URL Server Gateway."
+                httpCode in 500..599 -> "Server mengalami gangguan internal (HTTP $httpCode). Periksa konfigurasi SUPABASE_SERVICE_ROLE_KEY & deployment server."
+                else -> "Server mengembalikan respons HTML tidak terduga (HTTP $httpCode)."
+            }
+        }
+
+        if (trimmed.isNotBlank()) return trimmed.take(160)
+        return fallback
+    }
+
     fun isAllowedGatewayUrl(rawUrl: String): Boolean {
         val clean = rawUrl.trim()
         if (clean.isBlank() || clean.any { it.isWhitespace() }) return false
@@ -87,8 +121,11 @@ object DeliveryResponseParser {
         }
 
         if (httpCode !in 200..299 || json == null) {
-            val errMsg = json?.safeStr("error")?.ifBlank { json.safeStr("message") }
-                ?: if (httpCode <= 0) "Koneksi ke server gagal / timeout" else "HTTP $httpCode: ${responseBody.take(120)}"
+            val errMsg = if (httpCode <= 0) {
+                "Koneksi ke server gagal / timeout"
+            } else {
+                extractReadableHttpError(httpCode, responseBody, "HTTP $httpCode")
+            }
             return ServerIngestResponse(
                 httpCode = httpCode,
                 ok = false,
@@ -167,8 +204,11 @@ object DeliveryResponseParser {
         }
 
         if (httpCode !in 200..299 || json == null) {
-            val err = json?.safeStr("error")?.ifBlank { "Server merespons HTTP $httpCode" }
-                ?: "Respons server tidak valid (HTTP $httpCode)."
+            val err = extractReadableHttpError(
+                httpCode,
+                responseBody,
+                "Respons server tidak valid (HTTP $httpCode)."
+            )
             return KeyVerificationResult(false, httpCode >= 500, httpCode, "", "", err)
         }
 

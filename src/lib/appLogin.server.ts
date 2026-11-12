@@ -1,7 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { ensureMerchant, createApiKeyForMerchant } from "@/lib/merchant.server";
+import {
+  ensureMerchant,
+  createApiKeyForMerchant,
+  isSupabaseAdminAuthError,
+} from "@/lib/merchant.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { redactSensitiveLogText } from "@/lib/security.server";
 
 /**
  * Login email + password untuk aplikasi Android (Factqris Forwarder).
@@ -44,30 +49,54 @@ export async function loginForwarderDevice(input: {
     return { ok: false, status: 401, error: message };
   }
 
-  const merchant = await ensureMerchant(data.user.id);
-  const label = `Android: ${input.device.slice(0, 40) || "HP"}`;
+  try {
+    const merchant = await ensureMerchant(data.user.id);
+    const label = `Android: ${input.device.slice(0, 40) || "HP"}`;
 
-  // Satu device = satu key aktif. Login ulang mencabut key lama device yang sama.
-  await supabaseAdmin
-    .from("api_keys")
-    .update({ is_active: false })
-    .eq("merchant_id", merchant.id)
-    .eq("label", label);
+    // Satu device = satu key aktif. Login ulang mencabut key lama device yang sama.
+    const { error: revokeError } = await supabaseAdmin
+      .from("api_keys")
+      .update({ is_active: false })
+      .eq("merchant_id", merchant.id)
+      .eq("label", label);
+    if (revokeError) {
+      throw new Error(revokeError.message);
+    }
 
-  const created = await createApiKeyForMerchant(merchant.id, label);
+    const created = await createApiKeyForMerchant(merchant.id, label);
 
-  await supabaseAdmin
-    .from("api_keys")
-    .update({ last_used_at: new Date().toISOString() })
-    .eq("merchant_id", merchant.id)
-    .eq("key_prefix", created.prefix);
+    await supabaseAdmin
+      .from("api_keys")
+      .update({ last_used_at: new Date().toISOString() })
+      .eq("merchant_id", merchant.id)
+      .eq("key_prefix", created.prefix);
 
-  await auth.auth.signOut();
+    await auth.auth.signOut().catch(() => undefined);
 
-  return {
-    ok: true,
-    licenseKey: created.key,
-    storeName: merchant.store_name ?? "Toko Saya",
-    email: data.user.email ?? input.email,
-  };
+    return {
+      ok: true,
+      licenseKey: created.key,
+      storeName: merchant.store_name ?? "Toko Saya",
+      email: data.user.email ?? input.email,
+    };
+  } catch (err) {
+    await auth.auth.signOut().catch(() => undefined);
+    const rawMsg = err instanceof Error ? err.message : String(err ?? "");
+    console.error("[appLogin] database error:", redactSensitiveLogText(rawMsg));
+
+    if (isSupabaseAdminAuthError(err)) {
+      return {
+        ok: false,
+        status: 500,
+        error:
+          "Konfigurasi SUPABASE_SERVICE_ROLE_KEY server tidak valid atau kedaluwarsa. Perbarui di Vercel Environment Variables lalu redeploy.",
+      };
+    }
+
+    return {
+      ok: false,
+      status: 500,
+      error: "Gagal menerbitkan license key perangkat di database server.",
+    };
+  }
 }

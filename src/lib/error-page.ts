@@ -1,3 +1,34 @@
+export function isApiRequest(request: Request): boolean {
+  try {
+    return new URL(request.url).pathname.startsWith("/api/");
+  } catch {
+    return false;
+  }
+}
+
+export function renderErrorResponse(
+  request: Request,
+  status = 500,
+  apiError = "Terjadi kesalahan internal pada server API.",
+): Response {
+  if (isApiRequest(request)) {
+    return Response.json(
+      { ok: false, error: apiError },
+      {
+        status,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store, no-cache, must-revalidate",
+        },
+      },
+    );
+  }
+  return new Response(renderErrorPage(), {
+    status,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}
+
 export function renderErrorPage(): string {
   return `<!doctype html>
 <html lang="en">

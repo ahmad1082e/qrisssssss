@@ -193,3 +193,23 @@ test("5. Repository & Hardening Regression Checks across Config, Database/RLS, A
   assert.equal(queueKt.includes('put("license", "")'), true);
   assert.equal(queueKt.includes("KeystoreManager.encrypt(payload)"), true);
 });
+
+test("6. API Error Responses: never emit HTML error pages on /api/* endpoints", async () => {
+  const errPage = loadTsServerModule("src/lib/error-page.ts");
+
+  const apiRes = errPage.renderErrorResponse(
+    new Request("https://example.com/api/public/app/login", { method: "POST" }),
+  );
+  assert.equal(apiRes.status, 500);
+  assert.ok(apiRes.headers.get("content-type")?.includes("application/json"));
+  const apiJson = await apiRes.json();
+  assert.equal(apiJson.ok, false);
+  assert.equal(typeof apiJson.error, "string");
+  assert.equal(apiJson.error.includes("<html"), false);
+
+  const webRes = errPage.renderErrorResponse(new Request("https://example.com/dashboard"));
+  assert.equal(webRes.status, 500);
+  assert.ok(webRes.headers.get("content-type")?.includes("text/html"));
+  const html = await webRes.text();
+  assert.ok(html.includes("<title>This page didn't load</title>"));
+});
