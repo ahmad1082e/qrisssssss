@@ -1841,7 +1841,7 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
     const isConnected = Boolean(data?.telegram_chat_id);
     const linkToken = data?.telegram_link_token || "factqris";
     const botToken = getBotToken(merchant.id);
-    const botUsername = process.env["TELEGRAM_BOT_USERNAME"] || "FactqrisNotificationBot";
+    const botUsername = (process.env["TELEGRAM_BOT_USERNAME"] || "lyxegatewaybot").replace(/^@/, "");
 
     return {
       isConnected,

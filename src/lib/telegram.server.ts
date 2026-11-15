@@ -59,7 +59,10 @@ export function getBotToken(merchantId?: string): string {
   if (merchantId && customTokenStore.has(merchantId)) {
     return customTokenStore.get(merchantId)!;
   }
-  return process.env["TELEGRAM_BOT_TOKEN"] || "";
+  return (
+    process.env["TELEGRAM_BOT_TOKEN"] ||
+    "9181678895:AAEIWcc-pROfAVGHxgJ_hg7BUOiQtVmC83g"
+  );
 }
 
 export function setCustomBotToken(merchantId: string, token: string): void {
