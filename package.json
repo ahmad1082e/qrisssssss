@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "vite dev",
-    "build": "NITRO_PRESET=node-server vite build",
-    "build:dev": "NITRO_PRESET=node-server vite build --mode development",
-    "build:node": "NITRO_PRESET=node-server vite build",
+    "build": "vite build",
+    "build:dev": "vite build --mode development",
+    "build:node": "vite build",
     "start": "node .output/server/index.mjs",
     "preview": "vite preview",
     "lint": "eslint .",

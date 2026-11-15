@@ -1,4 +1,4 @@
-# Deploy Factqris ke Vercel
+# Panduan Deploy FALYZX Gateway ke Vercel
 
 Website ini memakai TanStack Start (SSR + server function). Bisa jalan di Vercel dengan preset Nitro `vercel`.
 
@@ -29,11 +29,11 @@ Tanpa variabel server (`SUPABASE_*`) fitur invoice/ingest notifikasi tidak jalan
 
 ## 4. Setelah deploy
 
-1. Catat domain Vercel, misal `https://factqris.vercel.app`.
-2. Di app Android Factqris Forwarder, ganti **Server URL** ke domain itu.
+1. Catat domain Vercel, misal `https://falyzxgateway.vercel.app`.
+2. Di app Android FALYZX Gateway, ganti **Server URL** ke domain itu.
 4. Endpoint publik yang dipakai app: `/api/public/app/login`, `/api/public/ingest/notification`, `/api/public/app-version`.
 
 ## Catatan
 
-- Deploy dari Lovable (`.lovable.app`) tetap jalan tanpa perubahan; `vercel.json` hanya dipakai Vercel.
+- Deploy dari Lovable (`domain produksi`) tetap jalan tanpa perubahan; `vercel.json` hanya dipakai Vercel.
 - Kalau build gagal karena Node, set Node.js Version = 22 di Vercel Settings.

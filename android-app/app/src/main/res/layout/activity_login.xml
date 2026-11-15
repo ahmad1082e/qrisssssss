@@ -28,7 +28,7 @@
                 android:layout_width="28dp"
                 android:layout_height="28dp"
                 android:contentDescription="Logo FALYZX Gateway"
-                android:src="@drawable/ic_factqris_logo" />
+                android:src="@drawable/ic_falyzx_logo" />
         </LinearLayout>
 
         <TextView
@@ -57,7 +57,7 @@
             android:paddingEnd="10dp"
             android:paddingTop="3dp"
             android:paddingBottom="3dp"
-            android:text="v2.3.0"
+            android:text="v2.3.1"
             android:textColor="@color/color_text_muted"
             android:textSize="11sp"
             android:textStyle="bold" />

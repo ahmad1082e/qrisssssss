@@ -1,3 +1,9 @@
+// Ensure default Nitro preset is node-server for Node.js / VPS / PM2 deployments
+// (unless overridden by environment, e.g. Vercel or Cloudflare)
+if (!process.env.NITRO_PRESET) {
+  process.env.NITRO_PRESET = "node-server";
+}
+
 // @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
 // or the app will break with duplicate plugins:
 //   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,

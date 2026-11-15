@@ -1,5 +1,5 @@
 -- ============================================================
--- FACTQRIS SCHEMA MIGRATION SCRIPT
+-- FALYZX GATEWAY SCHEMA MIGRATION SCRIPT
 -- Jalankan script SQL ini di Supabase SQL Editor:
 -- https://supabase.com/dashboard/project/pnfrxqmvubpjcvleiibm/sql/new
 -- ============================================================

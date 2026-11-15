@@ -24,7 +24,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Factqris">
+        android:theme="@style/Theme.Falyzx">
 
         <activity
             android:name=".LoginActivity"

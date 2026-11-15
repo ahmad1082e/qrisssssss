@@ -1,7 +1,7 @@
 services:
-  factqris:
+  falyzx-gateway:
     build: .
-    container_name: factqris-gateway
+    container_name: falyzx-gateway
     restart: always
     ports:
       - "3000:3000"

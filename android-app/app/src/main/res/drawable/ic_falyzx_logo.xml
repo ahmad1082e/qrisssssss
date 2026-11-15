@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Rounded dark badge background -->
+    <path
+        android:fillColor="#FF0A0F1D"
+        android:pathData="M220,0 L804,0 A220,220 0 0,1 1024,220 L1024,804 A220,220 0 0,1 804,1024 L220,1024 A220,220 0 0,1 0,804 L0,220 A220,220 0 0,1 220,0 Z" />
+    <!-- FALYZX Speed Symbol: Top Wing (White) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M420,296 L764,296 L684,412 L388,412 L264,520 C280,435 340,310 420,296 Z" />
+    <!-- FALYZX Speed Symbol: Fold Facet (Deep Royal Blue) -->
+    <path
+        android:fillColor="#FF0048CE"
+        android:pathData="M264,520 L388,412 L452,426 L348,584 Z" />
+    <!-- FALYZX Speed Symbol: Lower Wing Bar and Slanted Stem (Electric Blue) -->
+    <path
+        android:fillColor="#FF007BFF"
+        android:pathData="M410,478 L700,478 C715,478 722,488 720,502 C716,525 700,558 676,558 L460,558 L374,728 L280,728 L348,584 L410,478 Z" />
+</vector>
