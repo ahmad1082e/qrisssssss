@@ -1470,64 +1470,16 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Konfigurasi server gateway, API Key, aplikasi pembayaran, dan izin sistem." />
+                    android:text="Konfigurasi server gateway, API Key, monitoring, dan preferensi aplikasi." />
 
-                <!-- Account Info Card -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:background="@drawable/bg_card_surface"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="16dp">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/settingsStoreName"
-                            style="@style/Factqris.Text.RowTitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Nama Merchant"
-                            android:textSize="16sp" />
-
-                        <TextView
-                            android:id="@+id/settingsEmail"
-                            style="@style/Factqris.Text.RowSubtitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="merchant@falyzx.com" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/settingsKeyStatusBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_pill_connected"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:paddingTop="4dp"
-                        android:paddingBottom="4dp"
-                        android:text="Terverifikasi"
-                        android:textColor="@color/color_emerald_text"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- Server URL & API Key -->
+                <!-- ════════════════ KELOMPOK 1: KONEKSI ════════════════ -->
                 <TextView
                     style="@style/Factqris.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
+                    android:layout_marginTop="18dp"
                     android:layout_marginBottom="8dp"
-                    android:text="Koneksi &amp; API Key" />
+                    android:text="Koneksi Gateway" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -1536,7 +1488,6 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <!-- Server URL -->
                     <TextView
                         style="@style/Factqris.Text.RowTitle"
                         android:layout_width="wrap_content"
@@ -1548,7 +1499,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Alamat HTTPS backend QRIS yang menerima laporan notifikasi transaksi." />
+                        android:text="Alamat HTTPS backend gateway yang menerima penerusan notifikasi mutasi." />
 
                     <EditText
                         android:id="@+id/settingsUrlInput"
@@ -1573,27 +1524,89 @@
                         android:layout_marginTop="10dp"
                         android:minHeight="48dp"
                         android:text="Simpan Server URL" />
+                </LinearLayout>
+
+                <!-- ════════════════ KELOMPOK 2: API ════════════════ -->
+                <TextView
+                    style="@style/Factqris.Text.SectionLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="API Key &amp; Kredensial" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_surface"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <!-- Status Validasi & Akun -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/settingsStoreName"
+                                style="@style/Factqris.Text.RowTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Nama Merchant"
+                                android:textSize="15sp" />
+
+                            <TextView
+                                android:id="@+id/settingsEmail"
+                                style="@style/Factqris.Text.RowSubtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="merchant@falyzx.com" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/settingsKeyStatusBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_pill_connected"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:paddingTop="4dp"
+                            android:paddingBottom="4dp"
+                            android:text="Terverifikasi"
+                            android:textColor="@color/color_emerald_text"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="16dp"
-                        android:layout_marginBottom="16dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="14dp"
                         android:background="@color/color_stroke" />
 
-                    <!-- API Key -->
+                    <!-- API Key Masked Box -->
                     <TextView
                         style="@style/Factqris.Text.RowTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="API Key" />
+                        android:text="API Key Gateway" />
 
                     <TextView
                         style="@style/Factqris.Text.RowSubtitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Kunci autentikasi perangkat terenkripsi di Android Keystore." />
+                        android:text="Kunci autentikasi perangkat terenkripsi aman di Android Keystore." />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -1646,77 +1659,22 @@
                         android:layout_height="48dp"
                         android:layout_marginTop="12dp"
                         android:text="Ganti API Key" />
-
-                    <TextView
-                        style="@style/Factqris.Text.RowSubtitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Ganti API Key diverifikasi terlebih dahulu tanpa menghapus antrean transaksi." />
                 </LinearLayout>
 
-                <!-- Aplikasi, Izin & Diagnostik Section -->
+                <!-- ════════════════ KELOMPOK 3: MONITORING ════════════════ -->
                 <TextView
                     style="@style/Factqris.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
                     android:layout_marginBottom="8dp"
-                    android:text="Aplikasi, Izin &amp; Diagnostik" />
+                    android:text="Monitoring &amp; Deteksi" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_card_surface"
                     android:orientation="vertical">
-
-                    <!-- Pengaturan Aplikasi Pembayaran -->
-                    <LinearLayout
-                        android:id="@+id/rowSettingPaymentApps"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="16dp"
-                        android:paddingTop="14dp"
-                        android:paddingBottom="14dp">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                style="@style/Factqris.Text.RowTitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Pengaturan Aplikasi Pembayaran" />
-
-                            <TextView
-                                style="@style/Factqris.Text.RowSubtitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="Pilih aplikasi bank dan e-wallet yang notifikasinya dipantau." />
-                        </LinearLayout>
-
-                        <ImageView
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:src="@drawable/ic_chevron_right"
-                            app:tint="@color/color_text_muted" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="@color/color_stroke" />
 
                     <!-- Izin Akses Notifikasi -->
                     <LinearLayout
@@ -1744,7 +1702,7 @@
                                 style="@style/Factqris.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Izin Akses Notifikasi" />
+                                android:text="Akses Notifikasi OS" />
 
                             <TextView
                                 style="@style/Factqris.Text.RowSubtitle"
@@ -1752,6 +1710,54 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:text="Wajib aktif di setelan Android agar deteksi berjalan otomatis." />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:src="@drawable/ic_chevron_right"
+                            app:tint="@color/color_text_muted" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/color_stroke" />
+
+                    <!-- Pengaturan Aplikasi Pembayaran -->
+                    <LinearLayout
+                        android:id="@+id/rowSettingPaymentApps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:paddingTop="14dp"
+                        android:paddingBottom="14dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Factqris.Text.RowTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Aplikasi Pembayaran Dipantau" />
+
+                            <TextView
+                                style="@style/Factqris.Text.RowSubtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Pilih aplikasi bank, e-wallet, dan kasir yang notifikasinya dipantau." />
                         </LinearLayout>
 
                         <ImageView
@@ -1795,7 +1801,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Mencegah layar mati otomatis saat aplikasi dibuka di kasir." />
+                                android:text="Mencegah layar tidur otomatis saat aplikasi dibuka di meja kasir." />
                         </LinearLayout>
 
                         <androidx.appcompat.widget.SwitchCompat
@@ -1835,14 +1841,14 @@
                                 style="@style/Factqris.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Pengaturan &amp; Pusat Diagnostik" />
+                                android:text="Pusat Diagnostik &amp; Telemetri" />
 
                             <TextView
                                 style="@style/Factqris.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Periksa status OS listener, uji self-test, dan riwayat error." />
+                                android:text="Periksa status listener OS, uji coba mandiri, dan pantau log." />
                         </LinearLayout>
 
                         <ImageView
@@ -1853,7 +1859,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- App Version & Account Actions -->
+                <!-- ════════════════ KELOMPOK 4: APLIKASI ════════════════ -->
                 <TextView
                     style="@style/Factqris.Text.SectionLabel"
                     android:layout_width="wrap_content"
@@ -1893,7 +1899,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="FALYZX Gateway" />
+                                android:text="FALYZX Gateway v2.3.1" />
                         </LinearLayout>
 
                         <Button
@@ -1911,7 +1917,8 @@
                         android:layout_marginBottom="14dp"
                         android:background="@color/color_stroke" />
 
-                                        <LinearLayout
+                    <!-- Tentang FALYZX Gateway -->
+                    <LinearLayout
                         android:id="@+id/rowAboutApp"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -1920,8 +1927,8 @@
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="12dp"
-                        android:paddingBottom="12dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -1953,7 +1960,10 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="14dp"
                         android:background="@color/color_stroke" />
+
                     <Button
                         android:id="@+id/btnRevokeDevice"
                         style="@style/Factqris.Button.Outline"
