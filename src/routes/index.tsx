@@ -529,7 +529,6 @@ function LandingPage() {
 
                     <div className="relative py-1 overflow-hidden rounded-lg">
                       <QrisImage payload={sampleQrPayload} size={140} />
-                      {!simulatedPaid && <div className="laser-line" />}
                     </div>
 
                     {simulatedPaid && (

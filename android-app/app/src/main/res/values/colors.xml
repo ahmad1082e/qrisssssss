@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Restrained Fintech M3 Palette (Light Mode) -->
-    <color name="color_primary">#0F172A</color>
-    <color name="color_secondary">#059669</color>
-    <color name="color_cta_emerald">#047857</color>
+    <!-- FALYZX Executive Fintech Palette (Light Mode) -->
+    <color name="color_primary">#0A0F1D</color>
+    <color name="color_secondary">#007BFF</color>
+    <color name="color_cta_emerald">#007BFF</color>
     <color name="color_cta_emerald_text">#FFFFFF</color>
-    <color name="color_button_primary">#0F172A</color>
+    <color name="color_button_primary">#0A0F1D</color>
     <color name="color_button_primary_text">#FFFFFF</color>
     <color name="color_background">#F8FAFC</color>
     <color name="color_surface">#FFFFFF</color>
@@ -14,9 +14,9 @@
     <color name="color_text_secondary">#475569</color>
     <color name="color_text_muted">#64748B</color>
     <color name="color_stroke">#E2E8F0</color>
-    <color name="color_stroke_active">#059669</color>
-    <color name="color_ripple">#140F172A</color>
-    <color name="color_nav_indicator">#ECFDF5</color>
+    <color name="color_stroke_active">#007BFF</color>
+    <color name="color_ripple">#14007BFF</color>
+    <color name="color_nav_indicator">#EFF6FF</color>
 
     <!-- Semantic Status Tokens -->
     <color name="color_emerald_bg">#ECFDF5</color>

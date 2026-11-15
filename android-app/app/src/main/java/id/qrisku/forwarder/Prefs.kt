@@ -128,15 +128,26 @@ object Prefs {
 
     fun getPackages(c: Context): List<String> {
         val prefs = sp(c)
+        val defaultList = DEFAULT_PACKAGES.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
         val raw = if (!prefs.contains(KEY_PACKAGES)) {
             DEFAULT_PACKAGES
         } else {
             prefs.getString(KEY_PACKAGES, "") ?: ""
         }
-        return raw.split(",")
+        val storedList = raw.split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .distinct()
+
+        // Migrasi & auto-merge otomatis: jika ada package default resmi (Auralys dsb.) yang belum tersimpan
+        // pada instalasi sebelumnya, otomatis gabungkan agar pengguna tidak mengalami PACKAGE_NOT_ALLOWED
+        val merged = (storedList + defaultList).distinct()
+        if (merged.size > storedList.size) {
+            sp(c).edit().putString(KEY_PACKAGES, merged.joinToString(",")).apply()
+        }
+        return merged
     }
 
     @SuppressLint("ApplySharedPref")

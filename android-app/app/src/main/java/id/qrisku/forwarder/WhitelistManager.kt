@@ -32,7 +32,14 @@ object WhitelistMatcher {
             return !IGNORED_SYSTEM_PACKAGES_WHEN_OPEN.contains(pkg.lowercase())
         }
 
-        return allowedPackages.any { it.equals(pkg, ignoreCase = true) }
+        // Prioritas utama: pencocokan daftar tersimpan pengguna
+        if (allowedPackages.any { it.equals(pkg, ignoreCase = true) }) {
+            return true
+        }
+
+        // Fallback protektif: Auralys Payment App selalu diizinkan agar merchant tidak terblokir
+        val lower = pkg.lowercase()
+        return lower == "com.auralyst.app" || lower == "com.auralys.app"
     }
 
     fun addPackagePreservingExisting(current: List<String>, packageToAdd: String): List<String> {

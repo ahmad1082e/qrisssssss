@@ -235,7 +235,7 @@ if data.get("success"):
               <Button asChild size="sm" variant="ghost" className="text-xs font-medium">
                 <Link to="/auth">Masuk</Link>
               </Button>
-              <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg shadow-sm">
+              <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium rounded-lg shadow-sm">
                 <Link to="/auth">Daftar Akun</Link>
               </Button>
             </div>
@@ -247,7 +247,7 @@ if data.get("success"):
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-12">
         {/* Title & Introduction */}
         <div className="flex items-start sm:items-center gap-3.5">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20 shrink-0">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20 shrink-0">
             <BookOpen className="size-6 stroke-[2]" />
           </span>
           <div>
@@ -255,7 +255,7 @@ if data.get("success"):
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Dokumentasi API
               </h1>
-              <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-mono font-semibold text-primary border border-primary/20">
                 v1.0 REST
               </span>
             </div>
@@ -274,21 +274,21 @@ if data.get("success"):
         </p>
 
         {/* ── API KEY SECTION ── */}
-        <section className="mt-8 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-5 sm:p-6 backdrop-blur-sm">
+        <section className="mt-8 rounded-2xl border border-primary/25 bg-primary/5 p-5 sm:p-6 backdrop-blur-sm">
           <h2 className="flex items-center gap-2 font-semibold text-foreground text-base">
-            <KeyRound className="size-5 text-emerald-600 dark:text-emerald-400" />
+            <KeyRound className="size-5 text-primary" />
             API Key Anda
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            <Link to="/auth" className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400">
+            <Link to="/auth" className="font-semibold text-primary hover:underline">
               Masuk
             </Link>{" "}
             atau{" "}
-            <Link to="/auth" className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400">
+            <Link to="/auth" className="font-semibold text-primary hover:underline">
               daftar
             </Link>{" "}
             untuk melihat API key pribadi Anda di halaman{" "}
-            <Link to="/dashboard/integrations" className="font-semibold text-foreground underline decoration-emerald-500/40 underline-offset-4 hover:decoration-emerald-500">
+            <Link to="/dashboard/integrations" className="font-semibold text-foreground underline decoration-primary/40 underline-offset-4 hover:decoration-primary">
               Dashboard &rarr; Integrasi &amp; API
             </Link>
             . Setiap akun mendapatkan API key yang berbeda dan dibuat otomatis satu kali.
@@ -899,7 +899,7 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
         </section>
 
         {/* ── BOTTOM CTA ── */}
-        <section className="mt-12 text-center rounded-2xl border border-emerald-500/25 bg-gradient-to-b from-emerald-500/10 to-transparent p-8 sm:p-10">
+        <section className="mt-12 text-center rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/10 to-transparent p-8 sm:p-10">
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Siap Mengintegrasikan Pembayaran?
           </h2>
@@ -908,7 +908,7 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-md shadow-emerald-600/20">
+            <Button asChild size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold shadow-md shadow-primary/20">
               <Link to="/auth">
                 Daftar Akun Gratis <ArrowRight className="size-4 ml-2" />
               </Link>

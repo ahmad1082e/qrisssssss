@@ -63,7 +63,7 @@ const steps = [
 
 function AndroidPage() {
   return (
-    <main className="min-h-screen bg-background text-foreground py-12 px-4 selection:bg-emerald-500/20 selection:text-emerald-400">
+    <main className="min-h-screen bg-background text-foreground py-12 px-4 selection:bg-primary/20 selection:text-primary">
       <div className="mx-auto max-w-4xl">
         <div className="flex items-center justify-between border-b border-border pb-6 mb-8">
           <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
@@ -73,7 +73,7 @@ function AndroidPage() {
         </div>
 
         <div className="space-y-4 text-center max-w-2xl mx-auto">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
             Aplikasi Pendamping Android
           </span>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl text-foreground">
@@ -85,8 +85,8 @@ function AndroidPage() {
 
           <div className="pt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-border bg-muted/60 px-4 py-1.5 text-xs text-muted-foreground">
             <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
             </span>
             <span>Versi APK Sinkron:</span>
             <span className="font-mono font-semibold text-foreground">v{APP_VERSION}</span>
@@ -97,7 +97,7 @@ function AndroidPage() {
 
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           {steps.map((s, idx) => (
-            <Card key={s.title} className="rounded-2xl border border-border bg-card p-6 shadow-xs hover:border-emerald-500/30 transition-all duration-200">
+            <Card key={s.title} className="rounded-2xl border border-border bg-card p-6 shadow-xs hover:border-primary/40 transition-all duration-200">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="grid size-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">

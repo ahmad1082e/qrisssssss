@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { FalyzxBrand, FalyzxIcon } from "@/components/FalyzxLogo";
 import "@/styles/auth-split.css";
 
 export const Route = createFileRoute("/auth")({
@@ -417,18 +418,12 @@ function AuthPage() {
           <div className="overlay-decor" aria-hidden="true">
             <div className="decor-orb decor-orb--1" />
             <div className="decor-orb decor-orb--2" />
-            <div className="decor-orb decor-orb--3" />
-            <div className="decor-orbit">
-              <span className="decor-dot decor-dot--1" />
-              <span className="decor-dot decor-dot--2" />
-              <span className="decor-dot decor-dot--3" />
-            </div>
-            <div className="decor-streak decor-streak--1" />
-            <div className="decor-streak decor-streak--2" />
-            <div className="decor-grain" />
           </div>
 
           <div className="overlay-content overlay-content--signup">
+            <div className="mb-4 flex justify-center">
+              <FalyzxIcon size={52} />
+            </div>
             <h2 className="overlay-title">Baru di FALYZX GATEWAY?</h2>
             <p className="overlay-sub">Buat akun dan mulai terima pembayaran QRIS otomatis.</p>
             <button type="button" className="btn btn--outline" onClick={() => sweep(true)}>
@@ -437,6 +432,9 @@ function AuthPage() {
           </div>
 
           <div className="overlay-content overlay-content--signin">
+            <div className="mb-4 flex justify-center">
+              <FalyzxIcon size={52} />
+            </div>
             <h2 className="overlay-title">Sudah punya akun?</h2>
             <p className="overlay-sub">Masuk dan lanjutkan kelola transaksi kamu.</p>
             <button type="button" className="btn btn--outline" onClick={() => sweep(false)}>
