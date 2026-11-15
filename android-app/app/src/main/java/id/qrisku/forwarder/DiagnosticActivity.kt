@@ -397,42 +397,40 @@ class DiagnosticActivity : AppCompatActivity() {
                 setTextColor(getColor(R.color.color_text_secondary))
             }
 
-            if (ev.reasonCode == NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED && ev.packageName.isNotBlank()) {
-                val actionTv = TextView(this).apply {
-                    text = "➜ Ketuk untuk tambahkan '${ev.packageName}' ke Whitelist"
-                    textSize = 11f
-                    setTypeface(null, Typeface.BOLD)
-                    setTextColor(getColor(R.color.color_emerald_text))
-                    setPadding(0, 4, 0, 4)
-                }
-                row.addView(actionTv)
-                row.isClickable = true
-                row.isFocusable = true
-                row.setBackgroundResource(R.drawable.bg_card_surface)
-                row.setOnClickListener {
-                    AlertDialog.Builder(this)
-                        .setTitle("Izinkan Package Notifikasi")
-                        .setMessage("Package '${ev.packageName}' (${ev.appName}) ditolak karena belum ada di Whitelist.\n\nTambahkan package ini ke Whitelist agar notifikasinya diproses?")
-                        .setPositiveButton("Tambahkan ke Whitelist") { _, _ ->
-                            val added = Prefs.addPackage(this, ev.packageName)
-                            toast(if (added) "Package '${ev.packageName}' berhasil diizinkan!" else "Package sudah ada di Whitelist.")
-                            renderDiagnostics()
-                        }
-                        .setNegativeButton("Batal", null)
-                        .show()
-                }
-            }
-
-            val divider = View(this).apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
-                    topMargin = 10
-                }
-                setBackgroundColor(getColor(R.color.color_stroke))
-            }
+            topRow.addView(titleTv)
+            topRow.addView(timeTv)
 
             row.addView(topRow)
             row.addView(pkgTv)
             row.addView(detailTv)
+
+            if (ev.reasonCode == NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED && ev.packageName.isNotBlank()) {
+                val actionBtn = Button(this, null, 0, R.style.Factqris_Button_Outline).apply {
+                    text = "+ Izinkan '${ev.packageName}' (${ev.appName})"
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        (44 * resources.displayMetrics.density).toInt()
+                    ).apply {
+                        topMargin = (8 * resources.displayMetrics.density).toInt()
+                        bottomMargin = (4 * resources.displayMetrics.density).toInt()
+                    }
+                    setOnClickListener {
+                        val added = Prefs.addPackage(this@DiagnosticActivity, ev.packageName)
+                        toast(if (added) "Package '${ev.packageName}' berhasil diizinkan di Whitelist!" else "Package sudah ada di Whitelist.")
+                        renderDiagnostics()
+                    }
+                }
+                row.addView(actionBtn)
+            }
+
+            val divider = View(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
+                    topMargin = (10 * resources.displayMetrics.density).toInt()
+                }
+                setBackgroundColor(getColor(R.color.color_stroke))
+            }
             row.addView(divider)
             diagHistoryList.addView(row)
         }

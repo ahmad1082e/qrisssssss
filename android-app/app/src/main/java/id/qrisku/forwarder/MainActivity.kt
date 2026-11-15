@@ -528,7 +528,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         // Metrik Hari Ini & Waktu Deteksi Terakhir
         val metrics = OfflineQueue.getTodayMetricsBreakdown(this)
         metricSuccessToday.text = metrics.successToday.toString()
-        metricTotalToday.text = "Dari ${metrics.totalToday} mutasi hari ini"
+        metricTotalToday.text = metrics.totalToday.toString()
         metricPendingCount.text = metrics.pendingCount.toString()
         metricPendingStatus.text = if (metrics.pendingCount == 0) "Antrean bersih" else "${metrics.pendingCount} transaksi tertunda"
 
@@ -1121,6 +1121,19 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             }
         }
 
+                findViewById<View?>(R.id.rowAboutApp)?.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("FALYZX Gateway")
+                .setMessage(
+                    "Versi ${DeviceManager.getAppVersion(this)} (Build 15)\n\n" +
+                    "Sistem Gateway Notifikasi Pembayaran QRIS Real-time.\n" +
+                    "Dilengkapi enkripsi Android Keystore AES-256 GCM, antrean sinkronisasi offline SQLite, dan filter privasi transaksi otomatis.\n\n" +
+                    "Hak Cipta © 2026 FALYZX Gateway. Seluruh hak cipta dilindungi."
+                )
+                .setPositiveButton("Tutup", null)
+                .show()
+        }
+
         btnRevokeDevice.setOnClickListener { showRevokeDeviceConfirmation() }
 
         btnLogout.setOnClickListener { showLogoutConfirmation() }
@@ -1129,7 +1142,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     @SuppressLint("SetTextI18n")
     private fun loadSettingsTab() {
         val store = Prefs.getStoreName(this).ifBlank { "Merchant" }
-        val email = Prefs.getEmail(this).ifBlank { "merchant@qrisjoy.com" }
+        val email = Prefs.getEmail(this).ifBlank { "merchant@falyzx.com" }
         val license = Prefs.getLicense(this)
         val valid = Prefs.isSessionValid(this)
 
