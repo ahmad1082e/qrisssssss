@@ -32,6 +32,7 @@ import { Route as ApiPublicAppVersionRouteImport } from './routes/api/public/app
 import { Route as ApiPublicInvoicesRouteImport } from './routes/api/public/invoices'
 import { Route as ApiPublicAppLoginRouteImport } from './routes/api/public/app/login'
 import { Route as ApiPublicIngestNotificationRouteImport } from './routes/api/public/ingest/notification'
+import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -157,6 +158,12 @@ const ApiPublicIngestNotificationRoute =
     path: '/api/public/ingest/notification',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicTelegramWebhookRoute =
+  ApiPublicTelegramWebhookRouteImport.update({
+    id: '/api/public/telegram/webhook',
+    path: '/api/public/telegram/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/api/public/app/login': typeof ApiPublicAppLoginRoute
   '/api/public/ingest/notification': typeof ApiPublicIngestNotificationRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -204,6 +212,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/api/public/app/login': typeof ApiPublicAppLoginRoute
   '/api/public/ingest/notification': typeof ApiPublicIngestNotificationRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -230,6 +239,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/api/public/app/login': typeof ApiPublicAppLoginRoute
   '/api/public/ingest/notification': typeof ApiPublicIngestNotificationRoute
+  '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -256,6 +266,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/api/public/app/login'
     | '/api/public/ingest/notification'
+    | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -279,6 +290,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/api/public/app/login'
     | '/api/public/ingest/notification'
+    | '/api/public/telegram/webhook'
   id:
     | '__root__'
     | '/'
@@ -304,6 +316,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/'
     | '/api/public/app/login'
     | '/api/public/ingest/notification'
+    | '/api/public/telegram/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -319,6 +332,7 @@ export interface RootRouteChildren {
   ApiPublicInvoicesRoute: typeof ApiPublicInvoicesRoute
   ApiPublicAppLoginRoute: typeof ApiPublicAppLoginRoute
   ApiPublicIngestNotificationRoute: typeof ApiPublicIngestNotificationRoute
+  ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -484,6 +498,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIngestNotificationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/telegram/webhook': {
+      id: '/api/public/telegram/webhook'
+      path: '/api/public/telegram/webhook'
+      fullPath: '/api/public/telegram/webhook'
+      preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -555,6 +576,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicInvoicesRoute: ApiPublicInvoicesRoute,
   ApiPublicAppLoginRoute: ApiPublicAppLoginRoute,
   ApiPublicIngestNotificationRoute: ApiPublicIngestNotificationRoute,
+  ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
