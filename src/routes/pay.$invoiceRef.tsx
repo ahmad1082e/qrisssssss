@@ -46,13 +46,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/pay/$invoiceRef")({
   head: ({ params }) => ({
     meta: [
-      { title: `Pembayaran ${params.invoiceRef} — QRIS Joy Gateway` },
+      { title: `Pembayaran ${params.invoiceRef} — FALYZX GATEWAY` },
       {
         name: "description",
         content:
           "Selesaikan pembayaran QRIS dengan nominal yang sudah terkunci. Status pembayaran diperbarui otomatis seketika.",
       },
-      { property: "og:title", content: `Bayar ${params.invoiceRef} — QRIS Joy Gateway` },
+      { property: "og:title", content: `Bayar ${params.invoiceRef} — FALYZX GATEWAY` },
       {
         property: "og:description",
         content: "Scan QRIS via BCA, Mandiri, BRI, DANA, GoPay, OVO, ShopeePay. Terverifikasi otomatis.",
@@ -268,7 +268,7 @@ function PayPage() {
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-base text-slate-900 dark:text-white">
-                  {data.storeName || "QRIS Joy"}
+                  {data.storeName || "FALYZX GATEWAY"}
                 </span>
                 <Badge
                   variant="outline"
@@ -760,7 +760,7 @@ function PayPage() {
           )}
           <div className="flex items-center justify-center gap-1.5">
             <ShieldCheck className="size-3.5 text-emerald-500" />
-            <span>{branding?.footerText || "Infrastruktur pembayaran diproses aman oleh QRIS Joy Gateway"}</span>
+            <span>{branding?.footerText || "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY"}</span>
           </div>
         </footer>
       </div>

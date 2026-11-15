@@ -8,10 +8,10 @@ export const Route = createFileRoute("/auth/callback")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Menyelesaikan login — Factqris Gateway" },
-      { name: "description", content: "Memverifikasi sesi login untuk dashboard merchant Factqris Gateway." },
-      { property: "og:title", content: "Menyelesaikan login — Factqris Gateway" },
-      { property: "og:description", content: "Memverifikasi sesi login Factqris Gateway." },
+      { title: "Menyelesaikan login — FALYZX GATEWAY" },
+      { name: "description", content: "Memverifikasi sesi login untuk dashboard merchant FALYZX GATEWAY." },
+      { property: "og:title", content: "Menyelesaikan login — FALYZX GATEWAY" },
+      { property: "og:description", content: "Memverifikasi sesi login FALYZX GATEWAY." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

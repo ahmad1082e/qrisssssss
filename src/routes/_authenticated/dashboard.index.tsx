@@ -71,7 +71,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — QRIS Joy Gateway" },
+      { title: "Dashboard — FALYZX GATEWAY" },
       { name: "description", content: "Pemantauan pendapatan terverifikasi, rekonsiliasi transaksi real-time, dan status operasional QRIS gateway." },
     ],
   }),
@@ -177,7 +177,7 @@ function DashboardOverview() {
     const { merchant, stats, periodLabel, invoices } = analyticsQuery.data;
 
     const metadata = [
-      `# QRIS JOY GATEWAY - LAPORAN TRANSAKSI & ANALITIK`,
+      `# FALYZX GATEWAY - LAPORAN TRANSAKSI & ANALITIK`,
       `# Toko: ${merchant.storeName}`,
       `# Periode Laporan: ${periodLabel}`,
       `# Waktu Cetak: ${new Date().toISOString()}`,
@@ -229,7 +229,7 @@ function DashboardOverview() {
     link.setAttribute("href", encodedUri);
     link.setAttribute(
       "download",
-      `qris-joy-laporan-${merchant.storeName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${timeframe.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
+      `falyzx-gateway-laporan-${merchant.storeName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${timeframe.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
     );
     document.body.appendChild(link);
     link.click();
@@ -293,7 +293,7 @@ function DashboardOverview() {
       <div className="hidden print:block p-6 mb-4 border-b border-slate-300">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">QRIS JOY GATEWAY</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">FALYZX GATEWAY</h1>
             <p className="text-xs text-slate-500 font-medium">
               LAPORAN TRANSAKSI & REKONSILIASI PEMBAYARAN RESMI
             </p>

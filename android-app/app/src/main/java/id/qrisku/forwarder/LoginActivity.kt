@@ -26,7 +26,7 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * Layar otentikasi Factqris Joy Forwarder.
+ * Layar otentikasi FALYZX Gateway Forwarder.
  * Mendukung pairing Kunci Gateway (POST + Bearer Auth) maupun Login Email Merchant,
  * serta tetap mengizinkan input kunci baru jika sesi sebelumnya tidak valid (401).
  */
@@ -336,7 +336,7 @@ class LoginActivity : AppCompatActivity() {
     private fun showForgotPasswordInfo() {
         AlertDialog.Builder(this)
             .setTitle("Reset Password Akun")
-            .setMessage("Untuk keamanan akun perbankan Anda, pemulihan password dilakukan melalui Dashboard Web Factqris menggunakan email yang terdaftar.")
+            .setMessage("Untuk keamanan akun perbankan Anda, pemulihan password dilakukan melalui Dashboard Web FALYZX Gateway menggunakan email yang terdaftar.")
             .setPositiveButton("Buka Halaman Reset") { _, _ ->
                 val base = baseUrl()
                 if (base.isNotBlank()) {

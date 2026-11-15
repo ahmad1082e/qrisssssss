@@ -8,13 +8,13 @@ import "@/styles/auth-split.css";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Masuk Merchant — QRIS Joy Gateway" },
+      { title: "Masuk Merchant — FALYZX GATEWAY" },
       {
         name: "description",
         content:
-          "Masuk atau daftar akun merchant QRIS Joy Gateway untuk mengelola QRIS dinamis, integrasi webhook, dan license key.",
+          "Masuk atau daftar akun merchant FALYZX GATEWAY untuk mengelola QRIS dinamis, integrasi webhook, dan license key.",
       },
-      { property: "og:title", content: "Masuk Merchant — QRIS Joy Gateway" },
+      { property: "og:title", content: "Masuk Merchant — FALYZX GATEWAY" },
       {
         property: "og:description",
         content: "Masuk akun merchant, reset password, kelola invoice QRIS dan license key.",
@@ -320,7 +320,7 @@ function AuthPage() {
         <section className="form-panel form-panel--register" aria-label="Daftar">
           <form className="auth-form" onSubmit={handleRegister} noValidate>
             <header className="form-header">
-              <p className="form-eyebrow">GABUNG FACTQRIS</p>
+              <p className="form-eyebrow">GABUNG FALYZX</p>
               <h1 className="form-title">Daftar</h1>
               <p className="form-sub">Cukup beberapa detik saja.</p>
             </header>
@@ -429,7 +429,7 @@ function AuthPage() {
           </div>
 
           <div className="overlay-content overlay-content--signup">
-            <h2 className="overlay-title">Baru di Factqris Gateway?</h2>
+            <h2 className="overlay-title">Baru di FALYZX GATEWAY?</h2>
             <p className="overlay-sub">Buat akun dan mulai terima pembayaran QRIS otomatis.</p>
             <button type="button" className="btn btn--outline" onClick={() => sweep(true)}>
               Daftar sekarang

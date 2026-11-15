@@ -68,7 +68,8 @@ object WhitelistManager {
         "bca", "mybca", "mandiri", "livin", "brimo", "bri", "bni", "wondr",
         "jago", "seabank", "bsm", "bsi", "cimb", "octo", "permata", "maybank",
         "danamon", "linkaja", "qris", "edc", "merchant", "kasir", "pos",
-        "bank", "pay", "wallet", "finpay", "orderkuota", "ottopay", "tracencare"
+        "bank", "pay", "wallet", "finpay", "orderkuota", "ottopay", "tracencare",
+        "auralys", "auralyst"
     )
 
     fun isLikelyFinancialPackage(packageName: String, appName: String = ""): Boolean {
@@ -239,6 +240,7 @@ object WhitelistManager {
             pkg.contains("jago", true) -> "Bank Jago"
             pkg.contains("seabank", true) -> "SeaBank"
             pkg.contains("bsm", true) -> "BYOND / BSI Mobile"
+            pkg.contains("auralys", true) -> "Auralys"
             else -> pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() }
         }
     }

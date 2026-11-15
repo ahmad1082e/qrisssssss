@@ -668,7 +668,9 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
       if (
         text.startsWith("TES ") ||
         text.includes("TES FACTQRIS") ||
-        text.includes("TEST FACTQRIS")
+        text.includes("TEST FACTQRIS") ||
+        text.includes("TES FALYZX") ||
+        text.includes("TEST FALYZX")
       )
         return false;
       return true;
@@ -795,7 +797,7 @@ export const testWebhook = createServerFn({ method: "POST" })
       id: "test-" + Date.now(),
       invoice_ref: "TEST" + Math.random().toString(36).slice(2, 8).toUpperCase(),
       external_id: "SANDBOX-EXT-001",
-      description: `Tes Ping Webhook Factqris (${event})`,
+      description: `Tes Ping Webhook FALYZX (${event})`,
       customer_name: "Developer Sandbox",
       amount_base: 50000,
       amount_final: 50284,

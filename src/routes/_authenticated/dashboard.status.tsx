@@ -69,7 +69,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/status")({
   head: () => ({
     meta: [
-      { title: "Pusat Kontrol Status & Insiden — QRIS Joy Gateway" },
+      { title: "Pusat Kontrol Status & Insiden — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -86,7 +86,7 @@ const SERVICE_OPTIONS: Array<{ id: MonitoredServiceId; name: string }> = [
   { id: "database", name: "Database PostgreSQL" },
   { id: "webhook", name: "Webhook Delivery Engine" },
   { id: "telegram", name: "Telegram Bot Integration" },
-  { id: "forwarder", name: "Android Factqris Forwarder" },
+  { id: "forwarder", name: "Android FALYZX Forwarder" },
   { id: "workers", name: "Background Workers & Cron" },
 ];
 
@@ -381,7 +381,7 @@ function DashboardStatusPage() {
             </Badge>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Pemantauan langsung 7 komponen infrastruktur Factqris, penerbitan bulletin insiden, dan
+            Pemantauan langsung 7 komponen infrastruktur FALYZX GATEWAY, penerbitan bulletin insiden, dan
             jadwal pemeliharaan.
           </p>
         </div>
@@ -570,7 +570,7 @@ function DashboardStatusPage() {
                   Publikasi Insiden Baru
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500">
-                  Insiden akan langsung muncul pada Status Page publik Factqris.
+                  Insiden akan langsung muncul pada Status Page publik FALYZX GATEWAY.
                 </DialogDescription>
               </DialogHeader>
 

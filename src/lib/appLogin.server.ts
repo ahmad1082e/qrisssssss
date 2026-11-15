@@ -9,7 +9,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { redactSensitiveLogText } from "@/lib/security.server";
 
 /**
- * Login email + password untuk aplikasi Android (Factqris Forwarder).
+ * Login email + password untuk aplikasi Android (FALYZX Gateway).
  * Setelah kredensial valid, server menerbitkan license key khusus device
  * sehingga user tidak perlu menyalin key secara manual.
  */

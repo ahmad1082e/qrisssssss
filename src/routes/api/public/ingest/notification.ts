@@ -203,7 +203,7 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
 
       /**
        * Modern POST variant with JSON body & Bearer Authentication.
-       * Standard endpoint for Factqris Android Forwarder 2.2+.
+       * Standard endpoint for FALYZX Gateway Android Forwarder 2.2+.
        */
       POST: async ({ request }) => {
         const { readBearerKey } = await import("@/lib/keys.server");

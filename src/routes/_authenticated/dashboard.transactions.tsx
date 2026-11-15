@@ -64,7 +64,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
   head: () => ({
     meta: [
-      { title: "Manajemen Transaksi — QRIS Joy Gateway" },
+      { title: "Manajemen Transaksi — FALYZX GATEWAY" },
       { name: "description", content: "Daftar tagihan invoice, pencarian, dan rekonsiliasi mutasi pembayaran." },
     ],
   }),
@@ -286,7 +286,7 @@ function TransactionsPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `factqris-transaksi-${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute("download", `falyzx-transaksi-${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

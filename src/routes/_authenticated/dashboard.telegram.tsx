@@ -70,7 +70,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/telegram")({
   head: () => ({
     meta: [
-      { title: "Integrasi Bot Telegram — QRIS Joy Gateway" },
+      { title: "Integrasi Bot Telegram — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -464,7 +464,7 @@ function TelegramIntegrationPage() {
                       type="password"
                       value={inputCustomToken}
                       onChange={(e) => setInputCustomToken(e.target.value)}
-                      placeholder="Kosongkan jika memakai bot sistem Factqris"
+                      placeholder="Kosongkan jika memakai bot sistem FALYZX"
                       className="h-9 font-mono text-xs"
                     />
                     <p className="text-[10px] text-slate-400">
@@ -695,7 +695,7 @@ function TelegramIntegrationPage() {
             {templatePreviewTab === "paid" && (
               <div className="space-y-1">
                 <p className="font-bold text-emerald-400">
-                  FACTQRIS GATEWAY — PEMBAYARAN LUNAS TERVERIFIKASI
+                  FALYZX GATEWAY — PEMBAYARAN LUNAS TERVERIFIKASI
                 </p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
@@ -718,7 +718,7 @@ function TelegramIntegrationPage() {
 
             {templatePreviewTab === "created" && (
               <div className="space-y-1">
-                <p className="font-bold text-blue-400">FACTQRIS GATEWAY — TAGIHAN BARU TERBIT</p>
+                <p className="font-bold text-blue-400">FALYZX GATEWAY — TAGIHAN BARU TERBIT</p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
                 </p>
@@ -739,7 +739,7 @@ function TelegramIntegrationPage() {
 
             {templatePreviewTab === "expired" && (
               <div className="space-y-1">
-                <p className="font-bold text-slate-400">FACTQRIS GATEWAY — TAGIHAN KEDALUWARSA</p>
+                <p className="font-bold text-slate-400">FALYZX GATEWAY — TAGIHAN KEDALUWARSA</p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
                 </p>
@@ -759,7 +759,7 @@ function TelegramIntegrationPage() {
             {templatePreviewTab === "webhook" && (
               <div className="space-y-1">
                 <p className="font-bold text-rose-400">
-                  FACTQRIS GATEWAY — PERINGATAN KEGAGALAN WEBHOOK
+                  FALYZX GATEWAY — PERINGATAN KEGAGALAN WEBHOOK
                 </p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
@@ -776,7 +776,7 @@ function TelegramIntegrationPage() {
             {templatePreviewTab === "offline" && (
               <div className="space-y-1">
                 <p className="font-bold text-amber-400">
-                  FACTQRIS GATEWAY — FORWARDER ANDROID OFFLINE
+                  FALYZX GATEWAY — FORWARDER ANDROID OFFLINE
                 </p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
@@ -794,7 +794,7 @@ function TelegramIntegrationPage() {
             {templatePreviewTab === "daily" && (
               <div className="space-y-1">
                 <p className="font-bold text-emerald-400">
-                  FACTQRIS GATEWAY — REKAPITULASI TRANSAKSI HARIAN
+                  FALYZX GATEWAY — REKAPITULASI TRANSAKSI HARIAN
                 </p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>

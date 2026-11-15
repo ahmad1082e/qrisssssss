@@ -65,7 +65,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/reconciliation")({
   head: () => ({
     meta: [
-      { title: "Smart Reconciliation — QRIS Joy Gateway" },
+      { title: "Smart Reconciliation — FALYZX GATEWAY" },
       {
         name: "description",
         content:

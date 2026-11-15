@@ -1,26 +1,37 @@
-# Simple Pay Gateway
+# FALYZX GATEWAY
 
-buatkan website bisa deploy vercel app website paymant gopay merchat qris bisa jadi gateway real gimana
+Platform Pembayaran QRIS Dinamis Otomatis untuk merchant dan pengembang di Indonesia.
+0% komisi transaksi, dana langsung ke rekening pribadi, verifikasi mutasi via Android Forwarder dan Webhook HMAC-SHA256.
 
-This project was built with [Lovable](https://lovable.dev).
+**Live Gateway**: https://falyzxgateway.foxcloud.my.id
 
-**Live app**: https://qris-gateway-joy.lovable.app
+---
 
-## Build with Lovable
+## Fitur Utama
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/38c425e3-6737-46a4-93c7-59f1ff9076ec).
+- **QRIS Dinamis Otomatis**: Generate QRIS dinamis per invoice dengan 3 digit unik untuk identifikasi otomatis.
+- **0% Potongan Komisi**: Uang pembayaran masuk 100% langsung ke rekening atau e-wallet Anda.
+- **FALYZX Gateway APK**: Forwarder notifikasi mutasi cerdas untuk Android (DANA, GoPay, OVO, ShopeePay, BCA, Mandiri, BRI, BNI, Jago, SeaBank, Auralys).
+- **FALYZX Intelligence**: Asisten AI terintegrasi untuk analitik performa transaksi bisnis merchant.
+- **Bot Telegram**: Notifikasi mutasi instan dan pembuatan invoice otomatis melalui Telegram (`@lyxegatewaybot`).
+- **REST API & Webhook HMAC-SHA256**: Integrasi mudah dengan sistem kasir, bot WhatsApp, dan website e-commerce.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+---
 
-## Development
+## Pengembangan Lokal
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Pastikan Node.js (>= 20) telah terpasang:
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+# Pasang dependensi
+npm install
+
+# Jalankan server development
 npm run dev
+
+# Jalankan testing suite
+npm test
+
+# Build untuk server produksi
+npm run build:node
 ```

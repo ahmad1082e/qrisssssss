@@ -28,15 +28,16 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { FalyzxBrand } from "@/components/FalyzxLogo";
 
 export const Route = createFileRoute("/docs")({
   head: () => ({
     meta: [
-      { title: "Dokumentasi API · QRIS Joy Gateway" },
+      { title: "Dokumentasi API · FALYZX GATEWAY" },
       {
         name: "description",
         content:
-          "Dokumentasi API QRIS Joy Gateway: cek saldo, buat invoice QRIS instan, dan pantau status pembayaran lewat endpoint JSON sederhana.",
+          "Dokumentasi API FALYZX GATEWAY: cek saldo, buat invoice QRIS instan, dan pantau status pembayaran lewat endpoint JSON sederhana.",
       },
     ],
   }),
@@ -227,13 +228,7 @@ if data.get("success"):
 
           <div className="flex items-center gap-3">
             <Link to="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
-              <div className="relative grid size-8 place-items-center rounded-xl overflow-hidden shadow-sm shadow-emerald-500/20">
-                <div className="absolute inset-0 bg-gradient-to-br from-emerald-500 to-teal-600" />
-                <QrCode className="relative size-4 text-white stroke-[2.5]" />
-              </div>
-              <span className="text-lg font-bold text-foreground">
-                QRIS Joy<span className="text-emerald-600 dark:text-emerald-400"> Gateway</span>
-              </span>
+              <FalyzxBrand iconSize={30} />
             </Link>
 
             <div className="hidden sm:flex items-center gap-2 ml-4 pl-4 border-l border-border">
@@ -265,13 +260,13 @@ if data.get("success"):
               </span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Integrasikan pembayaran Factqris Gateway / Cloud Pay ke website atau bot Anda.
+              Integrasikan pembayaran FALYZX GATEWAY ke website atau bot Anda.
             </p>
           </div>
         </div>
 
         <p className="mt-5 text-sm sm:text-base leading-relaxed text-muted-foreground">
-          Factqris Gateway menyediakan REST API sederhana berbasis <strong className="text-foreground">HTTP GET &amp; POST</strong> dengan autentikasi API key. Semua endpoint merespon dalam format{" "}
+          FALYZX GATEWAY menyediakan REST API sederhana berbasis <strong className="text-foreground">HTTP GET &amp; POST</strong> dengan autentikasi API key. Semua endpoint merespon dalam format{" "}
           <span className="font-mono text-xs sm:text-sm rounded bg-muted px-1.5 py-0.5 border border-border text-foreground font-semibold">
             application/json
           </span>{" "}
@@ -366,7 +361,7 @@ if data.get("success"):
             </div>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Mengembalikan saldo terkini akun Factqris / Cloud Pay Anda dalam format JSON. Gunakan untuk memantau saldo secara real-time dari sistem Anda sendiri.
+              Mengembalikan saldo terkini akun FALYZX GATEWAY Anda dalam format JSON. Gunakan untuk memantau saldo secara real-time dari sistem Anda sendiri.
             </p>
 
             {/* Request block with multi-lang tabs */}
@@ -930,7 +925,7 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
       {/* ── FOOTER ── */}
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
         <div className="mx-auto max-w-4xl px-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>&copy; {new Date().getFullYear()} QRIS Joy Gateway &middot; Cloud Pay Integration</p>
+          <p>&copy; {new Date().getFullYear()} FALYZX GATEWAY &middot; Cloud Pay Integration</p>
           <div className="flex items-center gap-4">
             <Link to="/docs" className="hover:text-foreground">Docs API</Link>
             <Link to="/auth" className="hover:text-foreground">Masuk</Link>

@@ -121,7 +121,7 @@ object NotificationDiagnostics {
         OfflineQueue.recordDiagnosticEvent(
             context = context,
             packageName = context.packageName,
-            appName = "Factqris Self-Test",
+            appName = "FALYZX Self-Test",
             outcome = Outcome.RECEIVED,
             reasonCode = "LISTENER_TEST_OK",
             detail = "Test listener diterima (${latency}ms): $detail"
@@ -365,8 +365,8 @@ object NotificationDiagnostics {
                 RootCauseIssue(
                     severity = "CRITICAL",
                     title = "Izin Akses Notifikasi Mati",
-                    description = "Sistem Android belum memberi izin Notification Listener kepada Factqris Forwarder.",
-                    actionHint = "Tekan 'Buka Pengaturan Akses Notifikasi' dan aktifkan Factqris Forwarder."
+                    description = "Sistem Android belum memberi izin Notification Listener kepada FALYZX Gateway.",
+                    actionHint = "Tekan 'Buka Pengaturan Akses Notifikasi' dan aktifkan FALYZX Gateway."
                 )
             )
         } else if (!snap.listenerConnected) {

@@ -1,4 +1,4 @@
-// In-memory sliding window rate limiter for Factqris API
+// In-memory sliding window rate limiter for FALYZX GATEWAY API
 type RateLimitRecord = {
   tokens: number;
   lastRefill: number;

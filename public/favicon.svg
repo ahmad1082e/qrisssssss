@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <rect width="1024" height="1024" rx="220" fill="#0A0F1D"/>
+  <g id="falyzx-symbol">
+    <!-- Top Wing (White) -->
+    <path d="M428 296 C364 308 304 360 264 520 L388 410 L764 296 L686 410 L418 410 C398 410 380 405 388 410 Z" fill="#FFFFFF"/>
+    <path d="M420 296 L764 296 L684 412 L388 412 L264 520 C280 435 340 310 420 296 Z" fill="#FFFFFF"/>
+    <!-- Fold / Inner Shadow (Deep Royal Blue) -->
+    <path d="M264 520 L388 412 L452 426 L348 584 Z" fill="#0048CE"/>
+    <!-- Lower Bar & Slanted Stem (Electric Blue) -->
+    <path d="M410 478 L700 478 C715 478 722 488 720 502 C716 525 700 558 676 558 L460 558 L374 728 L280 728 L348 584 L410 478 Z" fill="#007BFF"/>
+  </g>
+</svg>

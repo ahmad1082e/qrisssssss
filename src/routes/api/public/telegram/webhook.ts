@@ -88,7 +88,7 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
               }
             } else {
               await reply(
-                `<b>Halo! Ini adalah Bot Notifikasi Factqris Gateway.</b>\n\n` +
+                `<b>Halo! Ini adalah Bot Notifikasi FALYZX GATEWAY.</b>\n\n` +
                   `Chat ID Anda: <code>${chatId}</code>\n\n` +
                   `Untuk menghubungkan notifikasi toko ke bot ini:\n` +
                   `1. Buka dashboard web menu <b>Integrasi Bot Telegram</b>\n` +

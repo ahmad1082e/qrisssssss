@@ -151,4 +151,17 @@ class NotificationParserAndWhitelistTest {
         assertEquals(NotificationCategory.REGULAR_NOTIFICATION, parsedPromo.category)
         assertFalse(parsedPromo.isPaymentCandidate)
     }
+
+    @Test
+    fun `8_auralys_notification_parses_payment_and_whitelisted`() {
+        val auralysFields = RawNotificationFields(
+            title = "Auralys",
+            bigText = "Pembayaran QRIS berhasil diterima Rp 50.000 dari pelanggan INV998822"
+        )
+        val parsed = ModularPaymentParser.process("com.auralyst.app", auralysFields)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsed.category)
+        assertEquals(50000L, parsed.parsedAmount)
+        assertEquals("INV998822", parsed.transactionRef)
+        assertEquals("AuralysParser", parsed.parserName)
+    }
 }

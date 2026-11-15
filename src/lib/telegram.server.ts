@@ -112,7 +112,7 @@ export function formatInvoiceCreatedMessage(
   },
 ): string {
   return [
-    `<b>FACTQRIS GATEWAY — TAGIHAN BARU TERBIT</b>`,
+    `<b>FALYZX GATEWAY — TAGIHAN BARU TERBIT</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Invoice ID: <code>${escapeHtml(invoice.invoiceRef)}</code>`,
     `Nominal Tagihan: <b>${formatIDR(invoice.amountFinal)}</b>`,
@@ -137,7 +137,7 @@ export function formatPaymentVerifiedMessage(
   },
 ): string {
   return [
-    `<b>FACTQRIS GATEWAY — PEMBAYARAN LUNAS TERVERIFIKASI</b>`,
+    `<b>FALYZX GATEWAY — PEMBAYARAN LUNAS TERVERIFIKASI</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Invoice ID: <code>${escapeHtml(invoice.invoiceRef)}</code>`,
     `Total Dana Masuk: <b>${formatIDR(invoice.amountFinal)}</b>`,
@@ -155,7 +155,7 @@ export function formatInvoiceExpiredMessage(
   invoice: { invoiceRef: string; amountFinal: number },
 ): string {
   return [
-    `<b>FACTQRIS GATEWAY — TAGIHAN KEDALUWARSA</b>`,
+    `<b>FALYZX GATEWAY — TAGIHAN KEDALUWARSA</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Invoice ID: <code>${escapeHtml(invoice.invoiceRef)}</code>`,
     `Nominal: ${formatIDR(invoice.amountFinal)}`,
@@ -169,7 +169,7 @@ export function formatWebhookFailedMessage(
   details: { invoiceRef: string; targetUrl: string; attempt: number; error: string },
 ): string {
   return [
-    `<b>FACTQRIS GATEWAY — PERINGATAN KEGAGALAN WEBHOOK</b>`,
+    `<b>FALYZX GATEWAY — PERINGATAN KEGAGALAN WEBHOOK</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Invoice Ref: <code>${escapeHtml(details.invoiceRef)}</code>`,
     `Target URL: <code>${escapeHtml(details.targetUrl)}</code>`,
@@ -184,7 +184,7 @@ export function formatDeviceOfflineMessage(
   details: { deviceName: string; lastSeenMinutes: number },
 ): string {
   return [
-    `<b>FACTQRIS GATEWAY — FORWARDER ANDROID OFFLINE</b>`,
+    `<b>FALYZX GATEWAY — FORWARDER ANDROID OFFLINE</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Perangkat: <b>${escapeHtml(details.deviceName)}</b>`,
     `Status: Tidak ada sinyal detak jantung selama ${details.lastSeenMinutes} menit.`,
@@ -197,7 +197,7 @@ export function formatApiErrorMessage(
   details: { endpoint: string; errorMessage: string },
 ): string {
   return [
-    `<b>FACTQRIS GATEWAY — PERINGATAN ERROR API</b>`,
+    `<b>FALYZX GATEWAY — PERINGATAN ERROR API</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Endpoint: <code>${escapeHtml(details.endpoint)}</code>`,
     `Pesan Kesalahan: <code>${escapeHtml(details.errorMessage.slice(0, 200))}</code>`,
@@ -216,7 +216,7 @@ export function formatDailySummaryMessage(
   },
 ): string {
   return [
-    `<b>FACTQRIS GATEWAY — REKAPITULASI TRANSAKSI HARIAN</b>`,
+    `<b>FALYZX GATEWAY — REKAPITULASI TRANSAKSI HARIAN</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Periode: <b>${escapeHtml(summary.date)}</b>`,
     `Omset Terverifikasi: <b>${formatIDR(summary.totalRevenue)}</b>`,
@@ -228,17 +228,17 @@ export function formatDailySummaryMessage(
 
 export function formatVerificationCodeMessage(storeName: string, code: string): string {
   return [
-    `<b>FACTQRIS GATEWAY — VERIFIKASI CHAT TELEGRAM</b>`,
+    `<b>FALYZX GATEWAY — VERIFIKASI CHAT TELEGRAM</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Kode Verifikasi Anda: <code>${code}</code>`,
     `Masa Berlaku: 10 menit`,
-    `Masukkan kode ini pada Dashboard Factqris untuk memverifikasi kepemilikan chat dan mengaktifkan notifikasi transaksi.`,
+    `Masukkan kode ini pada Dashboard FALYZX GATEWAY untuk memverifikasi kepemilikan chat dan mengaktifkan notifikasi transaksi.`,
   ].join("\n");
 }
 
 export function formatTestNotificationMessage(storeName: string): string {
   return [
-    `<b>FACTQRIS GATEWAY — UJI COBA NOTIFIKASI BERHASIL</b>`,
+    `<b>FALYZX GATEWAY — UJI COBA NOTIFIKASI BERHASIL</b>`,
     `Toko: <b>${escapeHtml(storeName)}</b>`,
     `Waktu Pengiriman: ${formatDateTime(new Date().toISOString())}`,
     `Status Saluran: <b>Terhubung dan Siap Menerima Notifikasi</b>`,

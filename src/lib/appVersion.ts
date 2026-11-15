@@ -1,6 +1,6 @@
 /**
  * Single source of truth untuk versi rilis.
- * Web dan APK Factqris Forwarder memakai nomor yang sama supaya merchant tahu
+ * Web dan APK FALYZX Gateway memakai nomor yang sama supaya merchant tahu
  * APK mana yang cocok dengan license key / server yang sedang berjalan.
  *
  * Kalau versi ini dinaikkan, naikkan juga di android-app/app/build.gradle.kts

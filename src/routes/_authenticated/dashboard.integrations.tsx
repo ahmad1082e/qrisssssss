@@ -77,11 +77,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/integrations")({
   head: () => ({
     meta: [
-      { title: "Developer Portal — QRIS Joy Gateway" },
+      { title: "Developer Portal — FALYZX GATEWAY" },
       {
         name: "description",
         content:
-          "Portal developer profesional QRIS Joy: kelola API key, API Playground interaktif, webhook callback, dan statistik rate limit.",
+          "Portal developer profesional FALYZX GATEWAY: kelola API key, API Playground interaktif, webhook callback, dan statistik rate limit.",
       },
     ],
   }),
@@ -215,7 +215,7 @@ function DeveloperPortalPage() {
   const [playgroundHistory, setPlaygroundHistory] = useState<PlaygroundHistoryItem[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("factqris_playground_history");
+        const stored = localStorage.getItem("falyzx_playground_history") || localStorage.getItem("factqris_playground_history");
         if (stored) return JSON.parse(stored) as PlaygroundHistoryItem[];
       } catch {}
     }
@@ -266,7 +266,7 @@ function DeveloperPortalPage() {
     setPlaygroundHistory(updated);
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem("factqris_playground_history", JSON.stringify(updated));
+        localStorage.setItem("falyzx_playground_history", JSON.stringify(updated));
       } catch {}
     }
   }
@@ -696,7 +696,7 @@ func main() {
                 <span>Penyimpanan Hash SHA-256</span>
               </div>
               <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-[11px]">
-                Server Factqris hanya menyimpan nilai hash satu arah (SHA-256) dari kunci API Anda.
+                Server FALYZX Gateway hanya menyimpan nilai hash satu arah (SHA-256) dari kunci API Anda.
                 Kunci rahasia plaintext tidak pernah disimpan di database production, sehingga aman
                 dari kebocoran kredensial.
               </p>
@@ -1032,6 +1032,7 @@ func main() {
                   onClick={() => {
                     setPlaygroundHistory([]);
                     try {
+                      localStorage.removeItem("falyzx_playground_history");
                       localStorage.removeItem("factqris_playground_history");
                     } catch {}
                     toast.success("Riwayat playground dibersihkan.");
@@ -1130,7 +1131,7 @@ func main() {
                 </CardTitle>
               </div>
               <CardDescription className="text-xs text-slate-500">
-                Server Factqris akan memicu HTTP POST ke endpoint toko Anda begitu pembayaran lunas
+                Server FALYZX Gateway akan memicu HTTP POST ke endpoint toko Anda begitu pembayaran lunas
                 terverifikasi.
               </CardDescription>
             </CardHeader>
@@ -1148,7 +1149,7 @@ func main() {
                     id="webhookUrl"
                     value={webhookUrl}
                     onChange={(e) => setWebhookUrl(e.target.value)}
-                    placeholder="https://toko-anda.com/api/payment/factqris-webhook"
+                    placeholder="https://toko-anda.com/api/payment/falyzx-webhook"
                     className="text-xs font-mono h-9"
                   />
                   <Button

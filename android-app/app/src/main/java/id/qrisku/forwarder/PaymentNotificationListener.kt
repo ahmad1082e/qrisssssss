@@ -177,7 +177,9 @@ class PaymentNotificationListener : NotificationListenerService() {
         // Tangani sinyal Self-Test dari Diagnostic Center terlebih dahulu sebelum whitelist/filter
         if (pkg.equals(packageName, ignoreCase = true)) {
             val testParsed = NotificationExtractor.extract(this, sbn)
-            if (testParsed.rawCombinedText.contains("[FACTQRIS_LISTENER_TEST]")) {
+            if (testParsed.rawCombinedText.contains("[FACTQRIS_LISTENER_TEST]") ||
+                testParsed.rawCombinedText.contains("[FALYZX_LISTENER_TEST]")
+            ) {
                 NotificationDiagnostics.notifySelfTestArrived(
                     applicationContext,
                     testParsed.metadataSummary

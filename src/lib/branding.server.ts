@@ -15,7 +15,7 @@ export const DEFAULT_BRANDING: CheckoutBranding = {
   brandColor: "#10B981",
   checkoutHeadline: "Selesaikan Pembayaran Anda",
   paymentDescription: "Transfer nominal tepat sesuai total tagihan agar pembayaran terverifikasi otomatis.",
-  footerText: "Infrastruktur pembayaran diproses aman oleh QRIS Joy Gateway",
+  footerText: "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY",
   supportContact: "Butuh bantuan? Hubungi WhatsApp Layanan Pelanggan Toko",
 };
 

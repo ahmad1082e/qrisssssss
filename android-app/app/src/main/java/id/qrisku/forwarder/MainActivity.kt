@@ -45,7 +45,7 @@ import java.util.UUID
 import kotlin.concurrent.thread
 
 /**
- * Main Dashboard Factqris Forwarder.
+ * Main Dashboard FALYZX Gateway.
  * Mengelola navigasi 5 tab (Dashboard, Riwayat, Aplikasi, Diagnostik, Pengaturan),
  * pemantauan status layanan real-time, whitelist aplikasi pembayaran, serta manajemen API Key aman.
  */
@@ -1042,7 +1042,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             .setMessage(
                 "Sistem Android OEM tertentu membatasi proses latar belakang untuk menghemat baterai.\n\n" +
                     "Agar NotificationListenerService tetap berjalan stabil:\n" +
-                    "1. Pengaturan > Aplikasi > Factqris Forwarder > Baterai > Pilih 'Tidak Dibatasi (Unrestricted)'.\n" +
+                    "1. Pengaturan > Aplikasi > FALYZX Gateway > Baterai > Pilih 'Tidak Dibatasi (Unrestricted)'.\n" +
                     "2. Xiaomi / POCO / Redmi: Aktifkan 'Mulai Otomatis (Autostart)' dan kunci di Recent Apps.\n" +
                     "3. Oppo / Realme / Vivo: Izinkan 'Auto-launch' & 'Jalan di Latar Belakang'.\n" +
                     "4. Samsung: Keluarkan aplikasi dari daftar 'Sleeping Apps'."
@@ -1146,7 +1146,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnToggleRevealLicenseKey.text = if (isLicenseRevealed) "Sembunyikan" else "Lihat"
         settingsUrlInput.setText(Prefs.getBaseUrl(this))
         switchKeepScreenOn.isChecked = Prefs.isKeepScreenOn(this)
-        settingsAppVersionText.text = "Factqris Forwarder ${DeviceManager.getAppVersion(this)}"
+        settingsAppVersionText.text = "FALYZX Gateway ${DeviceManager.getAppVersion(this)}"
     }
 
     /**

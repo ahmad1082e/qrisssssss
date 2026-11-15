@@ -100,7 +100,7 @@ const SERVICE_METADATA: Record<
     baseLatency: 120,
   },
   forwarder: {
-    name: "Android Factqris Forwarder",
+    name: "Android FALYZX Forwarder",
     description: "Konektivitas daemon notifikasi mutasi dari perangkat merchant.",
     baseLatency: 55,
   },
@@ -117,7 +117,7 @@ let incidentsStore: SystemIncident[] = [
     id: "inc_sample_1",
     title: "Latensi Singkat pada Verifikasi Mutasi Bank BCA",
     serviceId: "forwarder",
-    serviceName: "Android Factqris Forwarder",
+    serviceName: "Android FALYZX Forwarder",
     severity: "MINOR",
     status: "RESOLVED",
     createdAt: new Date(Date.now() - 48 * 3600_000).toISOString(),

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FactqrisForwarder"
+rootProject.name = "FalyzxGateway"
 include(":app")

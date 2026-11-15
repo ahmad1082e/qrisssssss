@@ -39,6 +39,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FalyzxBrand } from "@/components/FalyzxLogo";
 import { getPublicSystemStatus } from "@/lib/dashboard.functions";
 import { formatDateTime } from "@/lib/format";
 import type { IncidentStatus, MonitoredServiceId, ServiceStatus } from "@/lib/monitoring.server";
@@ -47,11 +48,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/status")({
   head: () => ({
     meta: [
-      { title: "Status Sistem & Layanan — QRIS Joy Gateway" },
+      { title: "Status Sistem & Layanan — FALYZX GATEWAY" },
       {
         name: "description",
         content:
-          "Status operasional real-time, persentase uptime 90 hari, latensi respon API, dan riwayat pemeliharaan QRIS Joy Gateway.",
+          "Status operasional real-time, persentase uptime 90 hari, latensi respon API, dan riwayat pemeliharaan FALYZX GATEWAY.",
       },
     ],
   }),
@@ -88,12 +89,7 @@ function PublicStatusPage() {
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2 group">
-              <div className="size-7 rounded-lg bg-[#101828] dark:bg-emerald-600 flex items-center justify-center text-white font-bold text-xs shadow-xs">
-                QJ
-              </div>
-              <span className="font-bold text-base tracking-tight text-slate-900 dark:text-white">
-                QRIS Joy
-              </span>
+              <FalyzxBrand iconSize={28} showBadge={false} />
             </Link>
             <span className="text-slate-300 dark:text-slate-700">/</span>
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -572,7 +568,7 @@ function PublicStatusPage() {
         {/* Public Footer */}
         <footer className="pt-6 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400 space-y-1">
           <div>
-            Factqris Gateway Status • Diperbarui otomatis setiap 30 detik •{" "}
+            FALYZX GATEWAY Status • Diperbarui otomatis setiap 30 detik •{" "}
             <Link to="/docs" className="hover:text-slate-600 dark:hover:text-slate-200 underline">
               Dokumentasi API
             </Link>{" "}
@@ -581,7 +577,7 @@ function PublicStatusPage() {
               to="/android"
               className="hover:text-slate-600 dark:hover:text-slate-200 underline"
             >
-              Factqris Forwarder
+              FALYZX Forwarder
             </Link>
           </div>
           <div className="text-[11px] text-slate-500">

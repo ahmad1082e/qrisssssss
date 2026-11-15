@@ -78,13 +78,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "QRIS Joy Gateway — Platform Pembayaran QRIS Dinamis Otomatis" },
+      { title: "FALYZX GATEWAY — Platform Pembayaran QRIS Dinamis Otomatis" },
       {
         name: "description",
         content:
           "Ubah QRIS statis jadi pembayaran otomatis: QR dinamis per pesanan, verifikasi lewat notifikasi aplikasi HP, dan webhook real-time.",
       },
-      { property: "og:title", content: "QRIS Joy Gateway — Platform Pembayaran QRIS Dinamis Otomatis" },
+      { property: "og:title", content: "FALYZX GATEWAY — Platform Pembayaran QRIS Dinamis Otomatis" },
       {
         property: "og:description",
         content: "Terima QRIS tanpa potongan gateway. Verifikasi otomatis lewat aplikasi HP, status invoice instan.",
@@ -97,7 +97,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "icon", href: "/favicon.ico", sizes: "any" },
+      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

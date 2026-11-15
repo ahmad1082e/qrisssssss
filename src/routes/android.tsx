@@ -5,17 +5,18 @@ import { APP_VERSION, APP_VERSION_CODE } from "@/lib/appVersion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FalyzxBrand } from "@/components/FalyzxLogo";
 
 export const Route = createFileRoute("/android")({
   head: () => ({
     meta: [
-      { title: "QRIS Joy Forwarder — APK Android Notifikasi Otomatis" },
+      { title: "FALYZX Gateway Forwarder — APK Android Notifikasi Otomatis" },
       {
         name: "description",
         content:
-          "Panduan memasang APK QRIS Joy Forwarder agar notifikasi DANA, GoPay, dan bank otomatis melunasi invoice QRIS.",
+          "Panduan memasang APK FALYZX Gateway Forwarder agar notifikasi DANA, GoPay, dan bank otomatis melunasi invoice QRIS.",
       },
-      { property: "og:title", content: "QRIS Joy Forwarder — APK Android" },
+      { property: "og:title", content: "FALYZX Gateway Forwarder — APK Android" },
       {
         property: "og:description",
         content: "Pasang APK Android untuk konfirmasi pembayaran QRIS otomatis tanpa MacroDroid.",
@@ -41,12 +42,12 @@ const steps = [
   {
     icon: Key,
     title: "3. Hubungkan ke Akun Gateway",
-    body: "Buka aplikasi QRIS Joy Forwarder. Anda dapat langsung menempelkan Kunci Gateway (Instan 1-klik tanpa password), memindai QR Pairing dari Dashboard, atau Login memakai Email & Password akun merchant Anda.",
+    body: "Buka aplikasi FALYZX Gateway. Anda dapat langsung menempelkan Kunci Gateway (Instan 1-klik tanpa password), memindai QR Pairing dari Dashboard, atau Login memakai Email & Password akun merchant Anda.",
   },
   {
     icon: ShieldCheck,
     title: "4. Izinkan Akses Notifikasi",
-    body: "Tap tombol 'Izinkan Akses Notifikasi' di dalam aplikasi Android, lalu aktifkan sakelar izin untuk QRIS Joy Forwarder.",
+    body: "Tap tombol 'Izinkan Akses Notifikasi' di dalam aplikasi Android, lalu aktifkan sakelar izin untuk FALYZX Gateway.",
   },
   {
     icon: TestTube,
@@ -68,12 +69,7 @@ function AndroidPage() {
           <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="size-4" /> Kembali ke Beranda
           </Link>
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-lg bg-[#101828] dark:bg-emerald-500 text-white shadow-xs">
-              <QrCode className="size-4" />
-            </span>
-            <span className="font-semibold text-foreground text-sm tracking-tight">QRIS Joy Gateway</span>
-          </div>
+          <FalyzxBrand iconSize={28} />
         </div>
 
         <div className="space-y-4 text-center max-w-2xl mx-auto">
@@ -81,7 +77,7 @@ function AndroidPage() {
             Aplikasi Pendamping Android
           </span>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl text-foreground">
-            QRIS Joy Forwarder APK
+            FALYZX Gateway Forwarder APK
           </h1>
           <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
             Pengganti MacroDroid atau automasi manual. Aplikasi membaca notifikasi mutasi transaksi dari perbankan dan e-wallet di ponsel merchant secara lokal dan meneruskannya ke gateway server.

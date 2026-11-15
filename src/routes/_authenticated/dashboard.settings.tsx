@@ -54,7 +54,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/settings")({
   head: () => ({
     meta: [
-      { title: "Pengaturan & Branding — QRIS Joy Gateway" },
+      { title: "Pengaturan & Branding — FALYZX GATEWAY" },
       { name: "description", content: "Kelola profil bisnis, preferensi QRIS, custom checkout branding, dan keamanan akun." },
     ],
   }),
@@ -75,7 +75,7 @@ const DEFAULT_BRANDING: CheckoutBranding = {
   brandColor: "#10B981",
   checkoutHeadline: "Selesaikan Pembayaran Anda",
   paymentDescription: "Transfer nominal tepat sesuai total tagihan agar pembayaran terverifikasi otomatis.",
-  footerText: "Infrastruktur pembayaran diproses aman oleh QRIS Joy Gateway",
+  footerText: "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY",
   supportContact: "Butuh bantuan? Hubungi WhatsApp Layanan Pelanggan Toko",
 };
 
@@ -523,7 +523,7 @@ function SettingsPage() {
                       id="brandStoreName"
                       value={storeName}
                       onChange={(e) => setStoreName(e.target.value)}
-                      placeholder="Misal: Joy Digital Store"
+                      placeholder="Misal: FALYZX Digital Store"
                       className="h-9 text-xs"
                       maxLength={80}
                     />
@@ -753,7 +753,7 @@ function SettingsPage() {
                       id="footerText"
                       value={branding.footerText}
                       onChange={(e) => setBranding((prev) => ({ ...prev, footerText: e.target.value }))}
-                      placeholder="Infrastruktur pembayaran diproses aman oleh QRIS Joy Gateway"
+                      placeholder="Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY"
                       className="h-9 text-xs"
                       maxLength={200}
                     />

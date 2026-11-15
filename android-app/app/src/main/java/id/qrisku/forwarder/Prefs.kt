@@ -30,7 +30,7 @@ object Prefs {
     private const val KEY_LAST_PING_MS = "last_ping_ms"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
 
-    const val DEFAULT_BASE_URL = "https://qristest.foxcloud.my.id"
+    const val DEFAULT_BASE_URL = "https://falyzxgateway.foxcloud.my.id"
     const val DEFAULT_PACKAGES =
         "id.dana,com.dana.id,id.dana.bisnis," +
             "com.gojek.app,com.gojek.gopaymerchant,com.gojek.partner,com.gopay.app," +
@@ -41,7 +41,8 @@ object Prefs {
             "id.co.bri.brimo,id.co.bri.merchant," +
             "com.jago.digitalBanking," +
             "src.com.bni,id.co.bni.wondr,id.co.bni.merchant," +
-            "id.co.bankbkeb.seabank,com.bsm.activity2,com.telkom.tracencare"
+            "id.co.bankbkeb.seabank,com.bsm.activity2,com.telkom.tracencare," +
+            "com.auralyst.app,com.auralys.app"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 

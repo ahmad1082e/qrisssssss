@@ -441,7 +441,7 @@ export async function computeJoyIntelligence(
         "Tidak ditemukan anomali atau deviasi abnormal pada transaksi periode ini. Konversi settlement QRIS stabil.",
       metricAffected: "Sistem Transaksi",
       actionableTip:
-        "Pertahankan performa dan pastikan Factqris Forwarder Android terus terhubung.",
+        "Pertahankan performa dan pastikan FALYZX Gateway Forwarder Android terus terhubung.",
     });
   }
 
@@ -504,7 +504,7 @@ export async function computeJoyIntelligence(
 
     executiveSummary = `Pendapatan terverifikasi tercatat sebesar ${formatIDR(currentRevenue)}, ${trendText}. Jam transaksi paling aktif adalah pukul ${peakHourWindow} dengan rata-rata nilai transaksi ${formatIDR(averageOrderValue)}. Rasio keberhasilan pembayaran mencapai ${successRate}%.${pendingCount > 0 ? ` Perhatian: Beberapa invoice (${pendingCount} tagihan) masih menunggu penyelesaian.` : ""}`;
   } else {
-    executiveSummary = `Belum ada pembayaran terverifikasi pada periode ${periodLabel.toLowerCase()}. Sistem Factqris siap memproses tagihan baru melalui QRIS dinamis. Pastikan Factqris Forwarder Android tetap dalam status terhubung.`;
+    executiveSummary = `Belum ada pembayaran terverifikasi pada periode ${periodLabel.toLowerCase()}. Sistem FALYZX GATEWAY siap memproses tagihan baru melalui QRIS dinamis. Pastikan FALYZX Gateway Forwarder Android tetap dalam status terhubung.`;
   }
 
   const quota = getMerchantAiQuota(merchantId);
@@ -569,7 +569,7 @@ export async function askJoyIntelligenceChat(
   if (!quotaCheck.allowed) {
     return {
       reply:
-        "Batas kuota harian analisis Joy Intelligence Anda untuk hari ini telah tercapai (50/50 request). Kuota akan otomatis di-reset pada pukul 00.00 WIB. Hubungi administrator untuk peningkatan tier kuota enterprise.",
+        "Batas kuota harian analisis FALYZX Intelligence Anda untuk hari ini telah tercapai (50/50 request). Kuota akan otomatis di-reset pada pukul 00.00 WIB. Hubungi administrator untuk peningkatan tier kuota enterprise.",
       suggestedFollowUps: [],
       quota: quotaCheck.quota,
     };
@@ -583,7 +583,7 @@ export async function askJoyIntelligenceChat(
   const geminiApiKey = process.env["GEMINI_API_KEY"];
   if (geminiApiKey) {
     try {
-      const prompt = `Anda adalah Joy Intelligence, asisten AI analisis bisnis fintech untuk QRIS Gateway Joy.
+      const prompt = `Anda adalah FALYZX Intelligence, asisten AI analisis bisnis fintech untuk FALYZX GATEWAY.
 Tugas Anda adalah menjawab pertanyaan merchant berdasarkan data faktual transaksi berikut.
 
 DATA TRANSAKSI TEROTORISASI:
@@ -757,7 +757,7 @@ PERTANYAAN MERCHANT:
   } else {
     // Default executive summary response
     reply = [
-      `Berikut ikhtisar analisis **Joy Intelligence** untuk periode **${data.periodLabel}**:`,
+      `Berikut ikhtisar analisis **FALYZX Intelligence** untuk periode **${data.periodLabel}**:`,
       `- **Pendapatan Terverifikasi**: ${formatIDR(data.metrics.currentRevenue)} (${data.metrics.revenueDeltaPct >= 0 ? "+" : ""}${data.metrics.revenueDeltaPct}% vs ${data.comparisonLabel}).`,
       `- **Rasio Keberhasilan Pembayaran**: ${data.metrics.successRate}%.`,
       `- **Jam Transaksi Paling Aktif**: ${data.transactionPatternAnalysis.peakHourWindow}.`,

@@ -34,17 +34,18 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { FalyzxBrand, FalyzxIcon } from "@/components/FalyzxLogo";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "QRIS Joy Gateway — Payment Gateway QRIS Dinamis Otomatis" },
+      { title: "FALYZX GATEWAY — Payment Gateway QRIS Dinamis Otomatis" },
       {
         name: "description",
         content:
           "Payment gateway QRIS dinamis otomatis untuk bisnis dan pengembang. 0% komisi transaksi, dana langsung ke rekening pribadi, verifikasi mutasi via Android Forwarder dan Webhook HMAC-SHA256.",
       },
-      { property: "og:title", content: "QRIS Joy Gateway — Payment Gateway QRIS Dinamis Otomatis" },
+      { property: "og:title", content: "FALYZX GATEWAY — Payment Gateway QRIS Dinamis Otomatis" },
       {
         property: "og:description",
         content:
@@ -113,37 +114,37 @@ const HUE_MAP: Record<string, string> = {
 const COMPARISON = [
   {
     feature: "Biaya Transaksi (MDR)",
-    factqris: "Rp 0 (Tanpa potongan)",
+    falyzx: "Rp 0 (Tanpa potongan)",
     traditional: "0.7% – 1.5% per transaksi",
   },
   {
     feature: "Pencairan Dana (Settlement)",
-    factqris: "Langsung masuk rekening Anda",
+    falyzx: "Langsung masuk rekening Anda",
     traditional: "H+1 hingga H+3 (Ditahan gateway)",
   },
   {
     feature: "Persyaratan Pendaftaran",
-    factqris: "Cukup email & QRIS toko",
+    falyzx: "Cukup email & QRIS toko",
     traditional: "KTP, NPWP, Akta Usaha, Verifikasi Panjang",
   },
   {
     feature: "Batas Saldo Mengendap",
-    factqris: "Rp 0 (Dana langsung di rekening)",
+    falyzx: "Rp 0 (Dana langsung di rekening)",
     traditional: "Min penarikan Rp 50.000 + biaya transfer",
   },
   {
     feature: "Waktu Verifikasi Notifikasi",
-    factqris: "Real-time (Rata-rata < 2 detik)",
+    falyzx: "Real-time (Rata-rata < 2 detik)",
     traditional: "Batch delay 1 – 15 menit",
   },
   {
     feature: "Keamanan Callback Webhook",
-    factqris: "Signature HMAC-SHA256 Bawaan",
+    falyzx: "Signature HMAC-SHA256 Bawaan",
     traditional: "Sebagian hanya IP Whitelist biasa",
   },
   {
     feature: "Lingkungan Uji Coba (Sandbox)",
-    factqris: "Tersedia langsung di dashboard",
+    falyzx: "Tersedia langsung di dashboard",
     traditional: "Harus mengajukan akun sandbox terpisah",
   },
 ];
@@ -182,16 +183,16 @@ const USE_CASES = [
 
 const FAQS = [
   {
-    q: "Apakah Factqris Gateway memerlukan dokumen KTP atau proses KYC manual?",
-    a: "Tidak. Factqris dirancang agar mudah digunakan oleh UMKM dan pengembang tanpa syarat verifikasi dokumen KTP atau NPWP yang rumit. Anda cukup mendaftar dengan email, menambahkan kode QRIS toko yang sudah dimiliki, dan langsung dapat membuat tagihan.",
+    q: "Apakah FALYZX GATEWAY memerlukan dokumen KTP atau proses KYC manual?",
+    a: "Tidak. FALYZX GATEWAY dirancang agar mudah digunakan oleh UMKM dan pengembang tanpa syarat verifikasi dokumen KTP atau NPWP yang rumit. Anda cukup mendaftar dengan email, menambahkan kode QRIS toko yang sudah dimiliki, dan langsung dapat membuat tagihan.",
   },
   {
     q: "Bagaimana cara kerja tanpa potongan komisi (0% MDR)?",
-    a: "Factqris berfungsi sebagai jembatan otomatisasi antara QRIS yang sudah Anda miliki (seperti dari BCA, Mandiri, DANA, GoPay, atau OVO) dengan sistem kasir Anda. Pembeli mentransfer langsung ke rekening Anda, sehingga 100% uang masuk ke rekening pribadi tanpa pemotongan dari kami.",
+    a: "FALYZX GATEWAY berfungsi sebagai jembatan otomatisasi antara QRIS yang sudah Anda miliki (seperti dari BCA, Mandiri, DANA, GoPay, atau OVO) dengan sistem kasir Anda. Pembeli mentransfer langsung ke rekening Anda, sehingga 100% uang masuk ke rekening pribadi tanpa pemotongan dari kami.",
   },
   {
     q: "Apakah aplikasi Android Forwarder aman untuk rekening saya?",
-    a: "Aman. Aplikasi Android Factqris Forwarder tidak pernah meminta username, password, atau PIN perbankan Anda. Aplikasi hanya membaca notifikasi mutasi masuk yang muncul di bar notifikasi sistem Android melalui izin resmi NotificationListenerService.",
+    a: "Aman. Aplikasi Android FALYZX Gateway tidak pernah meminta username, password, atau PIN perbankan Anda. Aplikasi hanya membaca notifikasi mutasi masuk yang muncul di bar notifikasi sistem Android melalui izin resmi NotificationListenerService.",
   },
   {
     q: "Bagaimana sistem mengenali pesanan jika ada pembeli yang mentransfer nominal yang sama?",
@@ -199,11 +200,11 @@ const FAQS = [
   },
   {
     q: "Bagaimana cara kerja Webhook Callback ke website toko saya?",
-    a: "Saat mutasi masuk terkonfirmasi, server Factqris akan mengirimkan HTTP POST request ke URL webhook website Anda berisi data pesanan lengkap serta header signature HMAC-SHA256 untuk memverifikasi keabsahan request.",
+    a: "Saat mutasi masuk terkonfirmasi, server FALYZX GATEWAY akan mengirimkan HTTP POST request ke URL webhook website Anda berisi data pesanan lengkap serta header signature HMAC-SHA256 untuk memverifikasi keabsahan request.",
   },
   {
     q: "Bisakah diintegrasikan ke bot WhatsApp atau sistem kasir custom?",
-    a: "Bisa. Factqris menyediakan REST API JSON standar yang dapat dipanggil dari berbagai bahasa pemrograman seperti PHP, Node.js, Python, atau Go, serta mudah disambungkan ke bot WhatsApp, Telegram, maupun software POS.",
+    a: "Bisa. FALYZX GATEWAY menyediakan REST API JSON standar yang dapat dipanggil dari berbagai bahasa pemrograman seperti PHP, Node.js, Python, atau Go, serta mudah disambungkan ke bot WhatsApp, Telegram, maupun software POS.",
   },
   {
     q: "Apakah tersedia simulator untuk mencoba alur pembayaran sebelum live?",
@@ -305,12 +306,7 @@ function LandingPage() {
       <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="grid size-8 place-items-center rounded-lg bg-[#101828] dark:bg-emerald-600 text-white shadow-xs">
-              <QrCode className="size-4.5 stroke-[2.2]" />
-            </div>
-            <span className="font-display text-base font-bold tracking-tight text-foreground">
-              QRIS Joy<span className="text-emerald-600 dark:text-emerald-400"> Gateway</span>
-            </span>
+            <FalyzxBrand iconSize={32} />
           </Link>
 
           <nav className="hidden items-center gap-5 text-xs font-semibold text-muted-foreground lg:flex">
@@ -616,7 +612,7 @@ function LandingPage() {
                 <div className="p-4 sm:p-5 space-y-3.5">
                   <div className="rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs text-slate-300 space-y-3">
                     <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                      <span className="text-emerald-400 font-semibold">POST /api/factqris-webhook</span>
+                      <span className="text-emerald-400 font-semibold">POST /api/falyzx-webhook</span>
                       <span className="text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded text-[10px] font-semibold">
                         200 OK ({simulatedLatency}ms)
                       </span>
@@ -624,8 +620,8 @@ function LandingPage() {
 
                     <div className="space-y-1 text-[11px]">
                       <p className="text-slate-400 font-semibold uppercase text-[10px]">Headers:</p>
-                      <p><span className="text-amber-300">X-Factqris-Signature:</span> sha256=9b82f10d4c82...</p>
-                      <p><span className="text-amber-300">X-Factqris-Event:</span> invoice.paid</p>
+                      <p><span className="text-amber-300">X-Falyzx-Signature:</span> sha256=9b82f10d4c82...</p>
+                      <p><span className="text-amber-300">X-Falyzx-Event:</span> invoice.paid</p>
                       <p><span className="text-amber-300">Content-Type:</span> application/json</p>
                     </div>
 
@@ -909,7 +905,7 @@ function LandingPage() {
               Berapa Biaya yang Bisa Anda Hemat?
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Gateway konvensional memotong 0.7% MDR per transaksi ditambah biaya penarikan. Bandingkan selisihnya dengan Factqris.
+              Gateway konvensional memotong 0.7% MDR per transaksi ditambah biaya penarikan. Bandingkan selisihnya dengan FALYZX GATEWAY.
             </p>
           </div>
 
@@ -969,7 +965,7 @@ function LandingPage() {
                 </div>
 
                 <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Factqris Gateway (0% MDR)</p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">FALYZX GATEWAY (0% MDR)</p>
                   <p className="font-display text-base font-bold text-emerald-700 dark:text-emerald-300 mt-1">
                     Rp 0 (Tanpa Potongan)
                   </p>
@@ -1037,9 +1033,9 @@ function LandingPage() {
               PERBANDINGAN
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">
-              Factqris vs Gateway Tradisional
+              FALYZX GATEWAY vs Gateway Tradisional
             </h2>
-            <p className="mt-2 text-sm text-muted-foreground">Perbedaan utama antara Factqris Gateway dengan gateway pembayaran biasa.</p>
+            <p className="mt-2 text-sm text-muted-foreground">Perbedaan utama antara FALYZX GATEWAY dengan gateway pembayaran biasa.</p>
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-xs">
@@ -1048,7 +1044,7 @@ function LandingPage() {
                 <tr className="border-b border-border bg-muted/40">
                   <th className="py-3.5 px-5 font-semibold text-muted-foreground uppercase">Fitur Layanan</th>
                   <th className="py-3.5 px-5 font-semibold text-emerald-600 dark:text-emerald-400 uppercase bg-emerald-500/5">
-                    Factqris Gateway
+                    FALYZX GATEWAY
                   </th>
                   <th className="py-3.5 px-5 font-semibold text-muted-foreground uppercase">Gateway Konvensional</th>
                 </tr>
@@ -1060,7 +1056,7 @@ function LandingPage() {
                     <td className="py-3 px-5 font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/4">
                       <span className="flex items-center gap-1.5">
                         <Check className="size-3.5 shrink-0 stroke-[3] text-emerald-500" />
-                        {row.factqris}
+                        {row.falyzx}
                       </span>
                     </td>
                     <td className="py-3 px-5 text-muted-foreground">{row.traditional}</td>
@@ -1083,7 +1079,7 @@ function LandingPage() {
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-foreground">Pertanyaan Umum (FAQ)</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Informasi mengenai aktivasi, keamanan, dan integrasi Factqris Gateway.
+              Informasi mengenai aktivasi, keamanan, dan integrasi FALYZX GATEWAY.
             </p>
           </div>
 
@@ -1128,7 +1124,7 @@ function LandingPage() {
                 Mulai Otomasi Pembayaran QRIS Toko Anda
               </h2>
               <p className="text-sm text-muted-foreground mb-6 max-w-lg mx-auto leading-relaxed">
-                Gunakan Factqris untuk memproses transaksi secara otomatis langsung ke rekening Anda tanpa potongan komisi.
+                Gunakan FALYZX GATEWAY untuk memproses transaksi secara otomatis langsung ke rekening Anda tanpa potongan komisi.
               </p>
               <div className="flex flex-wrap justify-center gap-3">
                 <Button asChild size="lg" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-6 h-10 text-xs font-semibold shadow-sm transition-all">
@@ -1150,10 +1146,7 @@ function LandingPage() {
             {/* Brand column */}
             <div>
               <Link to="/" className="flex items-center gap-2 mb-2.5">
-                <div className="grid size-7 place-items-center rounded-lg bg-[#101828] dark:bg-emerald-600 text-white shadow-2xs">
-                  <QrCode className="size-3.5 stroke-[2.2]" />
-                </div>
-                <span className="font-display font-bold text-foreground text-sm">QRIS Joy Gateway</span>
+                <FalyzxBrand iconSize={28} />
               </Link>
               <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mb-3.5">
                 Platform pembayaran QRIS dinamis otomatis untuk merchant dan pengembang di Indonesia. 0% komisi transaksi, dana langsung ke rekening pribadi.
@@ -1232,7 +1225,7 @@ function LandingPage() {
           </div>
 
           <div className="mt-8 pt-5 border-t border-border flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground">
-            <p>© {new Date().getFullYear()} QRIS Joy Gateway. Platform Pembayaran QRIS Dinamis Otomatis.</p>
+            <p>© {new Date().getFullYear()} FALYZX GATEWAY. Platform Pembayaran QRIS Dinamis Otomatis.</p>
             <div className="flex items-center gap-2.5 text-[11px]">
               <span className="flex items-center gap-1">
                 <Lock className="size-3 text-emerald-500" />

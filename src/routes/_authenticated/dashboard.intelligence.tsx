@@ -56,7 +56,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/intelligence")({
   head: () => ({
     meta: [
-      { title: "Joy Intelligence AI — QRIS Joy Gateway" },
+      { title: "FALYZX Intelligence AI — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -88,7 +88,7 @@ function JoyIntelligencePage() {
     {
       id: "welcome-1",
       sender: "ai",
-      text: "Halo, saya Joy Intelligence. Saya menganalisis performa pembayaran dan mutasi QRIS Anda secara riil. Silakan pilih pertanyaan cepat di bawah atau ketik pertanyaan spesifik mengenai pendapatan, jam aktif, dan anomali transaksi.",
+      text: "Halo, saya FALYZX Intelligence. Saya menganalisis performa pembayaran dan mutasi QRIS Anda secara riil. Silakan pilih pertanyaan cepat di bawah atau ketik pertanyaan spesifik mengenai pendapatan, jam aktif, dan anomali transaksi.",
       timestamp: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
       suggestedFollowUps: [
         "Ringkas performa transaksi periode ini",
@@ -135,7 +135,7 @@ function JoyIntelligencePage() {
       void queryClient.invalidateQueries({ queryKey: ["joy-intelligence", timeframe] });
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Gagal memproses pertanyaan Joy Intelligence.");
+      toast.error(err.message || "Gagal memproses pertanyaan FALYZX Intelligence.");
     },
   });
 
@@ -175,7 +175,7 @@ function JoyIntelligencePage() {
               <Sparkles className="size-4.5" />
             </div>
             <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Joy Intelligence AI
+              FALYZX Intelligence AI
             </h1>
             <Badge
               variant="outline"
@@ -827,7 +827,7 @@ function JoyIntelligencePage() {
               </div>
               <div>
                 <CardTitle className="text-sm md:text-base font-semibold text-slate-900 dark:text-white">
-                  Tanya Joy Intelligence Assistant
+                  Tanya FALYZX Intelligence Assistant
                 </CardTitle>
                 <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
                   Eksplorasi data transaksi spesifik melalui antarmuka tanya-jawab cerdas
@@ -942,7 +942,7 @@ function JoyIntelligencePage() {
                 </div>
                 <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/60 text-xs text-slate-500 flex items-center gap-2">
                   <span className="size-1.5 rounded-full bg-emerald-500 animate-ping" />
-                  Joy Intelligence sedang menganalisis mutasi transaksi Anda...
+                  FALYZX Intelligence sedang menganalisis mutasi transaksi Anda...
                 </div>
               </div>
             )}
@@ -977,7 +977,7 @@ function JoyIntelligencePage() {
             <span>
               Analisis bersifat <em>read-only</em> dan menggunakan otorisasi data akun Anda sendiri.
             </span>
-            <span>Joy Intelligence AI Model v2.1</span>
+            <span>FALYZX Intelligence AI Model v2.1</span>
           </div>
         </CardContent>
       </Card>

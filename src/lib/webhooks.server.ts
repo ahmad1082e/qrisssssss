@@ -78,6 +78,8 @@ export async function deliverInvoiceWebhook(
           "x-signature": `sha256=${signature}`,
           "x-signature-timestamp": timestamp,
           "x-event": event,
+          "x-falyzx-signature": signature,
+          "x-falyzx-event": event,
           "x-factqris-signature": signature,
           "x-factqris-event": event,
           "x-casaku-signature": signature,

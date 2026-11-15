@@ -397,6 +397,32 @@ class DiagnosticActivity : AppCompatActivity() {
                 setTextColor(getColor(R.color.color_text_secondary))
             }
 
+            if (ev.reasonCode == NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED && ev.packageName.isNotBlank()) {
+                val actionTv = TextView(this).apply {
+                    text = "➜ Ketuk untuk tambahkan '${ev.packageName}' ke Whitelist"
+                    textSize = 11f
+                    setTypeface(null, Typeface.BOLD)
+                    setTextColor(getColor(R.color.color_emerald_text))
+                    setPadding(0, 4, 0, 4)
+                }
+                row.addView(actionTv)
+                row.isClickable = true
+                row.isFocusable = true
+                row.setBackgroundResource(R.drawable.bg_card_surface)
+                row.setOnClickListener {
+                    AlertDialog.Builder(this)
+                        .setTitle("Izinkan Package Notifikasi")
+                        .setMessage("Package '${ev.packageName}' (${ev.appName}) ditolak karena belum ada di Whitelist.\n\nTambahkan package ini ke Whitelist agar notifikasinya diproses?")
+                        .setPositiveButton("Tambahkan ke Whitelist") { _, _ ->
+                            val added = Prefs.addPackage(this, ev.packageName)
+                            toast(if (added) "Package '${ev.packageName}' berhasil diizinkan!" else "Package sudah ada di Whitelist.")
+                            renderDiagnostics()
+                        }
+                        .setNegativeButton("Batal", null)
+                        .show()
+                }
+            }
+
             val divider = View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
                     topMargin = 10
@@ -442,12 +468,12 @@ class DiagnosticActivity : AppCompatActivity() {
         ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = false)
 
         try {
-            val channelId = "factqris_test_channel"
+            val channelId = "falyzx_test_channel"
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val ch = NotificationChannel(
                     channelId,
-                    "Diagnostik Listener",
+                    "Diagnostik Listener FALYZX",
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
                 nm.createNotificationChannel(ch)
@@ -455,8 +481,8 @@ class DiagnosticActivity : AppCompatActivity() {
 
             val notif = NotificationCompat.Builder(this, channelId)
                 .setSmallIcon(R.mipmap.ic_launcher_round)
-                .setContentTitle("Factqris Listener Test")
-                .setContentText("[FACTQRIS_LISTENER_TEST] Pengujian deteksi NotificationListenerService")
+                .setContentTitle("FALYZX Listener Test")
+                .setContentText("[FALYZX_LISTENER_TEST] Pengujian deteksi NotificationListenerService FALYZX")
                 .setAutoCancel(true)
                 .build()
 
