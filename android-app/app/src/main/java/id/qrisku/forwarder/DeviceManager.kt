@@ -63,14 +63,12 @@ object DeviceManager {
         return "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
     }
 
-    fun getAppVersion(): String = "v2.3.0"
-
     fun getAppVersion(context: Context): String {
         return try {
-            val ver = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.3.0"
+            val ver = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.3.2"
             if (ver.startsWith("v")) ver else "v$ver"
         } catch (_: Exception) {
-            "v2.3.0"
+            "v2.3.2"
         }
     }
 
@@ -158,10 +156,9 @@ object DeviceManager {
                     .header("Authorization", "Bearer $license")
                     .header("X-License-Key", license)
                     .header("X-Correlation-Id", corrId)
-                    .header("User-Agent", "Factqris-Forwarder-Android/$appVersion")
+                    .header("User-Agent", "Falyzx-Forwarder/$appVersion")
                     .header("X-Device-Id", deviceId)
                     .header("Content-Type", "application/json")
-                    .header("Bypassed-Tunnel-Reminder", "true")
                     .build()
 
                 ApiClient.client.newCall(request).execute().use { response ->
@@ -209,7 +206,6 @@ object DeviceManager {
                         .header("X-Correlation-Id", corrId)
                         .header("X-Device-Id", deviceId)
                         .header("Content-Type", "application/json")
-                        .header("Bypassed-Tunnel-Reminder", "true")
                         .build()
                     ApiClient.client.newCall(request).execute().close()
                 }

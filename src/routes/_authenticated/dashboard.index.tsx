@@ -124,7 +124,7 @@ function DashboardOverview() {
             : {}),
         },
       }),
-    refetchInterval: 5_000,
+    refetchInterval: 30_000,
   });
 
   // Realtime Supabase Subscription
@@ -172,6 +172,12 @@ function DashboardOverview() {
   });
 
   // CSV Report Generator
+  function sanitizeCsvCell(value: string | number | null | undefined): string {
+    const str = String(value ?? "");
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
   function handleExportCsv() {
     if (!analyticsQuery.data) return;
     const { merchant, stats, periodLabel, invoices } = analyticsQuery.data;
@@ -206,27 +212,25 @@ function DashboardOverview() {
     ];
 
     const rows = invoices.map((inv) => [
-      `"${inv.invoiceRef}"`,
-      `"${inv.externalId ?? ""}"`,
-      `"${(inv.customerName ?? "").replace(/"/g, '""')}"`,
-      `"${(inv.description ?? "").replace(/"/g, '""')}"`,
+      sanitizeCsvCell(inv.invoiceRef),
+      sanitizeCsvCell(inv.externalId ?? ""),
+      sanitizeCsvCell(inv.customerName ?? ""),
+      sanitizeCsvCell(inv.description ?? ""),
       inv.amountBase,
       inv.uniqueCode,
       inv.amountFinal,
-      inv.status,
-      `"${inv.paidVia ?? ""}"`,
-      `"${inv.createdAt}"`,
-      `"${inv.paidAt ?? ""}"`,
-      `"${inv.expiresAt}"`,
+      sanitizeCsvCell(inv.status),
+      sanitizeCsvCell(inv.paidVia ?? ""),
+      sanitizeCsvCell(inv.createdAt),
+      sanitizeCsvCell(inv.paidAt ?? ""),
+      sanitizeCsvCell(inv.expiresAt),
     ]);
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [...metadata, headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [...metadata, headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute(
       "download",
       `falyzx-gateway-laporan-${merchant.storeName.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${timeframe.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -234,6 +238,7 @@ function DashboardOverview() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success("Laporan analitik CSV berhasil diunduh.");
   }
 

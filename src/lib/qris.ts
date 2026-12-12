@@ -146,3 +146,29 @@ export function buildDynamicQris(staticPayload: string, amount: number): string 
 export function applyUniqueCode(base: number, code: number): number {
   return base + code;
 }
+
+/**
+ * Extract NMID (National Merchant ID) from an EMVCo QRIS payload.
+ * Searches Merchant Account Information tags (26-45 and 51) for sub-tag 02.
+ */
+export function extractNmid(payload: string | null | undefined): string | null {
+  if (!payload) return null;
+  try {
+    const blocks = parseTlv(normalizeQrisInput(payload));
+    for (const block of blocks) {
+      const tagNum = Number.parseInt(block.tag, 10);
+      if ((tagNum >= 26 && tagNum <= 45) || tagNum === 51) {
+        try {
+          const subBlocks = parseTlv(block.value);
+          const nmid = subBlocks.find((sub) => sub.tag === "02")?.value?.trim();
+          if (nmid) return nmid;
+        } catch {
+          // Ignore malformed nested TLV block and continue searching
+        }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

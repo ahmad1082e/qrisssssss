@@ -397,9 +397,6 @@ class DiagnosticActivity : AppCompatActivity() {
                 setTextColor(getColor(R.color.color_text_secondary))
             }
 
-            topRow.addView(titleTv)
-            topRow.addView(timeTv)
-
             row.addView(topRow)
             row.addView(pkgTv)
             row.addView(detailTv)

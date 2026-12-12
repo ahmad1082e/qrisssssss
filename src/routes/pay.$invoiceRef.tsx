@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,6 +41,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countdown, formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cancelPublicInvoice, getPublicInvoice } from "@/lib/pay.functions";
+import { extractNmid } from "@/lib/qris";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/pay/$invoiceRef")({
@@ -82,6 +83,9 @@ function PayPage() {
   const fetchInvoice = useServerFn(getPublicInvoice);
   const [now, setNow] = useState(() => Date.now());
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const handleQrImageReady = useCallback((url: string) => {
+    setQrDataUrl(url);
+  }, []);
   const [isCheckingManual, setIsCheckingManual] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const audioPlayedRef = useRef(false);
@@ -100,7 +104,7 @@ function PayPage() {
     queryKey: ["public-invoice", invoiceRef],
     queryFn: () => fetchInvoice({ data: { ref: invoiceRef } }),
     refetchInterval: (query) =>
-      query.state.data && query.state.data.status === "PENDING" ? 800 : false,
+      query.state.data && query.state.data.status === "PENDING" ? 3500 : false,
     refetchOnWindowFocus: true,
   });
 
@@ -111,7 +115,7 @@ function PayPage() {
   }, [data?.branding]);
 
   // Note: Anonymous table subscriptions on invoices are intentionally closed via RLS to prevent public data scraping;
-  // getPublicInvoice serverFn polling every 800ms updates checkout status automatically and securely.
+  // getPublicInvoice serverFn polling every 3500ms updates checkout status automatically and securely.
 
   async function handleManualCheck() {
     setIsCheckingManual(true);
@@ -236,6 +240,7 @@ function PayPage() {
   const isPendingStatus = data.status === "PENDING";
   const isExpired = data.status === "EXPIRED";
   const isCancelled = data.status === "CANCELLED";
+  const nmid = extractNmid(data.qrPayload);
 
   return (
     <main className="min-h-screen bg-slate-50/60 dark:bg-slate-950 text-foreground py-6 px-4 sm:px-6 relative flex flex-col justify-between">
@@ -615,7 +620,7 @@ function PayPage() {
                     <QrisImage
                       payload={data.qrPayload}
                       size={240}
-                      onImageReady={(url) => setQrDataUrl(url)}
+                      onImageReady={handleQrImageReady}
                     />
                   </div>
 
@@ -624,9 +629,11 @@ function PayPage() {
                     <p className="font-bold text-xs text-slate-900 uppercase truncate">
                       {data.storeName}
                     </p>
-                    <p className="text-[9px] font-mono text-slate-500">
-                      NMID: ID1020021992019 · ASPI
-                    </p>
+                    {nmid && (
+                      <p className="text-[9px] font-mono text-slate-500">
+                        NMID: {nmid} · ASPI
+                      </p>
+                    )}
                   </div>
                 </div>
 

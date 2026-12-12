@@ -33,8 +33,7 @@ object AppUpdateChecker {
 
                 val request = Request.Builder()
                     .url("$base/api/public/app-version")
-                    .header("User-Agent", "Factqris-Update-Checker")
-                    .header("Bypassed-Tunnel-Reminder", "true")
+                    .header("User-Agent", "Falyzx-Forwarder")
                     .build()
 
                 try {

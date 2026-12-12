@@ -239,19 +239,19 @@ function DeveloperPortalPage() {
   const apiKeys = useQuery({
     queryKey: ["api-keys"],
     queryFn: () => fetchApiKeys({}),
-    refetchInterval: 10_000,
+    refetchInterval: 30_000,
   });
 
   const deliveries = useQuery({
     queryKey: ["webhook-deliveries"],
     queryFn: () => fetchDeliveries({}),
-    refetchInterval: 8_000,
+    refetchInterval: 30_000,
   });
 
   const usageStats = useQuery({
     queryKey: ["api-usage-stats"],
     queryFn: () => fetchUsageStats({}),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
 
   useEffect(() => {

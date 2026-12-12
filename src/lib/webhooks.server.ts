@@ -31,11 +31,16 @@ export async function deliverInvoiceWebhook(
 
   if (!key?.webhook_url) return;
 
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    invoice.id,
+  );
+  const safeInvoiceId = isUuid ? invoice.id : null;
+
   const urlCheck = await validateWebhookUrl(key.webhook_url);
   if (!urlCheck.safe) {
     await supabaseAdmin.from("webhook_deliveries").insert({
       merchant_id: merchantId,
-      invoice_id: invoice.id,
+      invoice_id: safeInvoiceId,
       target_url: key.webhook_url,
       attempt: 1,
       response_status: null,
@@ -98,7 +103,7 @@ export async function deliverInvoiceWebhook(
 
     await supabaseAdmin.from("webhook_deliveries").insert({
       merchant_id: merchantId,
-      invoice_id: invoice.id,
+      invoice_id: safeInvoiceId,
       target_url: key.webhook_url,
       attempt,
       response_status: status,
@@ -125,7 +130,7 @@ export async function deliverInvoiceWebhook(
       });
       await sendTelegramNotification(merchantId, "notify_webhook_failed", msg, {
         dedupeKey: `webhook_fail_${invoice.id}`,
-        matchedInvoiceId: invoice.id,
+        ...(safeInvoiceId ? { matchedInvoiceId: safeInvoiceId } : {}),
       });
     } catch {
       // Ignore background error

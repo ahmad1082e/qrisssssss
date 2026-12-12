@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function QrisImage({
@@ -11,6 +11,11 @@ export function QrisImage({
   onImageReady?: (dataUrl: string) => void;
 }) {
   const [src, setSrc] = useState<string | null>(null);
+  const onImageReadyRef = useRef(onImageReady);
+
+  useEffect(() => {
+    onImageReadyRef.current = onImageReady;
+  }, [onImageReady]);
 
   useEffect(() => {
     let active = true;
@@ -23,13 +28,13 @@ export function QrisImage({
       });
       if (active) {
         setSrc(url);
-        onImageReady?.(url);
+        onImageReadyRef.current?.(url);
       }
     })();
     return () => {
       active = false;
     };
-  }, [payload, size, onImageReady]);
+  }, [payload, size]);
 
   if (!src) return <Skeleton className="rounded-2xl" style={{ width: size, height: size }} />;
 

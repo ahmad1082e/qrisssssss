@@ -57,7 +57,7 @@ function DashboardLayout() {
   const workspace = useQuery({
     queryKey: ["workspace"],
     queryFn: () => fetchWorkspace({}),
-    refetchInterval: 12_000,
+    refetchInterval: 30_000,
   });
 
   async function signOut() {

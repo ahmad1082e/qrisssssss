@@ -297,7 +297,6 @@ object NotificationDeliveryManager {
                 .header("X-Device-Id", deviceId)
                 .header("X-Correlation-Id", corrId)
                 .header("Content-Type", "application/json")
-                .header("Bypassed-Tunnel-Reminder", "true")
                 .build()
 
             ApiClient.client.newCall(req).execute().use { res ->
@@ -646,7 +645,6 @@ object NotificationDeliveryManager {
                 .header("X-Idempotency-Key", idempotencyKey)
                 .header("Content-Type", "application/json")
                 .header("Connection", "Keep-Alive")
-                .header("Bypassed-Tunnel-Reminder", "true")
                 .build()
 
             ApiClient.client.newCall(req).execute().use { response ->
@@ -695,9 +693,8 @@ object NotificationDeliveryManager {
                     .header("X-Correlation-Id", corrId)
                     .header("X-Device-Id", deviceId)
                     .header("Content-Type", "application/json")
-                    .header("User-Agent", "Factqris-Forwarder/$appVersion")
+                    .header("User-Agent", "Falyzx-Forwarder/$appVersion")
                     .header("Connection", "Keep-Alive")
-                    .header("Bypassed-Tunnel-Reminder", "true")
                     .build()
 
                 ApiClient.client.newCall(req).execute().use { res ->

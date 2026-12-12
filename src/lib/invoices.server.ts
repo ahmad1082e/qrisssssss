@@ -229,7 +229,8 @@ export async function markInvoicePaid(
     try {
       const { sendTelegramNotification, formatPaymentVerifiedMessage } =
         await import("@/lib/telegram.server");
-      const msg = formatPaymentVerifiedMessage(invoice.customer_name || "Toko", {
+      const merchant = await getMerchantById(invoice.merchant_id);
+      const msg = formatPaymentVerifiedMessage(merchant?.store_name || "Toko", {
         invoiceRef: invoice.invoice_ref,
         amountFinal: invoice.amount_final,
         paidVia: invoice.paid_via,
@@ -288,7 +289,8 @@ export async function cancelInvoice(
     try {
       const { sendTelegramNotification, formatInvoiceExpiredMessage } =
         await import("@/lib/telegram.server");
-      const msg = formatInvoiceExpiredMessage(invoice.customer_name || "Toko", {
+      const merchant = await getMerchantById(invoice.merchant_id);
+      const msg = formatInvoiceExpiredMessage(merchant?.store_name || "Toko", {
         invoiceRef: invoice.invoice_ref,
         amountFinal: invoice.amount_final,
       });

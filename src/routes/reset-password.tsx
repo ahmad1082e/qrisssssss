@@ -46,6 +46,10 @@ function ResetPasswordPage() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (password.length < 8) {
+      toast.error("Password minimal 8 karakter.");
+      return;
+    }
     if (password !== confirm) {
       toast.error("Konfirmasi password belum sama.");
       return;
@@ -87,11 +91,11 @@ function ResetPasswordPage() {
                 id="new-password"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="Minimal 6 karakter"
+                placeholder="Minimal 8 karakter"
                 className="h-10 rounded-xl"
               />
             </div>
@@ -101,7 +105,7 @@ function ResetPasswordPage() {
                 id="confirm-password"
                 type="password"
                 required
-                minLength={6}
+                minLength={8}
                 autoComplete="new-password"
                 value={confirm}
                 onChange={(event) => setConfirm(event.target.value)}

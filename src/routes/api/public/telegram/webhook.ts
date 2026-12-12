@@ -5,6 +5,15 @@ import { createFileRoute } from "@tanstack/react-router";
  * Memproses perintah /start <linkToken> secara otomatis sehingga merchant
  * yang membuka bot via deep link langsung terhubung tanpa perlu menyalin Chat ID manual.
  */
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 export const Route = createFileRoute("/api/public/telegram/webhook")({
   server: {
     handlers: {
@@ -70,29 +79,34 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
                   .update({ telegram_chat_id: String(chatId) })
                   .eq("id", merchant.id);
 
+                const safeStoreName = escapeHtml(String(merchant.store_name ?? ""));
+                const safeChatId = escapeHtml(String(chatId));
+
                 await reply(
                   `<b>BOT TELEGRAM BERHASIL TERHUBUNG!</b>\n\n` +
-                    `Toko: <b>${merchant.store_name}</b>\n` +
-                    `Chat ID: <code>${chatId}</code>\n` +
+                    `Toko: <b>${safeStoreName}</b>\n` +
+                    `Chat ID: <code>${safeChatId}</code>\n` +
                     `Status: <b>AKTIF</b>\n\n` +
                     `Setiap transaksi QRIS yang terverifikasi akan otomatis dikirimkan ke chat ini secara real-time.`,
                 );
                 return Response.json({ ok: true, matched: true, merchantId: merchant.id });
               } else {
+                const safeChatId = escapeHtml(String(chatId));
                 await reply(
                   `<b>Token pairing tidak ditemukan atau sudah kedaluwarsa.</b>\n\n` +
-                    `Chat ID Anda: <code>${chatId}</code>\n\n` +
+                    `Chat ID Anda: <code>${safeChatId}</code>\n\n` +
                     `Buka dashboard web menu <b>Integrasi Bot Telegram</b> untuk menghubungkan secara manual menggunakan Chat ID di atas.`,
                 );
                 return Response.json({ ok: true, matched: false });
               }
             } else {
+              const safeChatId = escapeHtml(String(chatId));
               await reply(
                 `<b>Halo! Ini adalah Bot Notifikasi FALYZX GATEWAY.</b>\n\n` +
-                  `Chat ID Anda: <code>${chatId}</code>\n\n` +
+                  `Chat ID Anda: <code>${safeChatId}</code>\n\n` +
                   `Untuk menghubungkan notifikasi toko ke bot ini:\n` +
                   `1. Buka dashboard web menu <b>Integrasi Bot Telegram</b>\n` +
-                  `2. Masukkan Chat ID <code>${chatId}</code> di kolom Chat ID lalu klik <b>Hubungkan Langsung</b>.`,
+                  `2. Masukkan Chat ID <code>${safeChatId}</code> di kolom Chat ID lalu klik <b>Hubungkan Langsung</b>.`,
               );
               return Response.json({ ok: true });
             }
@@ -100,7 +114,7 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
 
           // Case 2: User sends Chat ID query or help
           if (text.toLowerCase() === "/id" || text.toLowerCase() === "id" || text.toLowerCase() === "/help") {
-            await reply(`Chat ID Anda: <code>${chatId}</code>`);
+            await reply(`Chat ID Anda: <code>${escapeHtml(String(chatId))}</code>`);
             return Response.json({ ok: true });
           }
 

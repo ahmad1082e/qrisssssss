@@ -245,8 +245,8 @@ class LoginActivity : AppCompatActivity() {
         hideError()
         val email = emailInput.text.toString().trim()
         val password = passwordInput.text.toString()
-        if (email.isBlank() || password.length < 6) {
-            showError("Isi Email dan Password dengan benar (minimal 6 karakter).")
+        if (email.isBlank() || password.length < 8) {
+            showError("Isi Email dan Password dengan benar (minimal 8 karakter).")
             return
         }
         val base = baseUrl()
@@ -275,7 +275,6 @@ class LoginActivity : AppCompatActivity() {
                     .url("$base/api/public/app/login")
                     .post(payload.toRequestBody(jsonMedia))
                     .header("Content-Type", "application/json")
-                    .header("Bypassed-Tunnel-Reminder", "true")
                     .build()
 
                 val (code, body) = ApiClient.client.newCall(req).execute().use { res ->
@@ -358,7 +357,6 @@ class LoginActivity : AppCompatActivity() {
             val text = try {
                 val req = Request.Builder()
                     .url("$base/api/public/app-version")
-                    .header("Bypassed-Tunnel-Reminder", "true")
                     .build()
                 val body = ApiClient.client.newCall(req).execute().use { res ->
                     if (res.isSuccessful) (res.body?.string() ?: "") else ""

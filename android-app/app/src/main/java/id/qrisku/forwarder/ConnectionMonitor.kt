@@ -13,6 +13,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
@@ -29,6 +30,7 @@ object ConnectionMonitor {
     private val listeners = CopyOnWriteArrayList<ConnectionListener>()
     private var isConnected = false
     private var networkType = "Memeriksa..."
+    private val isRegistered = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun addListener(listener: ConnectionListener) {
@@ -41,7 +43,11 @@ object ConnectionMonitor {
     }
 
     fun register(context: Context) {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        if (!isRegistered.compareAndSet(false, true)) return
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: run {
+            isRegistered.set(false)
+            return
+        }
         val builder = NetworkRequest.Builder()
 
         try {
@@ -69,7 +75,9 @@ object ConnectionMonitor {
                     notifyNetworkChanged(false, networkType)
                 }
             })
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            isRegistered.set(false)
+        }
     }
 
     private fun notifyNetworkChanged(connected: Boolean, type: String) {
@@ -114,10 +122,9 @@ object ConnectionMonitor {
                 val builder = Request.Builder()
                     .url("$base/api/public/ingest/notification")
                     .post(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
-                    .header("User-Agent", "Factqris-Connection-Monitor")
+                    .header("User-Agent", "Falyzx-Forwarder")
                     .header("X-Correlation-Id", corrId)
                     .header("Content-Type", "application/json")
-                    .header("Bypassed-Tunnel-Reminder", "true")
 
                 if (license.isNotBlank()) {
                     builder.header("Authorization", "Bearer $license")

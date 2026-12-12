@@ -67,10 +67,12 @@ export const getWorkspace = createServerFn({ method: "GET" })
 
     const { data: invoices } = await supabaseAdmin
       .from("invoices")
-      .select("status, amount_final, paid_at")
+      .select("status, amount_final, paid_at, description, external_id")
       .eq("merchant_id", merchant.id);
 
-    const rows = invoices ?? [];
+    const rows = (invoices ?? []).filter(
+      (row) => !row.description?.includes("[SANDBOX]") && !row.external_id?.startsWith("SANDBOX-"),
+    );
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
 
@@ -994,10 +996,16 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
       if (action === "balance") {
         const { data: invRows } = await supabaseAdmin
           .from("invoices")
-          .select("amount_final")
+          .select("amount_final, description, external_id")
           .eq("merchant_id", merchant.id)
           .eq("status", "PAID");
-        const total = (invRows ?? []).reduce((acc, row) => acc + (row.amount_final || 0), 0);
+        const isSandboxRow = (row: { description?: string | null; external_id?: string | null }) =>
+          Boolean(row.description?.includes("[SANDBOX]")) ||
+          Boolean(row.external_id?.startsWith("SANDBOX-"));
+        const filtered = (invRows ?? []).filter((row) =>
+          isTest ? isSandboxRow(row) : !isSandboxRow(row),
+        );
+        const total = filtered.reduce((acc, row) => acc + (row.amount_final || 0), 0);
         const latencyMs = Math.round(performance.now() - startTime);
         return {
           status: 200,
@@ -1425,7 +1433,9 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(1500);
 
-    const invoices = rawInvoices ?? [];
+    const invoices = (rawInvoices ?? []).filter(
+      (row) => !row.description?.includes("[SANDBOX]") && !row.external_id?.startsWith("SANDBOX-"),
+    );
 
     const now = new Date();
     const toWibDate = (d: Date) =>

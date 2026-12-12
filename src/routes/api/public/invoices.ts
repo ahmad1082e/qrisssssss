@@ -232,10 +232,16 @@ export const Route = createFileRoute("/api/public/invoices")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { data } = await supabaseAdmin
             .from("invoices")
-            .select("amount_final")
+            .select("amount_final, description, external_id")
             .eq("merchant_id", owner.merchantId)
             .eq("status", "PAID");
-          const total = (data ?? []).reduce((acc, row) => acc + (row.amount_final || 0), 0);
+          const isSandboxRow = (row: { description?: string | null; external_id?: string | null }) =>
+            Boolean(row.description?.includes("[SANDBOX]")) ||
+            Boolean(row.external_id?.startsWith("SANDBOX-"));
+          const filtered = (data ?? []).filter((row) =>
+            owner.isSandbox ? isSandboxRow(row) : !isSandboxRow(row),
+          );
+          const total = filtered.reduce((acc, row) => acc + (row.amount_final || 0), 0);
           return Response.json(
             { balance: total, environment: owner.isSandbox ? "sandbox" : "live" },
             { headers: buildHeaders(rateLimit, owner.isSandbox) },

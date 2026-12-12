@@ -55,13 +55,13 @@ object Prefs {
 
     @SuppressLint("ApplySharedPref")
     fun setLicense(c: Context, v: String) {
-        val encrypted = KeystoreManager.encrypt(v.trim())
+        val clean = v.trim()
+        val encrypted = KeystoreManager.encrypt(clean)
+        // Persist synchronously agar pergantian key tidak hilang saat app segera ditutup
         sp(c).edit()
             .putString(KEY_LICENSE, encrypted)
-            .putBoolean(KEY_SESSION_VALID, v.trim().isNotEmpty())
-            .apply()
-        // Persist synchronously agar pergantian key tidak hilang saat app segera ditutup
-        sp(c).edit().putString(KEY_LICENSE, encrypted).commit()
+            .putBoolean(KEY_SESSION_VALID, clean.isNotEmpty())
+            .commit()
     }
 
     fun maskLicenseKey(key: String): String {
