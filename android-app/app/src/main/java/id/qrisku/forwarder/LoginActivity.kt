@@ -98,7 +98,7 @@ class LoginActivity : AppCompatActivity() {
 
         if (hasLicense && !sessionValid) {
             val err = Prefs.getLastSessionError(this).ifBlank {
-                "Sesi API Key sebelumnya tidak valid atau dicabut server. Masukkan API Key baru untuk melanjutkan (data antrean offline tetap aman)."
+                getString(R.string.login_session_invalid)
             }
             showError(err)
         }
@@ -162,7 +162,7 @@ class LoginActivity : AppCompatActivity() {
                 val key = json.optString("key")
                 if (url.isNotBlank()) urlInput.setText(url)
                 if (key.isNotBlank()) keyInput.setText(key)
-                toast("Konfigurasi URL & Kunci Gateway berhasil disalin!")
+                toast(getString(R.string.toast_config_pasted))
             } catch (_: Exception) {}
         }
     }
@@ -193,18 +193,18 @@ class LoginActivity : AppCompatActivity() {
         tryParsePastedConfig()
         val key = keyInput.text.toString().trim()
         if (key.length < 8) {
-            showError("Masukkan API License Key valid dari menu Developer & API pada Dashboard Web.")
+            showError(getString(R.string.login_error_key_short))
             return
         }
         val base = baseUrl()
         if (base.isBlank()) {
-            showError("Silakan isi URL Server Gateway terlebih dahulu.")
+            showError(getString(R.string.login_error_url_missing))
             return
         }
 
         connectKeyButton.isEnabled = false
         loadingLayout.visibility = View.VISIBLE
-        loadingText.text = "Memverifikasi API Key ke server..."
+        loadingText.text = getString(R.string.login_loading_key)
 
         thread {
             val verification = NotificationDeliveryManager.verifyApiKeySync(applicationContext, base, key)
@@ -212,7 +212,7 @@ class LoginActivity : AppCompatActivity() {
                 Prefs.setBaseUrl(applicationContext, base)
                 Prefs.setLicense(applicationContext, key)
                 Prefs.setMerchantId(applicationContext, verification.merchantId)
-                val existingEmail = Prefs.getEmail(applicationContext).ifBlank { "Kunci Gateway" }
+                val existingEmail = Prefs.getEmail(applicationContext).ifBlank { getString(R.string.account_key_label) }
                 Prefs.setAccount(applicationContext, existingEmail, verification.storeName)
                 Prefs.setSessionValid(applicationContext, true)
                 DeviceManager.registerDeviceAsync(applicationContext, key, base) { _, _ -> }
@@ -231,7 +231,7 @@ class LoginActivity : AppCompatActivity() {
                 connectKeyButton.isEnabled = true
                 loadingLayout.visibility = View.GONE
                 if (verification.isValid) {
-                    toast("Perangkat Berhasil Terhubung!")
+                    toast(getString(R.string.toast_connected))
                     goToMain()
                 } else {
                     showError(message)
@@ -246,18 +246,18 @@ class LoginActivity : AppCompatActivity() {
         val email = emailInput.text.toString().trim()
         val password = passwordInput.text.toString()
         if (email.isBlank() || password.length < 8) {
-            showError("Isi Email dan Password dengan benar (minimal 8 karakter).")
+            showError(getString(R.string.login_error_email))
             return
         }
         val base = baseUrl()
         if (base.isBlank()) {
-            showError("Silakan isi URL Server Gateway HTTPS yang valid terlebih dahulu.")
+            showError(getString(R.string.login_error_url_invalid))
             return
         }
 
         loginEmailButton.isEnabled = false
         loadingLayout.visibility = View.VISIBLE
-        loadingText.text = "Mengotentikasi akun merchant..."
+        loadingText.text = getString(R.string.login_loading_email)
 
         val payload = JSONObject()
             .put("email", email)
@@ -289,7 +289,7 @@ class LoginActivity : AppCompatActivity() {
                     Prefs.setAccount(
                         applicationContext,
                         json.optString("email", email),
-                        json.optString("store_name", "Toko Saya")
+                        json.optString("store_name", getString(R.string.login_default_store))
                     )
                     Prefs.setSessionValid(applicationContext, true)
                     // Ambil merchant_id via verifikasi silent agar merchant identity selalu akurat
@@ -307,12 +307,12 @@ class LoginActivity : AppCompatActivity() {
                     val detail = DeliveryResponseParser.extractReadableHttpError(
                         code,
                         body,
-                        "Terjadi kesalahan saat login."
+                        getString(R.string.login_error_generic)
                     )
-                    message = "Login gagal ($code): $detail"
+                    message = getString(R.string.login_failed, code, detail)
                 }
             } catch (e: Exception) {
-                message = "Koneksi gagal: ${e.message}"
+                message = getString(R.string.login_connection_failed, e.message ?: "")
             }
 
             val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
@@ -323,7 +323,7 @@ class LoginActivity : AppCompatActivity() {
                 loadingLayout.visibility = View.GONE
                 if (ok) {
                     passwordInput.setText("")
-                    toast("Login Berhasil! Selamat Datang.")
+                    toast(getString(R.string.toast_welcome))
                     goToMain()
                 } else {
                     showError(message)
@@ -334,9 +334,9 @@ class LoginActivity : AppCompatActivity() {
 
     private fun showForgotPasswordInfo() {
         AlertDialog.Builder(this)
-            .setTitle("Reset Password Akun")
-            .setMessage("Untuk keamanan akun perbankan Anda, pemulihan password dilakukan melalui Dashboard Web FALYZX Gateway menggunakan email yang terdaftar.")
-            .setPositiveButton("Buka Halaman Reset") { _, _ ->
+            .setTitle(R.string.dialog_reset_password_title)
+            .setMessage(R.string.dialog_reset_password_message)
+            .setPositiveButton(R.string.action_open_reset) { _, _ ->
                 val base = baseUrl()
                 if (base.isNotBlank()) {
                     try {
@@ -344,13 +344,13 @@ class LoginActivity : AppCompatActivity() {
                     } catch (_: Exception) {}
                 }
             }
-            .setNegativeButton("Tutup", null)
+            .setNegativeButton(R.string.action_close, null)
             .show()
     }
 
     private fun checkVersion() {
         val local = appVersion()
-        versionView.text = "v$local"
+        versionView.text = getString(R.string.version_plain, local)
         val base = Prefs.getBaseUrl(this).trimEnd('/')
         if (!DeliveryResponseParser.isAllowedGatewayUrl(base)) return
         thread {
@@ -362,10 +362,10 @@ class LoginActivity : AppCompatActivity() {
                     if (res.isSuccessful) (res.body?.string() ?: "") else ""
                 }
                 val server = JSONObject(body).optString("version", "?")
-                if (server == local) "v$local · Terkini"
-                else "v$local · Tersedia v$server"
+                if (server == local) getString(R.string.version_current, local)
+                else getString(R.string.version_available, local, server)
             } catch (_: Exception) {
-                "v$local"
+                getString(R.string.version_plain, local)
             }
             runOnUiThread { versionView.text = text }
         }

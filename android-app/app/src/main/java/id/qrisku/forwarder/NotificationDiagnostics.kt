@@ -364,18 +364,18 @@ object NotificationDiagnostics {
             issues.add(
                 RootCauseIssue(
                     severity = "CRITICAL",
-                    title = "Izin Akses Notifikasi Mati",
-                    description = "Sistem Android belum memberi izin Notification Listener kepada FALYZX Gateway.",
-                    actionHint = "Tekan 'Buka Pengaturan Akses Notifikasi' dan aktifkan FALYZX Gateway."
+                    title = context.getString(R.string.diag_cause_permission_title),
+                    description = context.getString(R.string.diag_cause_permission_desc),
+                    actionHint = context.getString(R.string.diag_cause_permission_hint)
                 )
             )
         } else if (!snap.listenerConnected) {
             issues.add(
                 RootCauseIssue(
                     severity = "CRITICAL",
-                    title = "Listener Terputus / Belum Terikat OS",
-                    description = "Izin aktif, tetapi sistem Android belum menghubungkan service NotificationListener saat ini (terjadi setelah force-stop atau penghematan baterai).",
-                    actionHint = "Tekan 'Refresh / Sambung Ulang' atau matikan & nyalakan ulang sakelar izin di Akses Notifikasi."
+                    title = context.getString(R.string.diag_cause_listener_title),
+                    description = context.getString(R.string.diag_cause_listener_desc),
+                    actionHint = context.getString(R.string.diag_cause_listener_hint)
                 )
             )
         }
@@ -384,20 +384,23 @@ object NotificationDiagnostics {
             issues.add(
                 RootCauseIssue(
                     severity = "CRITICAL",
-                    title = "API Key Belum Diatur",
-                    description = "Notifikasi yang masuk tidak dapat diteruskan karena API Key kosong (${FilterReason.API_KEY_MISSING}).",
-                    actionHint = "Buka Pengaturan > Ganti API Key."
+                    title = context.getString(R.string.diag_cause_api_missing_title),
+                    description = context.getString(
+                        R.string.diag_cause_api_missing_desc,
+                        FilterReason.API_KEY_MISSING
+                    ),
+                    actionHint = context.getString(R.string.diag_cause_api_missing_hint)
                 )
             )
         } else if (!snap.sessionValid) {
             issues.add(
                 RootCauseIssue(
                     severity = "CRITICAL",
-                    title = "API Key Ditolak Server (401 Unauthorized)",
+                    title = context.getString(R.string.diag_cause_api_invalid_title),
                     description = Prefs.getLastSessionError(context).ifBlank {
-                        "API Key yang tersimpan ditolak atau telah dicabut dari dashboard."
+                        context.getString(R.string.diag_cause_api_invalid_desc)
                     },
-                    actionHint = "Buka Pengaturan > Ganti API Key tanpa perlu logout (antrean offline tetap aman)."
+                    actionHint = context.getString(R.string.diag_cause_api_invalid_hint)
                 )
             )
         }
@@ -406,9 +409,9 @@ object NotificationDiagnostics {
             issues.add(
                 RootCauseIssue(
                     severity = "CRITICAL",
-                    title = "Whitelist Aktif Tetapi Daftar Kosong",
-                    description = "Filter whitelist aktif dengan 0 aplikasi diizinkan sehingga seluruh notifikasi diblokir.",
-                    actionHint = "Tambahkan aplikasi bank/e-wallet di tab Notifikasi atau matikan filter whitelist."
+                    title = context.getString(R.string.diag_cause_apps_empty_title),
+                    description = context.getString(R.string.diag_cause_apps_empty_desc),
+                    actionHint = context.getString(R.string.diag_cause_apps_empty_hint)
                 )
             )
         }
@@ -418,9 +421,12 @@ object NotificationDiagnostics {
             issues.add(
                 RootCauseIssue(
                     severity = "WARNING",
-                    title = "Ada Notifikasi Diblokir Whitelist",
-                    description = "Package berikut mengirim notifikasi yang ditolak karena belum masuk whitelist: ${blockedPkgs.joinToString(", ")}",
-                    actionHint = "Tambahkan package tersebut di Tab Notifikasi jika itu adalah aplikasi pembayaran Anda."
+                    title = context.getString(R.string.diag_cause_blocked_title),
+                    description = context.getString(
+                        R.string.diag_cause_blocked_desc,
+                        blockedPkgs.joinToString(", ")
+                    ),
+                    actionHint = context.getString(R.string.diag_cause_blocked_hint)
                 )
             )
         }
@@ -429,9 +435,9 @@ object NotificationDiagnostics {
             issues.add(
                 RootCauseIssue(
                     severity = "WARNING",
-                    title = "Optimasi Baterai Masih Membatasi Aplikasi",
-                    description = "Android / OEM (Xiaomi MIUI, Oppo ColorOS, Vivo, Realme, Samsung) dapat memutus binding NotificationListener di latar belakang.",
-                    actionHint = "Atur penggunaan baterai ke 'Tidak Dibatasi / Unrestricted' serta aktifkan Autostart di setelan HP."
+                    title = context.getString(R.string.diag_cause_battery_title),
+                    description = context.getString(R.string.diag_cause_battery_desc),
+                    actionHint = context.getString(R.string.diag_cause_battery_hint)
                 )
             )
         }
@@ -440,9 +446,9 @@ object NotificationDiagnostics {
             issues.add(
                 RootCauseIssue(
                     severity = "INFO",
-                    title = "Belum Ada Notifikasi Masuk yang Terdeteksi",
-                    description = "Izin & koneksi aktif, namun belum ada notifikasi yang diterima OS. Pastikan notifikasi aplikasi bank tidak di-mute dan tampil di panel notifikasi Android.",
-                    actionHint = "Gunakan tombol 'Test Listener' di halaman ini untuk membuktikan jalur Android OS -> Forwarder berjalan."
+                    title = context.getString(R.string.diag_cause_none_title),
+                    description = context.getString(R.string.diag_cause_none_desc),
+                    actionHint = context.getString(R.string.diag_cause_none_hint)
                 )
             )
         }
@@ -450,8 +456,8 @@ object NotificationDiagnostics {
         return issues
     }
 
-    fun formatTimestamp(ms: Long): String {
-        if (ms <= 0L) return "Belum pernah"
+    fun formatTimestamp(context: Context, ms: Long): String {
+        if (ms <= 0L) return context.getString(R.string.diag_never)
         return SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault()).format(Date(ms))
     }
 }

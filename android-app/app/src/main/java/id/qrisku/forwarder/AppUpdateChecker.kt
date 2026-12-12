@@ -27,7 +27,7 @@ object AppUpdateChecker {
         thread {
             try {
                 if (base.isBlank()) {
-                    onResult(UpdateInfo(false, "v$localVer", "URL server belum diatur", ""))
+                    onResult(UpdateInfo(false, context.getString(R.string.version_plain, localVer), context.getString(R.string.update_no_server), ""))
                     return@thread
                 }
 
@@ -42,12 +42,12 @@ object AppUpdateChecker {
                             val body = response.body?.string() ?: ""
                             val json = JSONObject(body)
                             val latestVersion = json.optString("version", localVer)
-                            val changelog = json.optString("changelog", "Peningkatan stabilitas sinkronisasi QRIS & Diagnostik.")
+                            val changelog = json.optString("changelog", context.getString(R.string.update_changelog_default))
                             val rawDownload = json.optString("download_url", "$base/android")
                             val download = if (DeliveryResponseParser.isAllowedGatewayUrl(rawDownload)) rawDownload else "$base/android"
 
                             val hasUpdate = isVersionNewer(latestVersion, localVer)
-                            onResult(UpdateInfo(hasUpdate, "v$latestVersion", changelog, download))
+                            onResult(UpdateInfo(hasUpdate, context.getString(R.string.version_plain, latestVersion), changelog, download))
                             return@thread
                         }
                     }
@@ -56,8 +56,8 @@ object AppUpdateChecker {
                 onResult(
                     UpdateInfo(
                         hasUpdate = false,
-                        latestVersionName = "v$localVer (Terbaru)",
-                        changelog = "Anda menggunakan rilis dengan enkripsi Keystore, Ganti API Key tanpa logout, dan Diagnostic Center.",
+                        latestVersionName = context.getString(R.string.update_latest_suffix, localVer),
+                        changelog = context.getString(R.string.update_up_to_date_changelog),
                         downloadUrl = "$base/android"
                     )
                 )
@@ -65,8 +65,8 @@ object AppUpdateChecker {
                 onResult(
                     UpdateInfo(
                         hasUpdate = false,
-                        latestVersionName = "v$localVer",
-                        changelog = "Tidak dapat memeriksa pembaruan: ${e.message}",
+                        latestVersionName = context.getString(R.string.version_plain, localVer),
+                        changelog = context.getString(R.string.update_check_failed, e.message ?: ""),
                         downloadUrl = ""
                     )
                 )

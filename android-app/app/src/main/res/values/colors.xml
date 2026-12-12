@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- FALYZX Executive Fintech Palette (Light Mode) -->
+    <!-- Identitas FALYZX: biru #007BFF, navy #0A0F1D. Hijau hanya Terhubung/Lunas,
+         kuning menunggu, merah gagal. (Mode terang) -->
+    <color name="brand_blue">#007BFF</color>
+    <color name="brand_navy">#0A0F1D</color>
+    <color name="color_success">#047857</color>
+    <color name="color_warning">#B45309</color>
+    <color name="color_error">#B91C1C</color>
     <color name="color_primary">#0A0F1D</color>
     <color name="color_secondary">#007BFF</color>
     <color name="color_cta_emerald">#007BFF</color>
@@ -16,6 +22,7 @@
     <color name="color_stroke">#E2E8F0</color>
     <color name="color_stroke_active">#007BFF</color>
     <color name="color_ripple">#14007BFF</color>
+    <color name="color_ripple_on_primary">#33FFFFFF</color>
     <color name="color_nav_indicator">#EFF6FF</color>
 
     <!-- Semantic Status Tokens -->

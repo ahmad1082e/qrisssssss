@@ -20,10 +20,10 @@
 
         <ImageView
             android:id="@+id/btnDiagBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="@drawable/bg_button_outline"
-            android:contentDescription="Kembali"
+            android:contentDescription="@string/diag_kembali"
             android:padding="10dp"
             android:src="@drawable/ic_arrow_back"
             app:tint="@color/color_text_primary" />
@@ -39,14 +39,14 @@
                 style="@style/Factqris.Text.ScreenTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Pusat Diagnostik"
+                android:text="@string/diag_pusat_diagnostik"
                 android:textSize="18sp" />
 
             <TextView
                 style="@style/Factqris.Text.RowSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Status OS listener, konektivitas, dan pengujian sistem" />
+                android:text="@string/diag_status_os_listener_konektivitas_dan_pengujian_sistem" />
         </LinearLayout>
     </LinearLayout>
 
@@ -85,7 +85,7 @@
                 style="@style/Factqris.Button.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:text="Uji Notification Listener Sekarang" />
+                android:text="@string/diag_uji_notification_listener_sekarang" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -100,7 +100,7 @@
                     android:layout_height="48dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:text="Segarkan Status" />
+                    android:text="@string/diag_segarkan_status" />
 
                 <Button
                     android:id="@+id/btnDiagOpenSettings"
@@ -109,7 +109,7 @@
                     android:layout_height="48dp"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:text="Izin Notifikasi OS" />
+                    android:text="@string/diag_izin_notifikasi_os" />
             </LinearLayout>
 
             <TextView
@@ -120,7 +120,7 @@
                 android:background="@drawable/bg_pill_pending"
                 android:lineSpacingExtra="2dp"
                 android:padding="12dp"
-                android:text="Menunggu hasil self-test..."
+                android:text="@string/diag_menunggu_hasil_self_test"
                 android:textColor="@color/color_amber_text"
                 android:textSize="12sp"
                 android:visibility="gone" />
@@ -132,7 +132,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
                 android:layout_marginBottom="8dp"
-                android:text="Telemetri Sistem" />
+                android:text="@string/diag_telemetri_sistem" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -151,7 +151,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Izin Notification Listener"
+                        android:text="@string/diag_izin_notification_listener"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -164,7 +164,7 @@
                         android:paddingEnd="10dp"
                         android:paddingTop="3dp"
                         android:paddingBottom="3dp"
-                        android:text="MEMERIKSA"
+                        android:text="@string/diag_memeriksa"
                         android:textColor="@color/color_amber_text"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -186,7 +186,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Koneksi Binding OS"
+                        android:text="@string/diag_koneksi_binding_os"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -199,7 +199,7 @@
                         android:paddingEnd="10dp"
                         android:paddingTop="3dp"
                         android:paddingBottom="3dp"
-                        android:text="MEMERIKSA"
+                        android:text="@string/diag_memeriksa"
                         android:textColor="@color/color_amber_text"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -221,7 +221,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Koneksi Server Gateway"
+                        android:text="@string/diag_koneksi_server_gateway"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -234,7 +234,7 @@
                         android:paddingEnd="10dp"
                         android:paddingTop="3dp"
                         android:paddingBottom="3dp"
-                        android:text="--"
+                        android:text="@string/diag_teks"
                         android:textColor="@color/color_amber_text"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -255,7 +255,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="API Key Aktif"
+                        android:text="@string/diag_api_key_aktif"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -264,7 +264,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
-                        android:text="--"
+                        android:text="@string/diag_teks"
                         android:textColor="@color/color_text_primary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -285,7 +285,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Notifikasi Terakhir"
+                        android:text="@string/diag_notifikasi_terakhir"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -293,7 +293,7 @@
                         android:id="@+id/diagLastNotifTime"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Belum pernah"
+                        android:text="@string/diag_belum_pernah"
                         android:textColor="@color/color_text_primary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -305,7 +305,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
                     android:paddingBottom="10dp"
-                    android:text="-"
+                    android:text="@string/diag_teks_2"
                     android:textColor="@color/color_text_muted"
                     android:textSize="11sp" />
 
@@ -324,7 +324,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Diterima / Berhasil"
+                        android:text="@string/diag_diterima_berhasil"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -332,7 +332,7 @@
                         android:id="@+id/diagTotalReceived"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0"
+                        android:text="@string/diag_0"
                         android:textColor="@color/color_text_primary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -342,7 +342,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
-                        android:text="0"
+                        android:text="@string/diag_0"
                         android:textColor="@color/color_emerald_text"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -362,7 +362,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Ditolak / Filter Lokal"
+                        android:text="@string/diag_ditolak_filter_lokal"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -370,7 +370,7 @@
                         android:id="@+id/diagTotalFiltered"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0"
+                        android:text="@string/diag_0"
                         android:textColor="@color/color_amber_text"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -382,7 +382,7 @@
                     android:layout_height="wrap_content"
                     android:paddingTop="4dp"
                     android:paddingBottom="10dp"
-                    android:text="Belum ada notifikasi ditolak"
+                    android:text="@string/diag_belum_ada_notifikasi_ditolak"
                     android:textColor="@color/color_text_muted"
                     android:textSize="11sp" />
 
@@ -401,7 +401,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Antrean / Gagal Kirim"
+                        android:text="@string/diag_antrean_gagal_kirim"
                         android:textColor="@color/color_text_secondary"
                         android:textSize="13sp" />
 
@@ -409,7 +409,7 @@
                         android:id="@+id/diagPendingQueueCount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="0"
+                        android:text="@string/diag_0"
                         android:textColor="@color/color_text_primary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -419,7 +419,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
-                        android:text="(0 gagal)"
+                        android:text="@string/diag_0_gagal"
                         android:textColor="@color/color_rose_text"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -435,7 +435,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Sinkronisasi Terakhir"
+                    android:text="@string/diag_sinkronisasi_terakhir"
                     android:textSize="10sp" />
 
                 <TextView
@@ -443,7 +443,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Belum ada"
+                    android:text="@string/diag_belum_ada"
                     android:textColor="@color/color_text_primary"
                     android:textSize="12sp" />
 
@@ -452,7 +452,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Catatan Error Terakhir"
+                    android:text="@string/diag_catatan_error_terakhir"
                     android:textSize="10sp" />
 
                 <TextView
@@ -461,7 +461,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:fontFamily="monospace"
-                    android:text="Tidak ada error tercatat"
+                    android:text="@string/diag_tidak_ada_error_tercatat"
                     android:textColor="@color/color_text_muted"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -480,22 +480,22 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Riwayat Event Diagnostik" />
+                    android:text="@string/diag_riwayat_event_diagnostik" />
 
                 <Button
                     android:id="@+id/btnDiagToggleHistory"
                     style="@style/Factqris.Button.CompactOutline"
                     android:layout_width="wrap_content"
-                    android:layout_height="36dp"
+                    android:layout_height="48dp"
                     android:layout_marginEnd="6dp"
-                    android:text="Muat Ulang" />
+                    android:text="@string/diag_muat_ulang" />
 
                 <Button
                     android:id="@+id/btnDiagClearHistory"
                     style="@style/Factqris.Button.CompactOutline"
                     android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:text="Bersihkan"
+                    android:layout_height="48dp"
+                    android:text="@string/action_clear"
                     android:textColor="@color/color_rose_text" />
             </LinearLayout>
 
@@ -515,7 +515,7 @@
                     android:gravity="center"
                     android:paddingTop="16dp"
                     android:paddingBottom="16dp"
-                    android:text="Belum ada event diagnostik tercatat." />
+                    android:text="@string/diag_belum_ada_event_diagnostik_tercatat" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

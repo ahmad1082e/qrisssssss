@@ -11,7 +11,7 @@
         style="@style/Factqris.Text.RowTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Ganti API Key Gateway"
+        android:text="@string/dialog_ganti_api_key_gateway"
         android:textSize="17sp" />
 
     <TextView
@@ -19,7 +19,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Verifikasi kunci baru tanpa keluar akun. Data antrean offline tetap terjaga." />
+        android:text="@string/dialog_verifikasi_kunci_baru_tanpa_keluar_akun_data_antrean" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -33,7 +33,7 @@
             style="@style/Factqris.Text.SectionLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Kunci Saat Ini"
+            android:text="@string/dialog_kunci_saat_ini"
             android:textSize="10sp" />
 
         <TextView
@@ -42,7 +42,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:fontFamily="monospace"
-            android:text="fcq_••••1234"
+            android:text="@string/dialog_fcq_1234"
             android:textColor="@color/color_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -71,7 +71,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:lineSpacingExtra="2dp"
-            android:text="Error validasi key"
+            android:text="@string/dialog_error_validasi_key"
             android:textColor="@color/color_rose_text"
             android:textSize="12sp" />
     </LinearLayout>
@@ -81,7 +81,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="API Key Baru" />
+        android:text="@string/dialog_api_key_baru" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -100,7 +100,7 @@
             android:layout_weight="1"
             android:background="@null"
             android:fontFamily="monospace"
-            android:hint="Tempel API Key atau JSON config"
+            android:hint="@string/dialog_tempel_api_key_atau_json_config"
             android:inputType="textPassword"
             android:maxLines="1"
             android:singleLine="true"
@@ -110,10 +110,10 @@
 
         <ImageView
             android:id="@+id/btnToggleNewKeyVisibility"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Tampilkan atau sembunyikan API Key"
+            android:contentDescription="@string/dialog_tampilkan_atau_sembunyikan_api_key"
             android:padding="9dp"
             android:src="@drawable/ic_visibility"
             app:tint="@color/color_text_secondary" />
@@ -138,7 +138,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:text="Memverifikasi key ke server..."
+            android:text="@string/dialog_memverifikasi_key_ke_server"
             android:textColor="@color/color_text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
@@ -156,7 +156,7 @@
             android:layout_height="48dp"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:text="Batal" />
+            android:text="@string/action_cancel" />
 
         <Button
             android:id="@+id/btnVerifySaveApiKey"
@@ -164,6 +164,6 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1.3"
-            android:text="Verifikasi &amp; Simpan" />
+            android:text="@string/dialog_verifikasi_simpan" />
     </LinearLayout>
 </LinearLayout>

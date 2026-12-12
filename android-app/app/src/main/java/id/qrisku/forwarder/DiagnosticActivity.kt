@@ -81,7 +81,7 @@ class DiagnosticActivity : AppCompatActivity() {
             diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_connected)
             diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_emerald_text))
             diagSelfTestStatusBanner.text =
-                "BERHASIL: Listener terhubung dan menerima notifikasi OS dalam ${latencyMs}ms ($detail)."
+                getString(R.string.diag_self_test_ok, latencyMs, detail)
             btnDiagTestListener.isEnabled = true
             renderDiagnostics()
         }
@@ -150,40 +150,40 @@ class DiagnosticActivity : AppCompatActivity() {
                 runOnUiThread { renderDiagnostics() }
             }
             renderDiagnostics()
-            toast("Status listener & koneksi server sedang diperbarui.")
+            toast(getString(R.string.toast_diag_refreshing))
         }
 
         btnDiagOpenSettings.setOnClickListener {
             try {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             } catch (_: Exception) {
-                toast("Tidak dapat membuka pengaturan akses notifikasi.")
+                toast(getString(R.string.toast_diag_open_settings_failed))
             }
         }
 
         btnDiagToggleHistory.setOnClickListener {
             historyExpanded = !historyExpanded
             diagHistoryList.visibility = if (historyExpanded) View.VISIBLE else View.GONE
-            btnDiagToggleHistory.text = if (historyExpanded) "Sembunyikan" else "Lihat Riwayat"
+            btnDiagToggleHistory.text = getString(if (historyExpanded) R.string.action_hide else R.string.diag_history_show)
             if (historyExpanded) renderHistory()
         }
 
         btnDiagClearHistory.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Bersihkan Riwayat Diagnostik?")
-                .setMessage("Menghapus seluruh catatan diagnostik dan mereset penghitung received/filtered/sent/failed.")
-                .setPositiveButton("Bersihkan") { _, _ ->
+                .setTitle(R.string.dialog_clear_diag_title)
+                .setMessage(R.string.dialog_clear_diag_message)
+                .setPositiveButton(R.string.action_clear) { _, _ ->
                     if (dbExecutor.isShutdown) return@setPositiveButton
                     dbExecutor.execute {
                         NotificationDiagnostics.clearAll(applicationContext)
                         runOnUiThread {
                             if (isFinishing || isDestroyed) return@runOnUiThread
                             renderDiagnostics()
-                            toast("Riwayat diagnostik dibersihkan.")
+                            toast(getString(R.string.toast_diag_cleared))
                         }
                     }
                 }
-                .setNegativeButton("Batal", null)
+                .setNegativeButton(R.string.action_cancel, null)
                 .show()
         }
     }
@@ -201,37 +201,37 @@ class DiagnosticActivity : AppCompatActivity() {
 
                 // 1. Permission
                 if (snap.permissionEnabled) {
-                    diagPermStatus.text = "AKTIF"
+                    diagPermStatus.text = getString(R.string.diag_status_on)
                     diagPermStatus.setBackgroundResource(R.drawable.bg_pill_connected)
                     diagPermStatus.setTextColor(getColor(R.color.color_emerald_text))
                 } else {
-                    diagPermStatus.text = "MATI"
+                    diagPermStatus.text = getString(R.string.diag_status_off)
                     diagPermStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
                     diagPermStatus.setTextColor(getColor(R.color.color_rose_text))
                 }
 
                 // 2. Real Connection Status (Jangan pernah tampilkan aktif jika belum terikat OS)
                 if (snap.listenerConnected) {
-                    diagConnStatus.text = "TERHUBUNG"
+                    diagConnStatus.text = getString(R.string.diag_status_connected)
                     diagConnStatus.setBackgroundResource(R.drawable.bg_pill_connected)
                     diagConnStatus.setTextColor(getColor(R.color.color_emerald_text))
                 } else if (snap.permissionEnabled) {
-                    diagConnStatus.text = "BELUM TERIKAT"
+                    diagConnStatus.text = getString(R.string.diag_status_unbound)
                     diagConnStatus.setBackgroundResource(R.drawable.bg_pill_pending)
                     diagConnStatus.setTextColor(getColor(R.color.color_amber_text))
                 } else {
-                    diagConnStatus.text = "TERPUTUS"
+                    diagConnStatus.text = getString(R.string.diag_status_disconnected)
                     diagConnStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
                     diagConnStatus.setTextColor(getColor(R.color.color_rose_text))
                 }
 
                 // 3. Server Connection Status
                 if (snap.serverConnected) {
-                    diagServerStatus.text = if (snap.lastPingMs >= 0) "TERHUBUNG (${snap.lastPingMs}ms)" else "TERHUBUNG"
+                    diagServerStatus.text = if (snap.lastPingMs >= 0) getString(R.string.diag_status_server_ping, snap.lastPingMs) else getString(R.string.diag_status_connected)
                     diagServerStatus.setBackgroundResource(R.drawable.bg_pill_connected)
                     diagServerStatus.setTextColor(getColor(R.color.color_emerald_text))
                 } else {
-                    diagServerStatus.text = "TIDAK TERJANGKAU"
+                    diagServerStatus.text = getString(R.string.diag_status_server_unreachable)
                     diagServerStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
                     diagServerStatus.setTextColor(getColor(R.color.color_rose_text))
                 }
@@ -240,36 +240,40 @@ class DiagnosticActivity : AppCompatActivity() {
                 diagMaskedApiKey.text = if (snap.sessionValid) {
                     snap.maskedApiKey
                 } else {
-                    "${snap.maskedApiKey} [TIDAK VALID 401]"
+                    getString(R.string.diag_api_key_invalid, snap.maskedApiKey)
                 }
 
                 // 5. Last notification received
-                diagLastNotifTime.text = NotificationDiagnostics.formatTimestamp(snap.lastNotificationAtMs)
+                diagLastNotifTime.text = NotificationDiagnostics.formatTimestamp(this, snap.lastNotificationAtMs)
 
                 // 6. Last detected package
                 diagLastPackage.text = if (snap.lastDetectedPackage.isNotBlank()) {
-                    "${snap.lastDetectedAppName} (${snap.lastDetectedPackage})"
+                    getString(R.string.diag_last_notif_app, snap.lastDetectedAppName, snap.lastDetectedPackage)
                 } else {
-                    "Belum ada notifikasi terdeteksi"
+                    getString(R.string.diag_last_notif_none)
                 }
 
                 // 7-9. Totals & rejection breakdown & pending queue
-                diagTotalReceived.text = "${snap.totalReceived} masuk ·"
-                diagTotalSent.text = "${snap.totalSent} berhasil"
+                diagTotalReceived.text = getString(R.string.diag_total_received, snap.totalReceived)
+                diagTotalSent.text = getString(R.string.diag_total_sent, snap.totalSent)
                 diagTotalFiltered.text = snap.totalFiltered.toString()
                 diagRejectionReasons.text = rejectionSummary
-                diagPendingQueueCount.text = "${snap.pendingQueueCount} antrean"
-                diagTotalFailed.text = "(${snap.totalFailed} gagal)"
+                diagPendingQueueCount.text = getString(R.string.diag_pending, snap.pendingQueueCount)
+                diagTotalFailed.text = getString(R.string.diag_failed_count, snap.totalFailed)
 
                 // 10. Last synchronization
                 diagLastSync.text = if (snap.lastSyncAtMs > 0L) {
-                    "${NotificationDiagnostics.formatTimestamp(snap.lastSyncAtMs)} · ${snap.lastSyncSummary.ifBlank { "Selesai" }}"
+                    getString(
+                        R.string.diag_last_sync,
+                        NotificationDiagnostics.formatTimestamp(this, snap.lastSyncAtMs),
+                        snap.lastSyncSummary.ifBlank { getString(R.string.diag_last_sync_done) }
+                    )
                 } else {
-                    "Belum ada sinkronisasi"
+                    getString(R.string.diag_last_sync_none)
                 }
 
                 // 10. Error details
-                diagErrorDetails.text = snap.lastErrorDetail.ifBlank { "Tidak ada error tercatat" }
+                diagErrorDetails.text = snap.lastErrorDetail.ifBlank { getString(R.string.diag_error_none) }
                 diagErrorDetails.setTextColor(
                     getColor(
                         if (snap.lastErrorDetail.isNotBlank()) R.color.color_rose_text else R.color.color_text_muted
@@ -295,7 +299,7 @@ class DiagnosticActivity : AppCompatActivity() {
 
         diagRootCauseContainer.visibility = View.VISIBLE
         val titleHeader = TextView(this).apply {
-            text = "DIAGNOSIS PENYEBAB MASALAH"
+            text = getString(R.string.diag_root_cause_title)
             textSize = 10f
             setTypeface(null, Typeface.BOLD)
             setTextColor(getColor(R.color.color_text_muted))
@@ -329,7 +333,7 @@ class DiagnosticActivity : AppCompatActivity() {
             }
 
             val titleView = TextView(this).apply {
-                text = "[${issue.severity}] ${issue.title}"
+                text = getString(R.string.diag_issue_title, issue.severity, issue.title)
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(textColor)
@@ -341,7 +345,7 @@ class DiagnosticActivity : AppCompatActivity() {
                 setPadding(0, 6, 0, 4)
             }
             val hintView = TextView(this).apply {
-                text = "Solusi: ${issue.actionHint}"
+                text = getString(R.string.diag_issue_hint, issue.actionHint)
                 textSize = 11f
                 setTypeface(null, Typeface.ITALIC)
                 setTextColor(getColor(R.color.color_text_secondary))
@@ -373,11 +377,11 @@ class DiagnosticActivity : AppCompatActivity() {
         if (events.isEmpty()) {
             diagHistoryEmptyText.visibility = View.VISIBLE
             diagHistoryList.addView(diagHistoryEmptyText)
-            btnDiagToggleHistory.text = "Sembunyikan"
+            btnDiagToggleHistory.text = getString(R.string.action_hide)
             return
         }
 
-        btnDiagToggleHistory.text = "Muat Ulang (${events.size})"
+        btnDiagToggleHistory.text = getString(R.string.diag_history_reload, events.size)
         val timeFmt = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
 
         for (ev in events) {
@@ -391,7 +395,7 @@ class DiagnosticActivity : AppCompatActivity() {
             }
 
             val titleTv = TextView(this).apply {
-                text = "${ev.appName} (${ev.reasonCode})"
+                text = getString(R.string.diag_event_title, ev.appName, ev.reasonCode)
                 textSize = 12f
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(getColor(R.color.color_text_primary))
@@ -408,7 +412,7 @@ class DiagnosticActivity : AppCompatActivity() {
             topRow.addView(timeTv)
 
             val pkgTv = TextView(this).apply {
-                text = "${ev.outcome} · ${ev.packageName}"
+                text = getString(R.string.diag_event_pkg, ev.outcome, ev.packageName)
                 textSize = 10f
                 typeface = Typeface.MONOSPACE
                 setTextColor(
@@ -422,7 +426,7 @@ class DiagnosticActivity : AppCompatActivity() {
             }
 
             val detailTv = TextView(this).apply {
-                text = ev.detail + if (ev.correlationId.isNotBlank()) " [${ev.correlationId.take(14)}]" else ""
+                text = if (ev.correlationId.isNotBlank()) getString(R.string.diag_event_detail, ev.detail, ev.correlationId.take(14)) else ev.detail
                 textSize = 11f
                 setTextColor(getColor(R.color.color_text_secondary))
             }
@@ -433,19 +437,19 @@ class DiagnosticActivity : AppCompatActivity() {
 
             if (ev.reasonCode == NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED && ev.packageName.isNotBlank()) {
                 val actionBtn = Button(this, null, 0, R.style.Factqris_Button_Outline).apply {
-                    text = "+ Izinkan '${ev.packageName}' (${ev.appName})"
+text = getString(R.string.diag_allow_package, ev.packageName, ev.appName)
                     textSize = 11f
                     setTypeface(null, Typeface.BOLD)
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
-                        (44 * resources.displayMetrics.density).toInt()
+                        (48 * resources.displayMetrics.density).toInt()
                     ).apply {
                         topMargin = (8 * resources.displayMetrics.density).toInt()
                         bottomMargin = (4 * resources.displayMetrics.density).toInt()
                     }
                     setOnClickListener {
                         val added = Prefs.addPackage(this@DiagnosticActivity, ev.packageName)
-                        toast(if (added) "Package '${ev.packageName}' berhasil diizinkan di Whitelist!" else "Package sudah ada di Whitelist.")
+toast(getString(if (added) R.string.toast_package_allowed else R.string.toast_package_already, ev.packageName))
                         renderDiagnostics()
                     }
                 }
@@ -470,7 +474,7 @@ class DiagnosticActivity : AppCompatActivity() {
             diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_disconnected)
             diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_rose_text))
             diagSelfTestStatusBanner.text =
-                "GAGAL: Izin Notification Listener belum diaktifkan di Pengaturan Android."
+                getString(R.string.diag_self_test_no_permission)
             return
         }
 
@@ -479,7 +483,7 @@ class DiagnosticActivity : AppCompatActivity() {
             != PackageManager.PERMISSION_GRANTED
         ) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1002)
-            toast("Berikan izin notifikasi agar pengujian notifikasi lokal dapat dijalankan.")
+            toast(getString(R.string.toast_post_notifications_permission))
             return
         }
 
@@ -487,7 +491,7 @@ class DiagnosticActivity : AppCompatActivity() {
         diagSelfTestStatusBanner.visibility = View.VISIBLE
         diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_pending)
         diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_amber_text))
-        diagSelfTestStatusBanner.text = "Mengirim notifikasi uji ke sistem Android... menunggu callback onNotificationPosted()..."
+        diagSelfTestStatusBanner.text = getString(R.string.diag_self_test_sending)
 
         NotificationDiagnostics.markSelfTestStarted()
         ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = false)
@@ -498,7 +502,7 @@ class DiagnosticActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val ch = NotificationChannel(
                     channelId,
-                    "Diagnostik Listener FALYZX",
+                    getString(R.string.diag_channel_name),
                     NotificationManager.IMPORTANCE_DEFAULT
                 )
                 nm.createNotificationChannel(ch)
@@ -506,8 +510,8 @@ class DiagnosticActivity : AppCompatActivity() {
 
             val notif = NotificationCompat.Builder(this, channelId)
                 .setSmallIcon(R.mipmap.ic_launcher_round)
-                .setContentTitle("FALYZX Listener Test")
-                .setContentText("[FALYZX_LISTENER_TEST] Pengujian deteksi NotificationListenerService FALYZX")
+                .setContentTitle(getString(R.string.diag_test_notif_title))
+                .setContentText(getString(R.string.diag_test_notif_text))
                 .setAutoCancel(true)
                 .build()
 
@@ -516,7 +520,7 @@ class DiagnosticActivity : AppCompatActivity() {
             btnDiagTestListener.isEnabled = true
             diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_disconnected)
             diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_rose_text))
-            diagSelfTestStatusBanner.text = "Gagal memposting notifikasi uji: ${e.message}"
+            diagSelfTestStatusBanner.text = getString(R.string.diag_self_test_post_failed, e.message ?: "")
             return
         }
 
@@ -528,14 +532,14 @@ class DiagnosticActivity : AppCompatActivity() {
             diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_disconnected)
             diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_rose_text))
             diagSelfTestStatusBanner.text =
-                "TIMEOUT (2.5 detik): OS tidak mengirim callback ke onNotificationPosted(). Coba tekan 'Refresh Status' atau matikan-hidupkan ulang izin Akses Notifikasi."
+                getString(R.string.diag_self_test_timeout)
             if (!dbExecutor.isShutdown) {
                 val connected = NotificationDiagnostics.isListenerTrulyConnected(applicationContext)
                 dbExecutor.execute {
                     OfflineQueue.recordDiagnosticEvent(
                         context = applicationContext,
                         packageName = packageName,
-                        appName = "Factqris Self-Test",
+                        appName = getString(R.string.diag_self_test_app_name),
                         outcome = NotificationDiagnostics.Outcome.FAILED,
                         reasonCode = "LISTENER_TEST_TIMEOUT",
                         detail = "Tidak menerima callback OS dalam 2.5s (connected=$connected)"

@@ -562,19 +562,21 @@ test("16. DiagnosticActivity includes all 10 telemetry fields and filter reason 
 test("17. Android UI redesign preserves dashboard telemetry, unified history formatter, DayNight parity, and DB v7 reference column + persistent dedup table", async () => {
   const { readFileSync } = await import("node:fs");
   const bottomNav = readFileSync("android-app/app/src/main/res/menu/bottom_nav_menu.xml", "utf8");
-  for (const label of ["Dashboard", "Riwayat", "Aplikasi", "Diagnostik", "Pengaturan"]) {
-    assert.ok(bottomNav.includes(`android:title="${label}"`), `Missing bottom nav label ${label}`);
+  const stringsXml = readFileSync("android-app/app/src/main/res/values/strings.xml", "utf8");
+  for (const key of ["menu_dashboard", "menu_riwayat", "menu_aplikasi", "menu_diagnostik", "menu_pengaturan"]) {
+    assert.ok(bottomNav.includes(`android:title="@string/${key}"`), `Missing bottom nav label ${key}`);
+    assert.ok(stringsXml.includes(`name="${key}"`), `Missing string resource ${key}`);
   }
 
   const mainXml = readFileSync("android-app/app/src/main/res/layout/activity_main.xml", "utf8");
   for (const id of [
-    "homeServerStatusTitle",
-    "homeListenerBadge",
-    "homeApiKeyBadge",
-    "homeAutoDetectBadge",
-    "metricSuccessToday",
-    "metricPendingCount",
-    "homeLastDetectedText",
+    "homeStatusCard",
+    "homeStatusTitle",
+    "homeStatusDesc",
+    "btnHomeFix",
+    "homeTodayAmount",
+    "homeTodayDetail",
+    "homeRecentList",
     "rowSettingPaymentApps",
     "rowSettingNotifPermission",
     "rowSettingDiagnostics",
@@ -588,9 +590,10 @@ test("17. Android UI redesign preserves dashboard telemetry, unified history for
   }
 
   const formatterKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/TransactionUiFormatter.kt", "utf8");
-  assert.ok(formatterKt.includes('badgeLabel = "Berhasil"'));
-  assert.ok(formatterKt.includes('badgeLabel = "Menunggu"'));
-  assert.ok(formatterKt.includes('badgeLabel = "Gagal"'));
+  assert.ok(formatterKt.includes("badgeLabel = context.getString(R.string.status_paid)"));
+  assert.ok(formatterKt.includes("badgeLabel = context.getString(R.string.status_sent)"));
+  assert.ok(formatterKt.includes("badgeLabel = context.getString(R.string.status_waiting)"));
+  assert.ok(formatterKt.includes("badgeLabel = context.getString(R.string.status_failed)"));
 
   const adapterKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/NotificationHistoryAdapter.kt", "utf8");
   const mainKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/MainActivity.kt", "utf8");

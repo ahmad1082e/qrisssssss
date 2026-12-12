@@ -11,7 +11,7 @@
         style="@style/Factqris.Text.RowTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Pilih Aplikasi Pembayaran"
+        android:text="@string/picker_pilih_aplikasi_pembayaran"
         android:textSize="17sp" />
 
     <TextView
@@ -19,11 +19,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Centang aplikasi bank atau e-wallet terpasang yang notifikasinya ingin diteruskan otomatis." />
+        android:text="@string/picker_centang_aplikasi_bank_atau_e_wallet_terpasang_yang_n" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="48dp"
         android:layout_marginTop="14dp"
         android:background="@drawable/bg_input_field"
         android:gravity="center_vertical"
@@ -44,7 +44,7 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:background="@null"
-            android:hint="Cari nama atau package..."
+            android:hint="@string/picker_cari_nama_atau_package"
             android:inputType="text"
             android:maxLines="1"
             android:textColor="@color/color_text_primary"
@@ -67,5 +67,5 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginTop="14dp"
-        android:text="Selesai" />
+        android:text="@string/picker_selesai" />
 </LinearLayout>

@@ -10,8 +10,9 @@ import java.util.Locale
 
 /**
  * Formatter dan binder UI bersama untuk item riwayat transaksi.
- * Menjamin status (Berhasil, Menunggu, Gagal), nominal, waktu, dan referensi
- * tampil konsisten antara Dashboard Utama, Riwayat Transaksi, dan Modal Detail.
+ * Baris riwayat selalu: nominal, status kirim, sumber, jam.
+ * Hijau hanya untuk Lunas, biru untuk Terkirim, kuning Menunggu, merah Gagal.
+ * Semua teks dari strings.xml.
  */
 object TransactionUiFormatter {
 
@@ -29,54 +30,57 @@ object TransactionUiFormatter {
         val category: StatusCategory
     )
 
-    fun resolveStatus(rawStatus: String): StatusPresentation {
+    fun resolveStatus(context: Context, rawStatus: String): StatusPresentation {
         val norm = rawStatus.trim().uppercase(Locale.ROOT)
         return when {
             norm.contains("MATCHED") || norm.contains("LUNAS") -> StatusPresentation(
-                badgeLabel = "Berhasil",
-                detailLabel = "Berhasil · Cocok dengan invoice",
+                badgeLabel = context.getString(R.string.status_paid),
+                detailLabel = context.getString(R.string.detail_paid),
                 backgroundRes = R.drawable.bg_pill_connected,
                 textColorRes = R.color.color_emerald_text,
                 category = StatusCategory.SUCCESS
             )
             norm.contains("EVENT_RECEIVED") || norm.contains("SUCCESS") || norm.contains("DELIVERED") -> StatusPresentation(
-                badgeLabel = "Berhasil",
-                detailLabel = "Berhasil · Diterima server",
-                backgroundRes = R.drawable.bg_pill_connected,
-                textColorRes = R.color.color_emerald_text,
+                badgeLabel = context.getString(R.string.status_sent),
+                detailLabel = context.getString(R.string.detail_sent),
+                backgroundRes = R.drawable.bg_pill_neutral,
+                textColorRes = R.color.color_blue_text,
                 category = StatusCategory.SUCCESS
             )
             norm.contains("VERIFICATION") || norm.contains("REVIEW") -> StatusPresentation(
-                badgeLabel = "Menunggu",
-                detailLabel = "Menunggu · Perlu verifikasi manual",
+                badgeLabel = context.getString(R.string.status_waiting),
+                detailLabel = context.getString(R.string.detail_waiting_review),
                 backgroundRes = R.drawable.bg_pill_pending,
                 textColorRes = R.color.color_amber_text,
                 category = StatusCategory.PENDING
             )
             norm.contains("QUEUED") || norm.contains("PENDING") || norm.contains("SENDING") -> StatusPresentation(
-                badgeLabel = "Menunggu",
-                detailLabel = "Menunggu · Dalam antrean pengiriman",
+                badgeLabel = context.getString(R.string.status_waiting),
+                detailLabel = context.getString(R.string.detail_waiting_queue),
                 backgroundRes = R.drawable.bg_pill_pending,
                 textColorRes = R.color.color_amber_text,
                 category = StatusCategory.PENDING
             )
             norm.contains("UNMATCHED") -> StatusPresentation(
-                badgeLabel = "Gagal",
-                detailLabel = "Gagal · Belum cocok dengan invoice aktif",
+                badgeLabel = context.getString(R.string.status_failed),
+                detailLabel = context.getString(R.string.detail_failed_unmatched),
                 backgroundRes = R.drawable.bg_pill_disconnected,
                 textColorRes = R.color.color_rose_text,
                 category = StatusCategory.FAILED
             )
             norm.contains("ERROR") || norm.contains("FAIL") || norm.contains("IGNORED") -> StatusPresentation(
-                badgeLabel = "Gagal",
-                detailLabel = "Gagal · Pengiriman gagal atau diabaikan",
+                badgeLabel = context.getString(R.string.status_failed),
+                detailLabel = context.getString(R.string.detail_failed_send),
                 backgroundRes = R.drawable.bg_pill_disconnected,
                 textColorRes = R.color.color_rose_text,
                 category = StatusCategory.FAILED
             )
             else -> StatusPresentation(
-                badgeLabel = "Menunggu",
-                detailLabel = "Menunggu · ${rawStatus.ifBlank { "Status tidak diketahui" }}",
+                badgeLabel = context.getString(R.string.status_waiting),
+                detailLabel = context.getString(
+                    R.string.detail_waiting_unknown,
+                    rawStatus.ifBlank { context.getString(R.string.status_unknown) }
+                ),
                 backgroundRes = R.drawable.bg_pill_neutral,
                 textColorRes = R.color.color_text_secondary,
                 category = StatusCategory.PENDING
@@ -84,9 +88,10 @@ object TransactionUiFormatter {
         }
     }
 
-    fun formatRupiah(amount: Long, emptyLabel: String = "Nominal tidak terbaca"): String {
+    fun formatRupiah(context: Context, amount: Long, emptyLabel: String): String {
         if (amount <= 0L) return emptyLabel
-        return "Rp %,d".format(Locale.US, amount).replace(',', '.')
+        val grouped = "%,d".format(Locale.US, amount).replace(',', '.')
+        return context.getString(R.string.amount_rupiah, grouped)
     }
 
     fun formatTimestamp(timestamp: Long, pattern: String = "dd MMM, HH:mm"): String {
@@ -115,9 +120,9 @@ object TransactionUiFormatter {
 
         sourceBadge.text = item.sourceName.ifBlank { item.pkg.substringAfterLast('.') }
         timeText.text = formatTimestamp(item.timestamp, timePattern)
-        amountText.text = formatRupiah(item.amount, "Info Notifikasi")
+        amountText.text = formatRupiah(ctx, item.amount, ctx.getString(R.string.amount_info))
 
-        val status = resolveStatus(item.status)
+        val status = resolveStatus(ctx, item.status)
         statusBadge.text = status.badgeLabel
         statusBadge.setBackgroundResource(status.backgroundRes)
         statusBadge.setTextColor(ctx.getColor(status.textColorRes))
@@ -126,7 +131,7 @@ object TransactionUiFormatter {
         if (refText != null) {
             if (ref != "-") {
                 refText.visibility = View.VISIBLE
-                refText.text = "Ref: $ref"
+                refText.text = ctx.getString(R.string.ref_label, ref)
             } else {
                 refText.visibility = View.GONE
             }
@@ -137,26 +142,26 @@ object TransactionUiFormatter {
 
     fun showDetailDialog(context: Context, item: NotificationHistoryItem) {
         val dateStr = formatTimestamp(item.timestamp, "EEEE, dd MMM yyyy HH:mm:ss")
-        val amtStr = formatRupiah(item.amount, "Tidak ada nominal")
-        val status = resolveStatus(item.status)
+        val amtStr = formatRupiah(context, item.amount, context.getString(R.string.amount_none))
+        val status = resolveStatus(context, item.status)
         val refStr = resolveReference(item)
         val appLabel = item.sourceName.ifBlank { item.pkg.substringAfterLast('.') }
 
-        val message = """
-            Nominal: $amtStr
-            Status: ${status.detailLabel}
-            Aplikasi Sumber: $appLabel (${item.pkg})
-            Referensi: $refStr
-            Waktu: $dateStr
-
-            Ringkasan Notifikasi:
-            ${item.snippet}
-        """.trimIndent()
+        val message = context.getString(
+            R.string.dialog_detail_message,
+            amtStr,
+            status.detailLabel,
+            appLabel,
+            item.pkg,
+            refStr,
+            dateStr,
+            item.snippet
+        )
 
         AlertDialog.Builder(context)
-            .setTitle("Detail Transaksi")
+            .setTitle(R.string.dialog_detail_title)
             .setMessage(message)
-            .setPositiveButton("Tutup", null)
+            .setPositiveButton(R.string.action_close, null)
             .show()
     }
 }

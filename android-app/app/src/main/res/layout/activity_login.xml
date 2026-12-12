@@ -27,7 +27,7 @@
             <ImageView
                 android:layout_width="28dp"
                 android:layout_height="28dp"
-                android:contentDescription="Logo FALYZX Gateway"
+                android:contentDescription="@string/login_logo_falyzx"
                 android:src="@drawable/ic_falyzx_logo" />
         </LinearLayout>
 
@@ -36,7 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="FALYZX Gateway"
+            android:text="@string/brand_name"
             android:textSize="22sp" />
 
         <TextView
@@ -45,7 +45,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:gravity="center"
-            android:text="Otomatisasi notifikasi mutasi QRIS untuk perangkat kasir" />
+            android:text="@string/login_masuk_untuk_menghubungkan_hp_ini_ke_toko_kamu" />
 
         <TextView
             android:id="@+id/versionView"
@@ -57,7 +57,7 @@
             android:paddingEnd="10dp"
             android:paddingTop="3dp"
             android:paddingBottom="3dp"
-            android:text="v2.3.1"
+            android:text="@string/login_v"
             android:textColor="@color/color_text_muted"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -89,7 +89,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:lineSpacingExtra="2dp"
-                android:text="Pesan error ditampilkan di sini."
+                android:text="@string/login_ada_yang_perlu_diperbaiki"
                 android:textColor="@color/color_rose_text"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -98,7 +98,7 @@
         <!-- Segmented Auth Method Selector -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="54dp"
             android:layout_marginTop="20dp"
             android:background="@drawable/bg_segmented_track"
             android:orientation="horizontal"
@@ -111,8 +111,8 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:minHeight="36dp"
-                android:text="API Key Gateway"
+                android:minHeight="48dp"
+                android:text="@string/login_api_key"
                 android:textSize="13sp" />
 
             <Button
@@ -122,8 +122,8 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
-                android:minHeight="36dp"
-                android:text="Email Merchant"
+                android:minHeight="48dp"
+                android:text="@string/login_email"
                 android:textAllCaps="false"
                 android:textColor="@color/color_text_secondary"
                 android:textSize="13sp"
@@ -143,7 +143,7 @@
                 style="@style/Factqris.Text.SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Server URL Gateway" />
+                android:text="@string/login_alamat_server" />
 
             <EditText
                 android:id="@+id/urlInput"
@@ -151,7 +151,7 @@
                 android:layout_height="48dp"
                 android:layout_marginTop="6dp"
                 android:background="@drawable/bg_input_field"
-                android:hint="https://domain-qris-anda.com"
+                android:hint="@string/login_https_alamat_server_kamu_com"
                 android:inputType="textUri"
                 android:maxLines="1"
                 android:paddingStart="14dp"
@@ -172,7 +172,7 @@
                     style="@style/Factqris.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="API Key / Kunci Gateway" />
+                    android:text="@string/login_api_key" />
 
                 <EditText
                     android:id="@+id/keyInput"
@@ -181,7 +181,7 @@
                     android:layout_marginTop="6dp"
                     android:background="@drawable/bg_input_field"
                     android:fontFamily="monospace"
-                    android:hint="Masukkan API Key atau tempel JSON config"
+                    android:hint="@string/login_tempel_api_key_kamu_di_sini"
                     android:inputType="textNoSuggestions"
                     android:maxLines="1"
                     android:paddingStart="14dp"
@@ -195,7 +195,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Ambil API Key dari menu Pengaturan Gateway di dashboard web." />
+                    android:text="@string/login_api_key_ada_di_dashboard_web_menu_developer_api_sali" />
 
                 <Button
                     android:id="@+id/connectKeyButton"
@@ -203,7 +203,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="18dp"
-                    android:text="Hubungkan Perangkat" />
+                    android:text="@string/login_submit" />
             </LinearLayout>
 
             <!-- Mode 2: Email & Password -->
@@ -219,7 +219,7 @@
                     style="@style/Factqris.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Email Merchant" />
+                    android:text="@string/login_email" />
 
                 <EditText
                     android:id="@+id/emailInput"
@@ -227,7 +227,7 @@
                     android:layout_height="48dp"
                     android:layout_marginTop="6dp"
                     android:background="@drawable/bg_input_field"
-                    android:hint="merchant@tokoanda.com"
+                    android:hint="@string/login_email_toko_kamu_com"
                     android:inputType="textEmailAddress"
                     android:maxLines="1"
                     android:paddingStart="14dp"
@@ -248,16 +248,18 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Password" />
+                        android:text="@string/login_kata_sandi" />
 
                     <TextView
                         android:id="@+id/btnForgotPassword"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:minHeight="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:paddingTop="2dp"
                         android:paddingBottom="2dp"
-                        android:text="Lupa Password?"
+                        android:text="@string/login_lupa_kata_sandi"
                         android:textColor="@color/color_secondary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -279,7 +281,7 @@
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:background="@null"
-                        android:hint="Masukkan password akun"
+                        android:hint="@string/login_masukkan_kata_sandi_kamu"
                         android:inputType="textPassword"
                         android:maxLines="1"
                         android:textColor="@color/color_text_primary"
@@ -288,10 +290,10 @@
 
                     <ImageView
                         android:id="@+id/btnTogglePassword"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Tampilkan atau sembunyikan password"
+                        android:contentDescription="@string/login_tampilkan_atau_sembunyikan_kata_sandi"
                         android:padding="9dp"
                         android:src="@drawable/ic_visibility"
                         app:tint="@color/color_text_secondary" />
@@ -303,7 +305,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="18dp"
-                    android:text="Masuk ke Akun" />
+                    android:text="@string/login_submit" />
             </LinearLayout>
 
             <!-- Loading State -->
@@ -329,7 +331,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="10dp"
-                    android:text="Memverifikasi koneksi server..."
+                    android:text="@string/login_memeriksa_ke_server"
                     android:textColor="@color/color_text_secondary"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -354,7 +356,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:text="Terenkripsi HTTPS dan Android Keystore"
+                android:text="@string/login_api_key_kamu_tersimpan_aman_di_hp_ini"
                 android:textColor="@color/color_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
