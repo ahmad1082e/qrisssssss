@@ -2,6 +2,7 @@ package id.qrisku.forwarder
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.util.Log
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,7 +57,12 @@ object Prefs {
     @SuppressLint("ApplySharedPref")
     fun setLicense(c: Context, v: String) {
         val clean = v.trim()
-        val encrypted = KeystoreManager.encrypt(clean)
+        val encrypted = try {
+            KeystoreManager.encrypt(clean)
+        } catch (e: Exception) {
+            Log.e("Prefs", "Gagal mengenkripsi license key: ${e.javaClass.simpleName}")
+            return
+        }
         // Persist synchronously agar pergantian key tidak hilang saat app segera ditutup
         sp(c).edit()
             .putString(KEY_LICENSE, encrypted)
@@ -78,7 +84,13 @@ object Prefs {
 
     @SuppressLint("ApplySharedPref")
     fun setMerchantId(c: Context, merchantId: String) {
-        sp(c).edit().putString(KEY_MERCHANT_ID, KeystoreManager.encrypt(merchantId.trim())).commit()
+        val encrypted = try {
+            KeystoreManager.encrypt(merchantId.trim())
+        } catch (e: Exception) {
+            Log.e("Prefs", "Gagal mengenkripsi merchant ID: ${e.javaClass.simpleName}")
+            return
+        }
+        sp(c).edit().putString(KEY_MERCHANT_ID, encrypted).commit()
     }
 
     fun isSessionValid(c: Context): Boolean {
@@ -202,10 +214,16 @@ object Prefs {
 
     @SuppressLint("ApplySharedPref")
     fun setAccount(c: Context, email: String, store: String) {
-        sp(c).edit()
-            .putString(KEY_EMAIL, KeystoreManager.encrypt(email.trim()))
-            .putString(KEY_STORE, KeystoreManager.encrypt(store.trim()))
-            .commit()
+        try {
+            val encEmail = KeystoreManager.encrypt(email.trim())
+            val encStore = KeystoreManager.encrypt(store.trim())
+            sp(c).edit()
+                .putString(KEY_EMAIL, encEmail)
+                .putString(KEY_STORE, encStore)
+                .commit()
+        } catch (e: Exception) {
+            Log.e("Prefs", "Gagal mengenkripsi data akun: ${e.javaClass.simpleName}")
+        }
     }
 
     fun getDeviceId(c: Context): String = sp(c).getString(KEY_DEVICE_ID, "") ?: ""

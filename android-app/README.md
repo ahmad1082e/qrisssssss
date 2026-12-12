@@ -25,3 +25,21 @@ Pengganti MacroDroid / automasi manual — cukup pasang, hubungkan akun dengan 1
 4. Tap **Izinkan Akses Notifikasi** → aktifkan FALYZX Gateway di daftar sistem.
 5. Tap **Kirim Tes ke Server** → respon `TEST 200` akan muncul.
 6. Matikan optimasi baterai (pilih Unrestricted / Tidak Dibatasi) agar notifikasi terbaca seketika meski layar mati.
+
+## Release Signing
+
+Untuk menghasilkan APK rilis yang ditandatangani dengan keystore produksi (bukan debug key), atur **GitHub Actions Secrets** berikut pada repositori:
+
+- `ANDROID_KEYSTORE_BASE64` — isi file keystore `.jks` yang sudah di-encode ke Base64
+- `ANDROID_KEYSTORE_PASSWORD` — password keystore
+- `ANDROID_KEY_ALIAS` — alias key di dalam keystore
+- `ANDROID_KEY_PASSWORD` — password key untuk alias tersebut
+
+Cara umum membuat keystore dan mengubahnya menjadi Base64:
+
+```bash
+keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias falyzx
+base64 -w 0 release.jks
+```
+
+> **Peringatan:** Jangan pernah menaruh file `.jks`/`.keystore` atau password ke dalam repositori. Jika secrets di atas belum diset, build tetap berjalan dengan fallback **debug signing key** — namun APK debug-signed **tidak bisa** dipasang sebagai pembaruan di atas APK release-signed (dan sebaliknya) tanpa melakukan uninstall terlebih dahulu.

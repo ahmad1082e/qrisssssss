@@ -5,6 +5,9 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 /**
  * Model mutasi transaksi yang tertunda saat HP kasir offline atau server gagal menyimpan.
@@ -76,7 +79,7 @@ data class TodayMetricsBreakdown(
 )
 
 class OfflineQueueHelper(context: Context) :
-    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 6) {
+    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 7) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -139,10 +142,20 @@ class OfflineQueueHelper(context: Context) :
             """.trimIndent()
         )
 
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS notification_dedup (
+                dedup_hash TEXT PRIMARY KEY,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_created ON pending_notifications(created_at ASC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_time ON notification_history(timestamp DESC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_sync_time ON sync_history(timestamp DESC)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_diag_time ON diagnostic_events(timestamp DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_dedup_created ON notification_dedup(created_at ASC)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -214,6 +227,17 @@ class OfflineQueueHelper(context: Context) :
                 db.execSQL("ALTER TABLE notification_history ADD COLUMN reference TEXT NOT NULL DEFAULT ''")
             } catch (_: Exception) {}
         }
+        if (oldVersion < 7) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS notification_dedup (
+                    dedup_hash TEXT PRIMARY KEY,
+                    created_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS idx_dedup_created ON notification_dedup(created_at ASC)")
+        }
     }
 }
 
@@ -280,7 +304,8 @@ object OfflineQueue {
                 put("status", status)
             }
             db.insert("pending_notifications", null, cv)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("OfflineQueue", "Gagal enqueue notifikasi: ${e.javaClass.simpleName}")
             -1L
         }
     }
@@ -409,6 +434,71 @@ object OfflineQueue {
         } catch (_: Exception) {}
     }
 
+    // ──────────────── DEDUPLIKASI PERSISTEN ────────────────
+
+    private fun sha256Hex(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(input.toByteArray(StandardCharsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Memeriksa apakah kunci dedupe sudah tercatat dalam jendela [windowMs] di SQLite.
+     * Jika belum, mencatat hash dedupe baru, memangkas baris kedaluwarsa (> [ttlMs]),
+     * dan menjaga jumlah baris maksimal [maxRows].
+     * Mengembalikan true bila terdeteksi duplikat.
+     */
+    @Synchronized
+    fun checkAndRecordDedup(
+        context: Context,
+        dedupKey: String,
+        windowMs: Long = 5_000L,
+        ttlMs: Long = 60_000L,
+        maxRows: Int = 500
+    ): Boolean {
+        return try {
+            val db = getDb(context)
+            val now = System.currentTimeMillis()
+            val hash = sha256Hex(dedupKey)
+
+            db.delete("notification_dedup", "created_at < ?", arrayOf((now - ttlMs).toString()))
+
+            var isDuplicate = false
+            val cursor = db.query(
+                "notification_dedup",
+                arrayOf("created_at"),
+                "dedup_hash = ?",
+                arrayOf(hash),
+                null,
+                null,
+                null,
+                "1"
+            )
+            cursor.use { c ->
+                if (c.moveToFirst()) {
+                    val lastAt = c.getLong(0)
+                    if (now - lastAt < windowMs) {
+                        isDuplicate = true
+                    }
+                }
+            }
+            if (isDuplicate) return true
+
+            val cv = ContentValues().apply {
+                put("dedup_hash", hash)
+                put("created_at", now)
+            }
+            db.insertWithOnConflict("notification_dedup", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            db.execSQL(
+                "DELETE FROM notification_dedup WHERE dedup_hash NOT IN (SELECT dedup_hash FROM notification_dedup ORDER BY created_at DESC LIMIT $maxRows)"
+            )
+            false
+        } catch (e: Exception) {
+            Log.e("OfflineQueue", "Gagal memeriksa dedup persisten: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
     // ──────────────── RIWAYAT NOTIFIKASI ────────────────
 
     @Synchronized
@@ -423,12 +513,23 @@ object OfflineQueue {
     ) {
         try {
             val db = getDb(context)
+            val rawSnippet = snippet.take(180)
+            val safeSnippet = if (rawSnippet.isEmpty()) {
+                ""
+            } else {
+                try {
+                    KeystoreManager.encrypt(rawSnippet)
+                } catch (e: Exception) {
+                    Log.e("OfflineQueue", "Gagal mengenkripsi snippet: ${e.javaClass.simpleName}")
+                    "[REDACTED]"
+                }
+            }
             val cv = ContentValues().apply {
                 put("timestamp", System.currentTimeMillis())
                 put("pkg", pkg)
                 put("amount", amount)
                 put("status", status)
-                put("snippet", snippet.take(180))
+                put("snippet", safeSnippet)
                 put("source_name", sourceName.take(60))
                 put("reference", reference.take(80))
             }
@@ -449,6 +550,8 @@ object OfflineQueue {
         val refIdx = c.getColumnIndex("reference")
 
         while (c.moveToNext()) {
+            val rawSnippet = c.getString(snpIdx) ?: ""
+            val decryptedSnippet = KeystoreManager.decrypt(rawSnippet)
             list.add(
                 NotificationHistoryItem(
                     id = c.getLong(idIdx),
@@ -456,7 +559,7 @@ object OfflineQueue {
                     pkg = c.getString(pkgIdx),
                     amount = c.getLong(amtIdx),
                     status = c.getString(stIdx),
-                    snippet = c.getString(snpIdx),
+                    snippet = decryptedSnippet,
                     sourceName = c.getString(srcIdx),
                     reference = if (refIdx >= 0) (c.getString(refIdx) ?: "") else ""
                 )
@@ -714,16 +817,7 @@ object OfflineQueue {
             val db = getDb(context)
             val whereClauses = mutableListOf<String>()
             val args = mutableListOf<String>()
-
-            if (query.trim().isNotEmpty()) {
-                val q = "%${query.trim()}%"
-                whereClauses.add("(snippet LIKE ? OR source_name LIKE ? OR pkg LIKE ? OR reference LIKE ? OR CAST(amount AS TEXT) LIKE ?)")
-                args.add(q)
-                args.add(q)
-                args.add(q)
-                args.add(q)
-                args.add(q)
-            }
+            val trimmedQuery = query.trim()
 
             when (statusFilter.uppercase()) {
                 "SUCCESS", "MATCHED" -> {
@@ -770,6 +864,7 @@ object OfflineQueue {
 
             val whereSql = if (whereClauses.isEmpty()) null else whereClauses.joinToString(" AND ")
             val argsArray = if (args.isEmpty()) null else args.toTypedArray()
+            val sqlLimit = if (trimmedQuery.isNotEmpty()) maxOf(limit, 200) else limit
 
             val cursor = db.query(
                 "notification_history",
@@ -779,11 +874,20 @@ object OfflineQueue {
                 null,
                 null,
                 "timestamp DESC",
-                limit.toString()
+                sqlLimit.toString()
             )
 
             cursor.use { c ->
-                return readHistoryCursor(c)
+                val items = readHistoryCursor(c)
+                if (trimmedQuery.isEmpty()) return items
+                val qLower = trimmedQuery.lowercase()
+                return items.filter { item ->
+                    item.snippet.lowercase().contains(qLower) ||
+                        item.sourceName.lowercase().contains(qLower) ||
+                        item.pkg.lowercase().contains(qLower) ||
+                        item.reference.lowercase().contains(qLower) ||
+                        item.amount.toString().contains(qLower)
+                }.take(limit)
             }
         } catch (_: Exception) {}
         return emptyList()

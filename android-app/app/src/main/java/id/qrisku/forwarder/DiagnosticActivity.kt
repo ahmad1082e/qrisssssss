@@ -27,6 +27,8 @@ import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 /**
  * Halaman Notification Diagnostic Center.
@@ -64,11 +66,13 @@ class DiagnosticActivity : AppCompatActivity() {
     private lateinit var diagHistoryEmptyText: TextView
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val dbExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var historyExpanded = true
     private var selfTestPendingTimeout: Runnable? = null
 
     private val selfTestListener = NotificationDiagnostics.SelfTestListener { latencyMs, detail ->
         runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
             selfTestPendingTimeout?.let { mainHandler.removeCallbacks(it) }
             selfTestPendingTimeout = null
             cancelTestNotification()
@@ -100,6 +104,7 @@ class DiagnosticActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         selfTestPendingTimeout?.let { mainHandler.removeCallbacks(it) }
+        dbExecutor.shutdownNow()
         NotificationDiagnostics.removeSelfTestListener(selfTestListener)
     }
 
@@ -168,9 +173,15 @@ class DiagnosticActivity : AppCompatActivity() {
                 .setTitle("Bersihkan Riwayat Diagnostik?")
                 .setMessage("Menghapus seluruh catatan diagnostik dan mereset penghitung received/filtered/sent/failed.")
                 .setPositiveButton("Bersihkan") { _, _ ->
-                    NotificationDiagnostics.clearAll(this)
-                    renderDiagnostics()
-                    toast("Riwayat diagnostik dibersihkan.")
+                    if (dbExecutor.isShutdown) return@setPositiveButton
+                    dbExecutor.execute {
+                        NotificationDiagnostics.clearAll(applicationContext)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            renderDiagnostics()
+                            toast("Riwayat diagnostik dibersihkan.")
+                        }
+                    }
                 }
                 .setNegativeButton("Batal", null)
                 .show()
@@ -179,94 +190,102 @@ class DiagnosticActivity : AppCompatActivity() {
 
     @SuppressLint("SetTextI18n")
     private fun renderDiagnostics() {
-        val snap = NotificationDiagnostics.getSnapshot(this)
+        if (dbExecutor.isShutdown) return
+        dbExecutor.execute {
+            val snap = NotificationDiagnostics.getSnapshot(applicationContext)
+            val rejectionSummary = NotificationDiagnostics.getRejectionReasonsSummary(applicationContext)
+            val issues = NotificationDiagnostics.diagnoseRootCauses(applicationContext)
 
-        // 1. Permission
-        if (snap.permissionEnabled) {
-            diagPermStatus.text = "AKTIF"
-            diagPermStatus.setBackgroundResource(R.drawable.bg_pill_connected)
-            diagPermStatus.setTextColor(getColor(R.color.color_emerald_text))
-        } else {
-            diagPermStatus.text = "MATI"
-            diagPermStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
-            diagPermStatus.setTextColor(getColor(R.color.color_rose_text))
-        }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
 
-        // 2. Real Connection Status (Jangan pernah tampilkan aktif jika belum terikat OS)
-        if (snap.listenerConnected) {
-            diagConnStatus.text = "TERHUBUNG"
-            diagConnStatus.setBackgroundResource(R.drawable.bg_pill_connected)
-            diagConnStatus.setTextColor(getColor(R.color.color_emerald_text))
-        } else if (snap.permissionEnabled) {
-            diagConnStatus.text = "BELUM TERIKAT"
-            diagConnStatus.setBackgroundResource(R.drawable.bg_pill_pending)
-            diagConnStatus.setTextColor(getColor(R.color.color_amber_text))
-        } else {
-            diagConnStatus.text = "TERPUTUS"
-            diagConnStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
-            diagConnStatus.setTextColor(getColor(R.color.color_rose_text))
-        }
+                // 1. Permission
+                if (snap.permissionEnabled) {
+                    diagPermStatus.text = "AKTIF"
+                    diagPermStatus.setBackgroundResource(R.drawable.bg_pill_connected)
+                    diagPermStatus.setTextColor(getColor(R.color.color_emerald_text))
+                } else {
+                    diagPermStatus.text = "MATI"
+                    diagPermStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
+                    diagPermStatus.setTextColor(getColor(R.color.color_rose_text))
+                }
 
-        // 3. Server Connection Status
-        if (snap.serverConnected) {
-            diagServerStatus.text = if (snap.lastPingMs >= 0) "TERHUBUNG (${snap.lastPingMs}ms)" else "TERHUBUNG"
-            diagServerStatus.setBackgroundResource(R.drawable.bg_pill_connected)
-            diagServerStatus.setTextColor(getColor(R.color.color_emerald_text))
-        } else {
-            diagServerStatus.text = "TIDAK TERJANGKAU"
-            diagServerStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
-            diagServerStatus.setTextColor(getColor(R.color.color_rose_text))
-        }
+                // 2. Real Connection Status (Jangan pernah tampilkan aktif jika belum terikat OS)
+                if (snap.listenerConnected) {
+                    diagConnStatus.text = "TERHUBUNG"
+                    diagConnStatus.setBackgroundResource(R.drawable.bg_pill_connected)
+                    diagConnStatus.setTextColor(getColor(R.color.color_emerald_text))
+                } else if (snap.permissionEnabled) {
+                    diagConnStatus.text = "BELUM TERIKAT"
+                    diagConnStatus.setBackgroundResource(R.drawable.bg_pill_pending)
+                    diagConnStatus.setTextColor(getColor(R.color.color_amber_text))
+                } else {
+                    diagConnStatus.text = "TERPUTUS"
+                    diagConnStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
+                    diagConnStatus.setTextColor(getColor(R.color.color_rose_text))
+                }
 
-        // 4. Masked API Key
-        diagMaskedApiKey.text = if (snap.sessionValid) {
-            snap.maskedApiKey
-        } else {
-            "${snap.maskedApiKey} [TIDAK VALID 401]"
-        }
+                // 3. Server Connection Status
+                if (snap.serverConnected) {
+                    diagServerStatus.text = if (snap.lastPingMs >= 0) "TERHUBUNG (${snap.lastPingMs}ms)" else "TERHUBUNG"
+                    diagServerStatus.setBackgroundResource(R.drawable.bg_pill_connected)
+                    diagServerStatus.setTextColor(getColor(R.color.color_emerald_text))
+                } else {
+                    diagServerStatus.text = "TIDAK TERJANGKAU"
+                    diagServerStatus.setBackgroundResource(R.drawable.bg_pill_disconnected)
+                    diagServerStatus.setTextColor(getColor(R.color.color_rose_text))
+                }
 
-        // 5. Last notification received
-        diagLastNotifTime.text = NotificationDiagnostics.formatTimestamp(snap.lastNotificationAtMs)
+                // 4. Masked API Key
+                diagMaskedApiKey.text = if (snap.sessionValid) {
+                    snap.maskedApiKey
+                } else {
+                    "${snap.maskedApiKey} [TIDAK VALID 401]"
+                }
 
-        // 6. Last detected package
-        diagLastPackage.text = if (snap.lastDetectedPackage.isNotBlank()) {
-            "${snap.lastDetectedAppName} (${snap.lastDetectedPackage})"
-        } else {
-            "Belum ada notifikasi terdeteksi"
-        }
+                // 5. Last notification received
+                diagLastNotifTime.text = NotificationDiagnostics.formatTimestamp(snap.lastNotificationAtMs)
 
-        // 7-9. Totals & rejection breakdown & pending queue
-        diagTotalReceived.text = "${snap.totalReceived} masuk ·"
-        diagTotalSent.text = "${snap.totalSent} berhasil"
-        diagTotalFiltered.text = snap.totalFiltered.toString()
-        diagRejectionReasons.text = NotificationDiagnostics.getRejectionReasonsSummary(this)
-        diagPendingQueueCount.text = "${snap.pendingQueueCount} antrean"
-        diagTotalFailed.text = "(${snap.totalFailed} gagal)"
+                // 6. Last detected package
+                diagLastPackage.text = if (snap.lastDetectedPackage.isNotBlank()) {
+                    "${snap.lastDetectedAppName} (${snap.lastDetectedPackage})"
+                } else {
+                    "Belum ada notifikasi terdeteksi"
+                }
 
-        // 10. Last synchronization
-        diagLastSync.text = if (snap.lastSyncAtMs > 0L) {
-            "${NotificationDiagnostics.formatTimestamp(snap.lastSyncAtMs)} · ${snap.lastSyncSummary.ifBlank { "Selesai" }}"
-        } else {
-            "Belum ada sinkronisasi"
-        }
+                // 7-9. Totals & rejection breakdown & pending queue
+                diagTotalReceived.text = "${snap.totalReceived} masuk ·"
+                diagTotalSent.text = "${snap.totalSent} berhasil"
+                diagTotalFiltered.text = snap.totalFiltered.toString()
+                diagRejectionReasons.text = rejectionSummary
+                diagPendingQueueCount.text = "${snap.pendingQueueCount} antrean"
+                diagTotalFailed.text = "(${snap.totalFailed} gagal)"
 
-        // 10. Error details
-        diagErrorDetails.text = snap.lastErrorDetail.ifBlank { "Tidak ada error tercatat" }
-        diagErrorDetails.setTextColor(
-            getColor(
-                if (snap.lastErrorDetail.isNotBlank()) R.color.color_rose_text else R.color.color_text_muted
-            )
-        )
+                // 10. Last synchronization
+                diagLastSync.text = if (snap.lastSyncAtMs > 0L) {
+                    "${NotificationDiagnostics.formatTimestamp(snap.lastSyncAtMs)} · ${snap.lastSyncSummary.ifBlank { "Selesai" }}"
+                } else {
+                    "Belum ada sinkronisasi"
+                }
 
-        renderRootCauses()
-        if (historyExpanded) {
-            renderHistory()
+                // 10. Error details
+                diagErrorDetails.text = snap.lastErrorDetail.ifBlank { "Tidak ada error tercatat" }
+                diagErrorDetails.setTextColor(
+                    getColor(
+                        if (snap.lastErrorDetail.isNotBlank()) R.color.color_rose_text else R.color.color_text_muted
+                    )
+                )
+
+                renderRootCauses(issues)
+                if (historyExpanded) {
+                    renderHistory()
+                }
+            }
         }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun renderRootCauses() {
-        val issues = NotificationDiagnostics.diagnoseRootCauses(this)
+    private fun renderRootCauses(issues: List<NotificationDiagnostics.RootCauseIssue>) {
         diagRootCauseContainer.removeAllViews()
 
         if (issues.isEmpty()) {
@@ -337,7 +356,18 @@ class DiagnosticActivity : AppCompatActivity() {
 
     @SuppressLint("SetTextI18n")
     private fun renderHistory() {
-        val events = OfflineQueue.getDiagnosticEvents(this, limit = 50)
+        if (dbExecutor.isShutdown) return
+        dbExecutor.execute {
+            val events = OfflineQueue.getDiagnosticEvents(applicationContext, limit = 50)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                bindDiagnosticHistoryViews(events)
+            }
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun bindDiagnosticHistoryViews(events: List<DiagnosticEventItem>) {
         diagHistoryList.removeAllViews()
 
         if (events.isEmpty()) {
@@ -492,21 +522,31 @@ class DiagnosticActivity : AppCompatActivity() {
 
         selfTestPendingTimeout?.let { mainHandler.removeCallbacks(it) }
         val timeoutTask = Runnable {
+            if (isFinishing || isDestroyed) return@Runnable
             btnDiagTestListener.isEnabled = true
             cancelTestNotification()
             diagSelfTestStatusBanner.setBackgroundResource(R.drawable.bg_pill_disconnected)
             diagSelfTestStatusBanner.setTextColor(getColor(R.color.color_rose_text))
             diagSelfTestStatusBanner.text =
                 "TIMEOUT (2.5 detik): OS tidak mengirim callback ke onNotificationPosted(). Coba tekan 'Refresh Status' atau matikan-hidupkan ulang izin Akses Notifikasi."
-            OfflineQueue.recordDiagnosticEvent(
-                context = this,
-                packageName = packageName,
-                appName = "Factqris Self-Test",
-                outcome = NotificationDiagnostics.Outcome.FAILED,
-                reasonCode = "LISTENER_TEST_TIMEOUT",
-                detail = "Tidak menerima callback OS dalam 2.5s (connected=${NotificationDiagnostics.isListenerTrulyConnected(this)})"
-            )
-            renderDiagnostics()
+            if (!dbExecutor.isShutdown) {
+                val connected = NotificationDiagnostics.isListenerTrulyConnected(applicationContext)
+                dbExecutor.execute {
+                    OfflineQueue.recordDiagnosticEvent(
+                        context = applicationContext,
+                        packageName = packageName,
+                        appName = "Factqris Self-Test",
+                        outcome = NotificationDiagnostics.Outcome.FAILED,
+                        reasonCode = "LISTENER_TEST_TIMEOUT",
+                        detail = "Tidak menerima callback OS dalam 2.5s (connected=$connected)"
+                    )
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            renderDiagnostics()
+                        }
+                    }
+                }
+            }
         }
         selfTestPendingTimeout = timeoutTask
         mainHandler.postDelayed(timeoutTask, 2500L)

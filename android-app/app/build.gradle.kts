@@ -11,14 +11,45 @@ android {
         applicationId = "id.qrisku.forwarder"
         minSdk = 24
         targetSdk = 34
-        versionCode = 16
-        versionName = "2.3.2"
+        versionCode = 17
+        versionName = "2.3.3"
+    }
+
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
+    val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")?.trim().orEmpty()
+    val keyAlias = System.getenv("ANDROID_KEY_ALIAS")?.trim().orEmpty()
+    val keyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.trim().orEmpty()
+    val hasReleaseSigning = keystorePath.isNotEmpty() &&
+        keystorePassword.isNotEmpty() &&
+        keyAlias.isNotEmpty() &&
+        keyPassword.isNotEmpty() &&
+        file(keystorePath).exists()
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = keyAlias
+                keyPassword = keyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                println("WARNING: Release signing secrets belum diset atau file keystore tidak ditemukan. APK release ditandatangani dengan debug key.")
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 

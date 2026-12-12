@@ -264,11 +264,16 @@ class PaymentNotificationListener : NotificationListenerService() {
             }
         }
 
-        // 4. Deduplikasi event identik dalam jendela waktu 5 detik
+        // 4. Deduplikasi event identik dalam jendela waktu 5 detik (in-memory cache + SQLite persisten)
         val dedupKey = "$pkg|${parsed.parsedAmount}|${parsed.transactionRef}|${parsed.sanitizedText}"
         val now = System.currentTimeMillis()
         val lastSent = recentSent[dedupKey] ?: 0L
-        if (now - lastSent < DEDUP_WINDOW_MS) {
+        val isDuplicate = (now - lastSent < DEDUP_WINDOW_MS) || OfflineQueue.checkAndRecordDedup(
+            applicationContext,
+            dedupKey,
+            windowMs = DEDUP_WINDOW_MS
+        )
+        if (isDuplicate) {
             NotificationDiagnostics.recordFiltered(
                 applicationContext, pkg, appName,
                 NotificationDiagnostics.FilterReason.DUPLICATE_NOTIFICATION,

@@ -3,6 +3,7 @@ package id.qrisku.forwarder
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -16,6 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object KeystoreManager {
 
+    private const val TAG = "KeystoreManager"
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "FactqrisForwarderMasterKey"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
@@ -64,27 +66,26 @@ object KeystoreManager {
 
     /**
      * Mengenkripsi teks mentah menjadi string Base64 berisi [12-byte IV] + [Ciphertext + Auth Tag].
+     * Melempar exception bila Android Keystore gagal (tidak pernah fallback ke plaintext).
      */
     fun encrypt(plainText: String): String {
         if (plainText.isEmpty()) return ""
         return try {
             val key = getSecretKey()
-            if (key != null) {
-                val cipher = Cipher.getInstance(TRANSFORMATION)
-                cipher.init(Cipher.ENCRYPT_MODE, key)
-                val iv = cipher.iv
-                val cipherText = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
+                ?: throw IllegalStateException("Android Keystore master key unavailable")
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val iv = cipher.iv
+            val cipherText = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
 
-                val combined = ByteArray(iv.size + cipherText.size)
-                System.arraycopy(iv, 0, combined, 0, iv.size)
-                System.arraycopy(cipherText, 0, combined, iv.size, cipherText.size)
+            val combined = ByteArray(iv.size + cipherText.size)
+            System.arraycopy(iv, 0, combined, 0, iv.size)
+            System.arraycopy(cipherText, 0, combined, iv.size, cipherText.size)
 
-                "ENC:" + Base64.encodeToString(combined, Base64.NO_WRAP)
-            } else {
-                "B64:" + Base64.encodeToString(plainText.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
-            }
-        } catch (_: Exception) {
-            "B64:" + Base64.encodeToString(plainText.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
+            "ENC:" + Base64.encodeToString(combined, Base64.NO_WRAP)
+        } catch (e: Exception) {
+            Log.e(TAG, "Enkripsi Keystore gagal: ${e.javaClass.simpleName}", e)
+            throw IllegalStateException("Android Keystore encryption failed", e)
         }
     }
 
