@@ -21,17 +21,28 @@ export async function loginForwarderDevice(input: {
   | { ok: true; licenseKey: string; storeName: string; email: string }
   | { ok: false; status: number; error: string }
 > {
-  const url =
-    process.env["VITE_SUPABASE_URL"] ??
-    process.env["SUPABASE_URL"] ??
-    "https://pnfrxqmvubpjcvleiibm.supabase.co";
+  const url = (
+    process.env["VITE_SUPABASE_URL"] ||
+    process.env["SUPABASE_URL"]
+  )?.trim();
 
-  const anonKey =
-    process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
-    process.env["VITE_SUPABASE_ANON_KEY"] ??
-    process.env["SUPABASE_PUBLISHABLE_KEY"] ??
-    process.env["SUPABASE_ANON_KEY"] ??
-    "sb_publishable_exC2FsYomJcylZaPUIgq1A_8BjkpSjp";
+  const anonKey = (
+    process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+    process.env["VITE_SUPABASE_ANON_KEY"] ||
+    process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+    process.env["SUPABASE_ANON_KEY"]
+  )?.trim();
+
+  if (!url) {
+    throw new Error(
+      "CRITICAL CONFIGURATION ERROR: VITE_SUPABASE_URL or SUPABASE_URL is missing from environment variables.",
+    );
+  }
+  if (!anonKey) {
+    throw new Error(
+      "CRITICAL CONFIGURATION ERROR: VITE_SUPABASE_PUBLISHABLE_KEY or SUPABASE_PUBLISHABLE_KEY is missing from environment variables.",
+    );
+  }
 
   const auth = createClient(url, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },

@@ -30,12 +30,16 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 function createSupabaseAdminClient() {
-  const SUPABASE_URL =
+  const SUPABASE_URL = (
     process.env['SUPABASE_URL'] ||
-    process.env['VITE_SUPABASE_URL'] ||
-    'https://pnfrxqmvubpjcvleiibm.supabase.co';
+    process.env['VITE_SUPABASE_URL']
+  )?.trim();
 
   const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY']?.trim();
+
+  if (!SUPABASE_URL) {
+    throw new Error('CRITICAL SECURITY ERROR: SUPABASE_URL or VITE_SUPABASE_URL is missing from environment variables.');
+  }
 
   if (!SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error('CRITICAL SECURITY ERROR: SUPABASE_SERVICE_ROLE_KEY is missing from environment variables.');

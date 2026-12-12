@@ -33,17 +33,25 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
     
-    const SUPABASE_URL =
+    const SUPABASE_URL = (
       process.env['SUPABASE_URL'] ||
-      process.env['VITE_SUPABASE_URL'] ||
-      'https://pnfrxqmvubpjcvleiibm.supabase.co';
+      process.env['VITE_SUPABASE_URL']
+    )?.trim();
 
-    const SUPABASE_PUBLISHABLE_KEY =
+    const SUPABASE_PUBLISHABLE_KEY = (
       process.env['SUPABASE_PUBLISHABLE_KEY'] ||
       process.env['SUPABASE_ANON_KEY'] ||
       process.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
-      process.env['VITE_SUPABASE_ANON_KEY'] ||
-      'sb_publishable_exC2FsYomJcylZaPUIgq1A_8BjkpSjp';
+      process.env['VITE_SUPABASE_ANON_KEY']
+    )?.trim();
+
+    if (!SUPABASE_URL) {
+      throw new Error('CRITICAL CONFIGURATION ERROR: SUPABASE_URL or VITE_SUPABASE_URL is missing from environment variables.');
+    }
+
+    if (!SUPABASE_PUBLISHABLE_KEY) {
+      throw new Error('CRITICAL CONFIGURATION ERROR: SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY is missing from environment variables.');
+    }
     
     const request = getRequest();
 

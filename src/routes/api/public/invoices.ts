@@ -9,6 +9,12 @@ const createSchema = z.object({
   external_id: z.string().max(80).optional().nullable(),
 });
 
+const cancelSchema = z.object({
+  action: z.enum(["cancel", "batal"]),
+  invoice_id: z.string().trim().min(1).optional(),
+  invoice_ref: z.string().trim().min(1).optional(),
+});
+
 async function authenticate(request: Request): Promise<
   | { ok: true; owner: { merchantId: string; apiKeyId: string; licenseKey: string; isSandbox: boolean } }
   | { ok: false; response: Response }
@@ -115,9 +121,56 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
+        let rawBody: unknown;
+        try {
+          rawBody = await request.json();
+        } catch {
+          return Response.json(
+            { error: "Body JSON tidak valid." },
+            { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
+        }
+
+        const rawObj =
+          rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
+            ? (rawBody as Record<string, unknown>)
+            : null;
+
+        if (rawObj && (rawObj["action"] === "cancel" || rawObj["action"] === "batal")) {
+          const parsedCancel = cancelSchema.safeParse(rawObj);
+          const ref = parsedCancel.success
+            ? parsedCancel.data.invoice_ref || parsedCancel.data.invoice_id
+            : undefined;
+          if (!ref) {
+            return Response.json(
+              { error: "Parameter invoice_id atau invoice_ref wajib diisi." },
+              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
+          }
+
+          const { cancelInvoice } = await import("@/lib/invoices.server");
+          const cancelled = await cancelInvoice(ref.trim().toUpperCase(), owner.merchantId);
+          if (!cancelled) {
+            return Response.json(
+              { error: "Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa." },
+              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
+          }
+          return Response.json(
+            {
+              success: true,
+              message: "Invoice berhasil dibatalkan.",
+              invoice_id: cancelled.invoice_ref,
+              invoice_ref: cancelled.invoice_ref,
+              status: "cancelled",
+            },
+            { headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
+        }
+
         let body: z.infer<typeof createSchema>;
         try {
-          body = createSchema.parse(await request.json());
+          body = createSchema.parse(rawBody);
         } catch {
           return Response.json(
             { error: "Field amount wajib berupa angka valid." },
@@ -248,93 +301,20 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
-        // 2. Cancel invoice via GET ?action=cancel&invoice_id=...
-        if ((action === "cancel" || url.searchParams.get("action") === "batal") && ref) {
-          const { cancelInvoice } = await import("@/lib/invoices.server");
-          const cancelled = await cancelInvoice(ref.trim().toUpperCase(), owner.merchantId);
-          if (!cancelled) {
-            return Response.json(
-              { error: "Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa." },
-              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
-            );
-          }
+        // 2. Reject invoice cancellation via GET
+        if (action === "cancel" || action === "batal") {
           return Response.json(
-            {
-              success: true,
-              message: "Invoice berhasil dibatalkan.",
-              invoice_id: cancelled.invoice_ref,
-              status: "cancelled",
-            },
-            { headers: buildHeaders(rateLimit, owner.isSandbox) },
+            { error: "Pembatalan invoice via GET tidak diizinkan. Gunakan metode POST." },
+            { status: 405, headers: buildHeaders(rateLimit, owner.isSandbox, { Allow: "POST" }) },
           );
         }
 
-        // 3. Create invoice via GET (Cloud Pay style)
-        if (amountParam) {
-          const parsedAmount = parseInt(amountParam, 10);
-          if (isNaN(parsedAmount) || parsedAmount < 100 || parsedAmount > 500_000_000) {
-            return Response.json(
-              { error: "Field amount wajib berupa angka valid." },
-              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
-            );
-          }
-
-          const { getMerchantById, createInvoice, notifyPendingInvoice } = await import(
-            "@/lib/invoices.server"
+        // 3. Reject invoice creation via GET
+        if (amountParam !== null) {
+          return Response.json(
+            { error: "Pembuatan invoice via GET tidak diizinkan. Gunakan metode POST." },
+            { status: 405, headers: buildHeaders(rateLimit, owner.isSandbox, { Allow: "POST" }) },
           );
-          const merchant = await getMerchantById(owner.merchantId);
-          if (!merchant) {
-            return Response.json(
-              { error: "Merchant tidak ditemukan." },
-              { status: 404, headers: buildHeaders(rateLimit, owner.isSandbox) },
-            );
-          }
-
-          try {
-            const rawDesc = url.searchParams.get("description");
-            const desc = owner.isSandbox
-              ? rawDesc?.includes("[SANDBOX]")
-                ? rawDesc
-                : `[SANDBOX] ${rawDesc || "Sandbox Payment Test"}`
-              : rawDesc ?? null;
-
-            const rawExt = url.searchParams.get("external_id");
-            const extId = owner.isSandbox
-              ? rawExt?.startsWith("SANDBOX-")
-                ? rawExt
-                : `SANDBOX-${rawExt || Date.now()}`
-              : rawExt ?? null;
-
-            const invoice = await createInvoice(merchant, {
-              amountBase: parsedAmount,
-              description: desc,
-              customerName: url.searchParams.get("customer_name") ?? null,
-              externalId: extId,
-            });
-            await notifyPendingInvoice(merchant, invoice);
-
-            return Response.json(
-              {
-                success: true,
-                invoice_id: invoice.invoice_ref,
-                invoice_ref: invoice.invoice_ref,
-                amount: invoice.amount_base,
-                fee: invoice.unique_code,
-                total: invoice.amount_final,
-                status: invoice.status.toLowerCase(),
-                environment: owner.isSandbox ? "sandbox" : "live",
-                qris_image: `${origin}/pay/${invoice.invoice_ref}`,
-                pay_url: `${origin}/pay/${invoice.invoice_ref}`,
-                expired_at: invoice.expires_at,
-              },
-              { headers: buildHeaders(rateLimit, owner.isSandbox) },
-            );
-          } catch (error) {
-            return Response.json(
-              { error: error instanceof Error ? error.message : "Gagal membuat invoice." },
-              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
-            );
-          }
         }
 
         // 4. Status check via invoice_ref or invoice_id

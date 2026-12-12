@@ -15,6 +15,10 @@ import ts from "typescript";
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
 
+// Cancel-token signing now requires a configured secret (no ephemeral fallback).
+process.env.CHECKOUT_TOKEN_SECRET =
+  process.env.CHECKOUT_TOKEN_SECRET || "test-only-checkout-token-secret-0123456789";
+
 function loadTsServerModule(relPath) {
   const fullPath = path.join(ROOT, relPath);
   const source = fs.readFileSync(fullPath, "utf8");

@@ -59,10 +59,7 @@ export function getBotToken(merchantId?: string): string {
   if (merchantId && customTokenStore.has(merchantId)) {
     return customTokenStore.get(merchantId)!;
   }
-  return (
-    process.env["TELEGRAM_BOT_TOKEN"] ||
-    "9181678895:AAEIWcc-pROfAVGHxgJ_hg7BUOiQtVmC83g"
-  );
+  return process.env["TELEGRAM_BOT_TOKEN"]?.trim() || "";
 }
 
 export function setCustomBotToken(merchantId: string, token: string): void {
@@ -304,20 +301,13 @@ export async function sendTelegramNotification(
 
   const token = options?.overrideToken || getBotToken(merchantId);
 
-  // If no bot token is configured yet, simulate successful delivery in sandbox
+  // Fail safely without crashing payment flow when bot token is not configured
   if (!token) {
-    const start = Date.now();
-    await supabaseAdmin.from("notification_events").insert({
-      merchant_id: merchantId,
-      source: "TELEGRAM_SIMULATED",
-      raw_text: messageHtml.slice(0, 1900),
-      matched_invoice_id: options?.matchedInvoiceId ?? null,
-      match_result: "DELIVERED_SIMULATED",
-    });
+    console.error("[telegram] TELEGRAM_BOT_TOKEN belum dikonfigurasi di server; notifikasi dilewati.");
     return {
-      success: true,
-      latencyMs: Date.now() - start,
-      error: "Mode Simulasi (TELEGRAM_BOT_TOKEN belum diisi di server)",
+      success: false,
+      latencyMs: 0,
+      error: "TELEGRAM_BOT_TOKEN belum dikonfigurasi di server.",
     };
   }
 

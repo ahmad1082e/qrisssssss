@@ -61,57 +61,70 @@ export async function createInvoice(
     .eq("status", "PENDING")
     .lt("expires_at", new Date().toISOString());
 
-  const { data: pending } = await supabaseAdmin
-    .from("invoices")
-    .select("amount_final")
-    .eq("merchant_id", merchant.id)
-    .eq("status", "PENDING");
+  const MAX_RETRIES = 5;
+  for (let retry = 0; retry < MAX_RETRIES; retry += 1) {
+    const { data: pending } = await supabaseAdmin
+      .from("invoices")
+      .select("amount_final")
+      .eq("merchant_id", merchant.id)
+      .eq("status", "PENDING");
 
-  const taken = new Set((pending ?? []).map((row) => row.amount_final));
-  let uniqueCode = 0;
+    const taken = new Set((pending ?? []).map((row) => row.amount_final));
+    let uniqueCode = 0;
 
-  if (merchant.unique_code_enabled) {
-    let found = false;
-    for (let attempt = 0; attempt < 999; attempt += 1) {
-      const candidate = 1 + Math.floor(Math.random() * 999);
-      if (!taken.has(input.amountBase + candidate)) {
-        uniqueCode = candidate;
-        found = true;
-        break;
+    if (merchant.unique_code_enabled) {
+      let found = false;
+      for (let attempt = 0; attempt < 999; attempt += 1) {
+        const candidate = 1 + Math.floor(Math.random() * 999);
+        if (!taken.has(input.amountBase + candidate)) {
+          uniqueCode = candidate;
+          found = true;
+          break;
+        }
       }
+      if (!found) {
+        throw new Error("Semua opsi biaya admin untuk nominal ini sedang terpakai. Coba lagi nanti.");
+      }
+    } else if (taken.has(input.amountBase)) {
+      throw new Error(
+        "Sudah ada invoice aktif dengan nominal yang sama. Aktifkan biaya admin agar tidak tertukar.",
+      );
     }
-    if (!found) {
-      throw new Error("Semua opsi biaya admin untuk nominal ini sedang terpakai. Coba lagi nanti.");
+
+    const amountFinal = input.amountBase + uniqueCode;
+    const ttl = Math.min(Math.max(merchant.qr_ttl_minutes, 3), 720);
+    const expiresAt = new Date(Date.now() + ttl * 60_000).toISOString();
+
+    const { data, error } = await supabaseAdmin
+      .from("invoices")
+      .insert({
+        merchant_id: merchant.id,
+        invoice_ref: makeRef(),
+        external_id: input.externalId ?? null,
+        description: input.description ?? null,
+        customer_name: input.customerName ?? null,
+        amount_base: input.amountBase,
+        unique_code: uniqueCode,
+        amount_final: amountFinal,
+        qr_payload: buildDynamicQris(merchant.qris_static, amountFinal),
+        expires_at: expiresAt,
+      })
+      .select(INVOICE_SELECT)
+      .single();
+
+    if (!error) {
+      return data as InvoiceRow;
     }
-  } else if (taken.has(input.amountBase)) {
-    throw new Error(
-      "Sudah ada invoice aktif dengan nominal yang sama. Aktifkan biaya admin agar tidak tertukar.",
-    );
+
+    // Retry on Postgres unique_violation (23505) caused by concurrent invoice creation
+    const isUniqueViolation = error.code === "23505";
+    if (isUniqueViolation && retry < MAX_RETRIES - 1) {
+      continue;
+    }
+    throw new Error(error.message);
   }
 
-  const amountFinal = input.amountBase + uniqueCode;
-  const ttl = Math.min(Math.max(merchant.qr_ttl_minutes, 3), 720);
-  const expiresAt = new Date(Date.now() + ttl * 60_000).toISOString();
-
-  const { data, error } = await supabaseAdmin
-    .from("invoices")
-    .insert({
-      merchant_id: merchant.id,
-      invoice_ref: makeRef(),
-      external_id: input.externalId ?? null,
-      description: input.description ?? null,
-      customer_name: input.customerName ?? null,
-      amount_base: input.amountBase,
-      unique_code: uniqueCode,
-      amount_final: amountFinal,
-      qr_payload: buildDynamicQris(merchant.qris_static, amountFinal),
-      expires_at: expiresAt,
-    })
-    .select(INVOICE_SELECT)
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data as InvoiceRow;
+  throw new Error("Gagal membuat invoice setelah beberapa percobaan. Silakan coba lagi.");
 }
 
 export async function getInvoiceByRef(ref: string): Promise<InvoiceRow | null> {

@@ -695,20 +695,13 @@ export const clearTestNotifications = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const merchant = await ensureMerchant(context.userId);
 
-    const { error: err1 } = await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("notification_events")
       .delete()
       .eq("merchant_id", merchant.id)
-      .eq("source", "TEST");
+      .or("source.eq.TEST,raw_text.ilike.%TEST FALYZX%,raw_text.ilike.%TEST FACTQRIS%");
 
-    const { error: err2 } = await supabaseAdmin
-      .from("notification_events")
-      .delete()
-      .eq("merchant_id", merchant.id)
-      .ilike("raw_text", "%TES%");
-
-    if (err1) throw new Error(err1.message);
-    if (err2) throw new Error(err2.message);
+    if (error) throw new Error(error.message);
 
     return { ok: true };
   });

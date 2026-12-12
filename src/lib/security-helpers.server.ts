@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
@@ -147,19 +147,18 @@ export async function validateWebhookUrl(
   return { safe: true, normalizedUrl: parsed.toString() };
 }
 
-let ephemeralFallbackSecret: string | null = null;
 function getActionTokenSecret(): string {
-  const envSecret =
+  const envSecret = (
     process.env["CHECKOUT_TOKEN_SECRET"] ||
     process.env["SUPABASE_SERVICE_ROLE_KEY"] ||
-    process.env["SESSION_SECRET"];
-  if (envSecret && envSecret.trim().length >= 16) {
-    return envSecret.trim();
+    process.env["SESSION_SECRET"]
+  )?.trim();
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
   }
-  if (!ephemeralFallbackSecret) {
-    ephemeralFallbackSecret = randomBytes(32).toString("hex");
-  }
-  return ephemeralFallbackSecret;
+  throw new Error(
+    "CRITICAL CONFIGURATION ERROR: CHECKOUT_TOKEN_SECRET, SUPABASE_SERVICE_ROLE_KEY, or SESSION_SECRET (min 16 chars) is required.",
+  );
 }
 
 export function createPublicInvoiceCancelToken(

@@ -81,77 +81,116 @@ export default function DocsPage() {
     }
   }, []);
 
-  const endpointBalanceUrl = `${origin}/api/public/invoices?action=balance&apikey=YOUR_API_KEY`;
-  const endpointCreateUrl = `${origin}/api/public/invoices?apikey=YOUR_API_KEY&amount=50000`;
-  const endpointStatusUrl = `${origin}/api/public/invoices?apikey=YOUR_API_KEY&invoice_id=YOUR_INVOICE_ID`;
-  const endpointCancelUrl = `${origin}/api/public/invoices?action=cancel&apikey=YOUR_API_KEY&invoice_id=YOUR_INVOICE_ID`;
+  const endpointBalanceUrl = `${origin}/api/public/invoices?action=balance`;
+  const endpointCreateUrl = `${origin}/api/public/invoices`;
+  const endpointStatusUrl = `${origin}/api/public/invoices?invoice_id=YOUR_INVOICE_ID`;
+  const endpointCancelUrl = `${origin}/api/public/invoices`;
 
   // Code snippets generator
   const snippets = {
     balance: {
-      curl: `curl -X GET '${endpointBalanceUrl}'`,
+      curl: `curl -X GET '${endpointBalanceUrl}' \\
+  -H 'Authorization: Bearer YOUR_API_KEY'`,
       js: `// JavaScript (Fetch / Axios)
-const res = await fetch('${endpointBalanceUrl}');
+const res = await fetch('${endpointBalanceUrl}', {
+  headers: {
+    'Authorization': 'Bearer YOUR_API_KEY'
+  }
+});
 const data = await res.json();
 console.log('Saldo:', data.balance);`,
       php: `<?php
-// PHP cURL / file_get_contents
-$url = '${endpointBalanceUrl}';
-$response = file_get_contents($url);
+// PHP cURL
+$ch = curl_init('${endpointBalanceUrl}');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_API_KEY'
+    ]
+]);
+$response = curl_exec($ch);
+curl_close($ch);
 $data = json_decode($response, true);
 echo "Saldo: Rp " . number_format($data['balance'], 0, ',', '.');`,
       python: `# Python Requests
 import requests
 
 url = '${endpointBalanceUrl}'
-res = requests.get(url)
+headers = {'Authorization': 'Bearer YOUR_API_KEY'}
+res = requests.get(url, headers=headers)
 data = res.json()
 print(f"Saldo: Rp {data['balance']:,}")`,
     },
     create: {
-      curl: `curl -X GET '${endpointCreateUrl}'`,
+      curl: `curl -X POST '${endpointCreateUrl}' \\
+  -H 'Content-Type: application/json' \\
+  -H 'Authorization: Bearer YOUR_API_KEY' \\
+  -d '{"amount": 50000}'`,
       js: `// JavaScript (Fetch)
-const res = await fetch('${endpointCreateUrl}');
+const res = await fetch('${endpointCreateUrl}', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_API_KEY'
+  },
+  body: JSON.stringify({ amount: 50000 })
+});
 const invoice = await res.json();
 
-if (invoice.success) {
-  console.log('Invoice ID:', invoice.invoice_id);
-  console.log('Total Bayar:', invoice.total);
-  // Tampilkan QRIS gambar ke pelanggan:
-  console.log('QR Image URL:', invoice.qris_image);
-  // Atau redirect pelanggan ke halaman bayar:
+if (invoice.invoice_ref) {
+  console.log('Invoice ID:', invoice.invoice_ref);
+  console.log('Total Bayar:', invoice.amount);
+  // Redirect pelanggan ke halaman bayar:
   // window.location.href = invoice.pay_url;
 }`,
       php: `<?php
-// PHP Buat Invoice Deposit QRIS
-$url = '${endpointCreateUrl}';
-$response = file_get_contents($url);
+// PHP Buat Invoice Deposit QRIS (POST)
+$ch = curl_init('${endpointCreateUrl}');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Content-Type: application/json',
+        'Authorization: Bearer YOUR_API_KEY'
+    ],
+    CURLOPT_POSTFIELDS => json_encode(['amount' => 50000])
+]);
+$response = curl_exec($ch);
+curl_close($ch);
 $invoice = json_decode($response, true);
 
-if ($invoice['success']) {
-    echo "ID: " . $invoice['invoice_id'] . "\\n";
-    echo "Total: Rp " . number_format($invoice['total'], 0, ',', '.') . "\\n";
-    // Tampilkan QR Image
-    echo '<img src="' . $invoice['qris_image'] . '" alt="QRIS"/>';
+if (!empty($invoice['invoice_ref'])) {
+    echo "ID: " . $invoice['invoice_ref'] . "\\n";
+    echo "Total: Rp " . number_format($invoice['amount'], 0, ',', '.') . "\\n";
+    echo "Pay URL: " . $invoice['pay_url'] . "\\n";
 }`,
-      python: `# Python Buat Invoice QRIS
+      python: `# Python Buat Invoice QRIS (POST)
 import requests
 
 url = '${endpointCreateUrl}'
-res = requests.get(url)
+headers = {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_API_KEY'
+}
+res = requests.post(url, json={'amount': 50000}, headers=headers)
 invoice = res.json()
 
-if invoice.get("success"):
-    print("Invoice ID:", invoice["invoice_id"])
-    print("Total:", invoice["total"])
-    print("Link QR:", invoice["qris_image"])`,
+if invoice.get("invoice_ref"):
+    print("Invoice ID:", invoice["invoice_ref"])
+    print("Total:", invoice["amount"])
+    print("Pay URL:", invoice["pay_url"])`,
     },
     status: {
-      curl: `curl -X GET '${endpointStatusUrl}'`,
+      curl: `curl -X GET '${endpointStatusUrl}' \\
+  -H 'Authorization: Bearer YOUR_API_KEY'`,
       js: `// Polling status invoice setiap 5 detik
 async function checkStatus(invoiceId, apiKey) {
-  const url = \`${origin}/api/public/invoices?apikey=\${apiKey}&invoice_id=\${invoiceId}\`;
-  const res = await fetch(url);
+  const url = \`${origin}/api/public/invoices?invoice_id=\${invoiceId}\`;
+  const res = await fetch(url, {
+    headers: {
+      'Authorization': \`Bearer \${apiKey}\`
+    }
+  });
   const data = await res.json();
   
   if (data.status === 'paid') {
@@ -162,8 +201,15 @@ async function checkStatus(invoiceId, apiKey) {
 }`,
       php: `<?php
 // PHP Cek Status Pembayaran
-$url = '${endpointStatusUrl}';
-$res = file_get_contents($url);
+$ch = curl_init('${endpointStatusUrl}');
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Authorization: Bearer YOUR_API_KEY'
+    ]
+]);
+$res = curl_exec($ch);
+curl_close($ch);
 $data = json_decode($res, true);
 
 if ($data['status'] === 'paid') {
@@ -175,7 +221,8 @@ if ($data['status'] === 'paid') {
 import requests
 
 url = '${endpointStatusUrl}'
-data = requests.get(url).json()
+headers = {'Authorization': 'Bearer YOUR_API_KEY'}
+data = requests.get(url, headers=headers).json()
 
 if data.get("status") == "paid":
     print("[LUNAS] Pembayaran Berhasil!")
@@ -183,29 +230,58 @@ else:
     print("Status:", data.get("status"))`,
     },
     cancel: {
-      curl: `curl -X GET '${endpointCancelUrl}'`,
+      curl: `curl -X POST '${endpointCancelUrl}' \\
+  -H 'Content-Type: application/json' \\
+  -H 'Authorization: Bearer YOUR_API_KEY' \\
+  -d '{"action": "cancel", "invoice_id": "YOUR_INVOICE_ID"}'`,
       js: `// JavaScript (Fetch)
-const url = '${endpointCancelUrl}';
-const res = await fetch(url);
+const res = await fetch('${endpointCancelUrl}', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_API_KEY'
+  },
+  body: JSON.stringify({
+    action: 'cancel',
+    invoice_id: 'YOUR_INVOICE_ID'
+  })
+});
 const data = await res.json();
 
 if (data.success) {
   console.log('Invoice berhasil dibatalkan:', data.invoice_id);
 }`,
       php: `<?php
-// PHP Batalkan Invoice
-$url = '${endpointCancelUrl}';
-$res = file_get_contents($url);
+// PHP Batalkan Invoice (POST)
+$ch = curl_init('${endpointCancelUrl}');
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        'Content-Type: application/json',
+        'Authorization: Bearer YOUR_API_KEY'
+    ],
+    CURLOPT_POSTFIELDS => json_encode([
+        'action' => 'cancel',
+        'invoice_id' => 'YOUR_INVOICE_ID'
+    ])
+]);
+$res = curl_exec($ch);
+curl_close($ch);
 $data = json_decode($res, true);
 
 if ($data['success']) {
     echo "Invoice " . $data['invoice_id'] . " berhasil dibatalkan!";
 }`,
-      python: `# Python Batalkan Invoice
+      python: `# Python Batalkan Invoice (POST)
 import requests
 
 url = '${endpointCancelUrl}'
-res = requests.get(url)
+headers = {
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer YOUR_API_KEY'
+}
+res = requests.post(url, json={'action': 'cancel', 'invoice_id': 'YOUR_INVOICE_ID'}, headers=headers)
 data = res.json()
 
 if data.get("success"):
@@ -314,11 +390,7 @@ if data.get("success"):
             <code className="font-mono text-xs text-foreground font-semibold">Authorization: Bearer &lt;API_KEY&gt;</code>{" "}
             atau{" "}
             <code className="font-mono text-xs text-foreground font-semibold">X-License-Key</code>{" "}
-            (<strong className="text-emerald-600 dark:text-emerald-400">Direkomendasikan</strong> agar API key tidak tercatat pada URL access log/proxy). Untuk kompatibilitas bot/script sederhana, parameter query{" "}
-            <code className="font-mono text-xs rounded bg-muted px-1.5 py-0.5 border border-border text-foreground font-semibold">
-              apikey
-            </code>{" "}
-            tetap didukung melalui HTTPS. API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
+            (<strong className="text-emerald-600 dark:text-emerald-400">Wajib via HTTP Header</strong> agar API key tidak tercatat pada URL access log/proxy). API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
           </p>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 font-mono text-xs sm:text-sm">
@@ -425,9 +497,6 @@ if data.get("success"):
                     2. Membuat Deposit (Invoice QRIS)
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                      GET
-                    </span>
                     <span className="rounded bg-blue-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400 border border-blue-500/30">
                       POST
                     </span>
@@ -614,11 +683,11 @@ if data.get("success"):
                     4. Batalkan Deposit (Batal QRIS)
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                      GET
+                    <span className="rounded bg-blue-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400 border border-blue-500/30">
+                      POST
                     </span>
                     <code className="font-mono text-xs font-semibold text-foreground">
-                      /api/public/invoices?action=cancel&amp;invoice_id=...
+                      /api/public/invoices
                     </code>
                   </div>
                 </div>
@@ -705,44 +774,24 @@ if data.get("success"):
               </thead>
               <tbody className="divide-y divide-border/60">
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/balance</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">apikey</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">API key akun Anda (wajib)</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">Semua Endpoint</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">Authorization</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">Header <code className="font-mono text-foreground font-semibold">Bearer &lt;API_KEY&gt;</code> (wajib)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">apikey</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">API key akun Anda (wajib)</td>
-                </tr>
-                <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">POST /api/public/invoices</td>
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">amount</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">Nominal deposit dalam Rupiah, bilangan bulat 1.000 – 2.000.000 (wajib)</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">Nominal deposit dalam Rupiah, bilangan bulat (wajib di body JSON)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/status</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">apikey</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">API key akun Anda (wajib)</td>
-                </tr>
-                <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/status</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">GET /api/public/invoices</td>
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">invoice_id</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">ID invoice dari response membuat deposit (wajib)</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">ID invoice dari response membuat deposit (wajib untuk cek status)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/cancel</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">apikey</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">API key akun Anda (wajib)</td>
-                </tr>
-                <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/cancel</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">invoice_id</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">ID invoice yang ingin dibatalkan (wajib)</td>
-                </tr>
-                <tr className="text-muted-foreground hover:bg-muted/30 transition">
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">/api/invoice/cancel</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">POST /api/public/invoices</td>
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">action</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">Nilai <code className="font-mono text-foreground font-semibold">cancel</code> atau <code className="font-mono text-foreground font-semibold">batal</code> untuk membatalkan invoice (wajib jika via /api/public/invoices)</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">Nilai <code className="font-mono text-foreground font-semibold">cancel</code> atau <code className="font-mono text-foreground font-semibold">batal</code> di body JSON bersama <code className="font-mono text-foreground font-semibold">invoice_id</code> untuk membatalkan invoice</td>
                 </tr>
               </tbody>
             </table>

@@ -29,20 +29,28 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
 
 function createSupabaseClient() {
-  const SUPABASE_URL =
+  const SUPABASE_URL = (
     import.meta.env['VITE_SUPABASE_URL'] ||
     process.env['VITE_SUPABASE_URL'] ||
-    process.env['SUPABASE_URL'] ||
-    'https://pnfrxqmvubpjcvleiibm.supabase.co';
+    process.env['SUPABASE_URL']
+  )?.trim();
 
-  const SUPABASE_PUBLISHABLE_KEY =
+  const SUPABASE_PUBLISHABLE_KEY = (
     import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
     import.meta.env['VITE_SUPABASE_ANON_KEY'] ||
     process.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
     process.env['VITE_SUPABASE_ANON_KEY'] ||
     process.env['SUPABASE_PUBLISHABLE_KEY'] ||
-    process.env['SUPABASE_ANON_KEY'] ||
-    'sb_publishable_exC2FsYomJcylZaPUIgq1A_8BjkpSjp';
+    process.env['SUPABASE_ANON_KEY']
+  )?.trim();
+
+  if (!SUPABASE_URL) {
+    throw new Error('CRITICAL CONFIGURATION ERROR: VITE_SUPABASE_URL or SUPABASE_URL is missing from environment variables.');
+  }
+
+  if (!SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error('CRITICAL CONFIGURATION ERROR: VITE_SUPABASE_PUBLISHABLE_KEY or SUPABASE_PUBLISHABLE_KEY is missing from environment variables.');
+  }
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {

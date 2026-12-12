@@ -22,6 +22,29 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
       },
       POST: async ({ request }) => {
         try {
+          const webhookSecret = process.env["TELEGRAM_WEBHOOK_SECRET"]?.trim();
+          if (webhookSecret) {
+            const { timingSafeEqual } = await import("node:crypto");
+            const providedSecret =
+              request.headers.get("x-telegram-bot-api-secret-token")?.trim() ?? "";
+            const expectedBuf = Buffer.from(webhookSecret, "utf8");
+            const providedBuf = Buffer.from(providedSecret, "utf8");
+            if (
+              providedBuf.length === 0 ||
+              expectedBuf.length !== providedBuf.length ||
+              !timingSafeEqual(expectedBuf, providedBuf)
+            ) {
+              return Response.json(
+                { ok: false, error: "Unauthorized: invalid Telegram webhook secret token." },
+                { status: 401 },
+              );
+            }
+          } else {
+            console.warn(
+              "[telegram-webhook] TELEGRAM_WEBHOOK_SECRET belum diset; verifikasi header webhook dilewati.",
+            );
+          }
+
           const body = (await request.json().catch(() => ({}))) as {
             message?: {
               chat?: { id?: number | string };
