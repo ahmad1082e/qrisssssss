@@ -17,12 +17,12 @@ android {
 
     val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
     val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")?.trim().orEmpty()
-    val keyAlias = System.getenv("ANDROID_KEY_ALIAS")?.trim().orEmpty()
-    val keyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.trim().orEmpty()
+    val releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")?.trim().orEmpty()
+    val releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.trim().orEmpty()
     val hasReleaseSigning = keystorePath.isNotEmpty() &&
         keystorePassword.isNotEmpty() &&
-        keyAlias.isNotEmpty() &&
-        keyPassword.isNotEmpty() &&
+        releaseKeyAlias.isNotEmpty() &&
+        releaseKeyPassword.isNotEmpty() &&
         file(keystorePath).exists()
 
     signingConfigs {
@@ -30,8 +30,8 @@ android {
             create("release") {
                 storeFile = file(keystorePath)
                 storePassword = keystorePassword
-                keyAlias = keyAlias
-                keyPassword = keyPassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
