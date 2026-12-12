@@ -13,18 +13,21 @@
  * The :root and .dark blocks define the actual color values using oklch.
  * All colors MUST use oklch format.
  *
- * Premium SaaS Design System — inspired by Stripe, Linear, Vercel.
- * Clean glass-morphism, soft gradients, subtle depth.
+ * FALYZX design system (bagian 1A).
+ * Biru utama #007BFF, navy #0A0F1D, abu netral.
+ * Hijau hanya lunas/berhasil, kuning menunggu, merah gagal.
+ * Radius hanya 8px (kontrol) dan 12px (kartu/panel).
+ * Jarak kelipatan 4px. Tanpa gradasi, glow, blur, atau pola titik.
  */
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-sm: 8px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 12px;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -58,6 +61,8 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-navy: var(--navy);
+  --color-primary-strong: var(--primary-strong);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
@@ -65,135 +70,118 @@
   --font-sans:
     "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 :root {
-  --radius: 0.5rem;
+  --radius: 8px;
+  --navy: #0a0f1d;
 
-  /* Base — Premium Clean Surface */
-  --background: oklch(0.99 0.002 250);
-  --foreground: oklch(0.14 0.025 260);
-
-  /* Card / surface */
+  /* Terang: latar abu sangat muda, teks navy */
+  --background: oklch(0.985 0.003 250);
+  --foreground: oklch(0.16 0.03 260);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.14 0.025 260);
+  --card-foreground: oklch(0.16 0.03 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.14 0.025 260);
+  --popover-foreground: oklch(0.16 0.03 260);
 
-  /* Primary: Deep Navy / Electric Blue accent */
+  /* Biru utama; primary-strong untuk teks biru kecil di latar terang */
   --primary: #007bff;
-  --primary-foreground: oklch(0.99 0 0);
+  --primary-strong: #0056b3;
+  --primary-foreground: oklch(1 0 0);
 
-  /* Secondary: Neutral slate */
-  --secondary: oklch(0.96 0.01 250);
-  --secondary-foreground: oklch(0.18 0.025 260);
+  --secondary: oklch(0.96 0.008 250);
+  --secondary-foreground: oklch(0.2 0.03 260);
+  --muted: oklch(0.96 0.005 250);
+  --muted-foreground: oklch(0.45 0.02 255);
+  --accent: oklch(0.94 0.02 255);
+  --accent-foreground: oklch(0.2 0.03 260);
 
-  /* Muted */
-  --muted: oklch(0.965 0.005 250);
-  --muted-foreground: oklch(0.48 0.02 255);
+  /* Status: merah gagal, hijau lunas, kuning menunggu.
+     Nilai terang digelapkan agar teks status lolos kontras di latar putih. */
+  --destructive: oklch(0.52 0.2 27);
+  --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.5 0.15 155);
+  --success-foreground: oklch(1 0 0);
+  --warning: oklch(0.52 0.13 70);
+  --warning-foreground: oklch(1 0 0);
 
-  /* Accent */
-  --accent: oklch(0.93 0.035 255);
-  --accent-foreground: oklch(0.18 0.025 260);
-
-  /* Destructive */
-  --destructive: oklch(0.58 0.21 27.5);
-  --destructive-foreground: oklch(0.99 0.005 160);
-
-  /* Borders & Focus Rings */
-  --border: oklch(0.90 0.006 250);
-  --input: oklch(0.90 0.006 250);
+  --border: oklch(0.89 0.008 250);
+  --input: oklch(0.85 0.01 250);
   --ring: #007bff;
 
-  /* Semantic Status Tokens */
-  --success: oklch(0.62 0.17 155);
-  --success-foreground: oklch(0.99 0.01 160);
-  --warning: oklch(0.75 0.15 78);
-  --warning-foreground: oklch(0.14 0.025 260);
-
-  /* Crisp Shadows & Depth */
-  --shadow-soft: 0 2px 8px -2px rgba(15, 23, 42, 0.06);
-  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+  --shadow-soft: 0 2px 8px -2px rgba(10, 15, 29, 0.08);
+  --shadow-card: 0 1px 2px 0 rgba(10, 15, 29, 0.05);
   --shadow-glow: none;
-  --shadow-hover: 0 6px 16px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+  --shadow-hover: 0 4px 12px -4px rgba(10, 15, 29, 0.12);
 
   --chart-1: #007bff;
-  --chart-2: oklch(0.65 0.16 230);
-  --chart-3: oklch(0.62 0.17 155);
-  --chart-4: oklch(0.75 0.15 78);
-  --chart-5: oklch(0.48 0.12 280);
+  --chart-2: oklch(0.55 0.12 230);
+  --chart-3: oklch(0.5 0.15 155);
+  --chart-4: oklch(0.62 0.13 75);
+  --chart-5: oklch(0.5 0.03 260);
 
-  --sidebar: oklch(0.99 0.002 250);
-  --sidebar-foreground: oklch(0.14 0.025 260);
+  --sidebar: oklch(0.985 0.003 250);
+  --sidebar-foreground: oklch(0.16 0.03 260);
   --sidebar-primary: #007bff;
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.96 0.01 250);
-  --sidebar-accent-foreground: oklch(0.14 0.025 260);
-  --sidebar-border: oklch(0.90 0.006 250);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.96 0.008 250);
+  --sidebar-accent-foreground: oklch(0.16 0.03 260);
+  --sidebar-border: oklch(0.89 0.008 250);
   --sidebar-ring: #007bff;
 }
 
 .dark {
-  /* Base — FALYZX Deep Navy Identity (#0A0F1D) */
-  --background: oklch(0.12 0.025 255);
-  --foreground: oklch(0.98 0.005 250);
+  --navy: #0a0f1d;
 
-  /* Card / surface — Elevated Navy Slate */
-  --card: oklch(0.16 0.025 255);
-  --card-foreground: oklch(0.98 0.005 250);
-  --popover: oklch(0.16 0.025 255);
-  --popover-foreground: oklch(0.98 0.005 250);
+  /* Gelap: latar navy #0A0F1D, permukaan navy sedikit lebih terang */
+  --background: #0a0f1d;
+  --foreground: oklch(0.97 0.005 250);
+  --card: #0f1626;
+  --card-foreground: oklch(0.97 0.005 250);
+  --popover: #0f1626;
+  --popover-foreground: oklch(0.97 0.005 250);
 
-  /* Primary: Electric Blue */
   --primary: #007bff;
+  --primary-strong: #66b2ff;
   --primary-foreground: oklch(1 0 0);
 
-  /* Secondary */
-  --secondary: oklch(0.22 0.025 255);
+  --secondary: #16203a;
   --secondary-foreground: oklch(0.96 0.008 250);
+  --muted: #131c30;
+  --muted-foreground: oklch(0.74 0.02 255);
+  --accent: #16294d;
+  --accent-foreground: oklch(0.97 0.005 250);
 
-  /* Muted */
-  --muted: oklch(0.20 0.02 255);
-  --muted-foreground: oklch(0.66 0.015 250);
+  --destructive: oklch(0.7 0.18 25);
+  --destructive-foreground: oklch(0.12 0.02 260);
+  --success: oklch(0.74 0.16 155);
+  --success-foreground: oklch(0.12 0.02 260);
+  --warning: oklch(0.82 0.14 80);
+  --warning-foreground: oklch(0.12 0.02 260);
 
-  /* Accent */
-  --accent: oklch(0.24 0.04 255);
-  --accent-foreground: oklch(0.98 0.005 250);
-
-  /* Destructive */
-  --destructive: oklch(0.65 0.19 25);
-  --destructive-foreground: oklch(0.98 0.005 160);
-
-  /* Borders & Focus Rings */
-  --border: oklch(0.25 0.02 255);
-  --input: oklch(0.25 0.02 255);
+  --border: #22304d;
+  --input: #2a3a5c;
   --ring: #007bff;
 
-  /* Semantic Status Tokens */
-  --success: oklch(0.68 0.16 155);
-  --success-foreground: oklch(0.1 0 0);
-  --warning: oklch(0.80 0.14 80);
-  --warning-foreground: oklch(0.1 0 0);
-
-  --shadow-soft: 0 4px 16px -4px rgba(0, 0, 0, 0.4);
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.25), 0 1px 2px -1px rgba(0, 0, 0, 0.2);
+  --shadow-soft: 0 2px 8px -2px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
   --shadow-glow: none;
-  --shadow-hover: 0 8px 24px -6px rgba(0, 0, 0, 0.45);
+  --shadow-hover: 0 4px 12px -4px rgba(0, 0, 0, 0.45);
 
   --chart-1: #007bff;
-  --chart-2: oklch(0.68 0.16 230);
-  --chart-3: oklch(0.68 0.16 155);
-  --chart-4: oklch(0.80 0.14 80);
-  --chart-5: oklch(0.55 0.12 280);
+  --chart-2: oklch(0.68 0.12 230);
+  --chart-3: oklch(0.74 0.16 155);
+  --chart-4: oklch(0.82 0.14 80);
+  --chart-5: oklch(0.7 0.03 260);
 
-  --sidebar: oklch(0.14 0.025 255);
+  --sidebar: #0c1220;
   --sidebar-foreground: oklch(0.96 0.008 250);
   --sidebar-primary: #007bff;
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.22 0.025 255);
-  --sidebar-accent-foreground: oklch(0.98 0.005 250);
-  --sidebar-border: oklch(0.25 0.02 255);
+  --sidebar-accent: #16203a;
+  --sidebar-accent-foreground: oklch(0.97 0.005 250);
+  --sidebar-border: #22304d;
   --sidebar-ring: #007bff;
 }
 
@@ -215,11 +203,23 @@
   }
   h1, h2, h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+  table,
+  input[type="number"] {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* ---- Gradient utilities ---- */
+/* Angka: nominal, hitung mundur, latensi, versi. */
+@utility nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Nama lama, kini warna datar ---- */
 @utility brand-gradient {
   background: var(--primary);
 }
@@ -248,39 +248,6 @@
   from { opacity: 0; }
   to   { opacity: 1; }
 }
-@keyframes fq-float {
-  0%, 100% { transform: translateY(0); }
-  50%       { transform: translateY(-10px); }
-}
-@keyframes fq-glow {
-  0%, 100% { opacity: 0.4; transform: scale(1); }
-  50%       { opacity: 0.7; transform: scale(1.1); }
-}
-@keyframes fq-shine {
-  from { background-position: 200% center; }
-  to   { background-position: -200% center; }
-}
-@keyframes fq-pulse-ring {
-  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--success) 45%, transparent); }
-  70%  { box-shadow: 0 0 0 14px color-mix(in oklab, var(--success) 0%, transparent); }
-  100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--success) 0%, transparent); }
-}
-@keyframes fq-border-glow {
-  0%, 100% { border-color: oklch(0.52 0.14 168 / 0.4); box-shadow: 0 0 20px oklch(0.52 0.14 168 / 0.15); }
-  50%       { border-color: oklch(0.58 0.16 188 / 0.7); box-shadow: 0 0 35px oklch(0.58 0.16 188 / 0.25); }
-}
-@keyframes fq-shimmer {
-  0%   { transform: translateX(-100%) skewX(-12deg); }
-  100% { transform: translateX(250%) skewX(-12deg); }
-}
-@keyframes fq-spin-slow {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-}
-@keyframes fq-slide-right {
-  from { transform: translateX(-100%); opacity: 0; }
-  to   { transform: translateX(0); opacity: 1; }
-}
 
 @utility fade-up {
   animation: fq-fade-up 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -288,14 +255,15 @@
 @utility fade-in {
   animation: fq-fade-in 0.5s ease both;
 }
+/* Nama lama dipertahankan untuk dashboard; tampilannya kini datar. */
 @utility float-slow {
-  animation: fq-float 7s ease-in-out infinite;
+  animation: none;
 }
 @utility glow-pulse {
-  animation: fq-glow 8s ease-in-out infinite;
+  animation: none;
 }
 @utility pulse-ring {
-  animation: fq-pulse-ring 2.2s ease-out infinite;
+  animation: none;
 }
 @utility shine-text {
   color: var(--foreground);
@@ -304,20 +272,18 @@
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.3s ease;
   &:hover {
-    transform: translateY(-4px);
+    transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
   }
 }
 @utility border-glow-anim {
-  animation: fq-border-glow 4s ease-in-out infinite;
+  animation: none;
 }
 @utility spin-slow {
-  animation: fq-spin-slow 12s linear infinite;
+  animation: none;
 }
 
-/* ============================================================
-   PREMIUM FINTECH CARD SYSTEM
-   ============================================================ */
+/* Kartu: permukaan datar, garis tepi 1px, radius 12px. */
 
 /* Base card */
 @utility glass-card {
@@ -338,11 +304,11 @@
   &:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
-    border-color: oklch(0.56 0.22 255 / 0.4);
+    border-color: color-mix(in oklab, var(--primary) 40%, transparent);
   }
 }
 .dark .glass-card-hover:hover {
-  border-color: oklch(0.60 0.22 255 / 0.5);
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
 /* Feature card */
@@ -355,19 +321,18 @@
   &:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
-    border-color: oklch(0.56 0.22 255 / 0.3);
+    border-color: color-mix(in oklab, var(--primary) 40%, transparent);
   }
 }
 .dark .feature-card:hover {
   box-shadow: var(--shadow-hover);
-  border-color: oklch(0.60 0.22 255 / 0.4);
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
-/* Clean active card */
+/* Kartu aktif */
 @utility glow-card {
   background: var(--card);
-  border: 1px solid oklch(0.56 0.22 255 / 0.4);
-  box-shadow: var(--shadow-glow);
+  border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
   border-radius: var(--radius-lg);
 }
 
@@ -380,7 +345,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.5625rem 1.25rem;
+  padding: 0.75rem 1.25rem;
   font-weight: 600;
   font-size: 0.875rem;
   border-radius: var(--radius-md);
@@ -392,8 +357,8 @@
   cursor: pointer;
   &:hover {
     opacity: 0.95;
-    box-shadow: 0 2px 8px -2px rgba(0, 123, 255, 0.35);
-    transform: translateY(-0.5px);
+    
+    
   }
   &:active {
     transform: translateY(0);
@@ -401,7 +366,7 @@
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px oklch(0.56 0.22 255 / 0.25);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent);
   }
 }
 
@@ -410,7 +375,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.5625rem 1.25rem;
+  padding: 0.75rem 1.25rem;
   font-weight: 500;
   font-size: 0.875rem;
   border-radius: var(--radius-md);
@@ -430,7 +395,7 @@
   }
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px oklch(0.56 0.22 255 / 0.25);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 30%, transparent);
   }
 }
 
@@ -440,7 +405,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.5625rem 1.25rem;
+  padding: 0.75rem 1.25rem;
   font-weight: 600;
   font-size: 0.875rem;
   border-radius: var(--radius-md);
@@ -452,7 +417,7 @@
   cursor: pointer;
   &:hover {
     opacity: 0.95;
-    transform: translateY(-0.5px);
+    
   }
   &:active { transform: translateY(0); }
 }
@@ -488,14 +453,14 @@
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.01em;
-  border-radius: 999px;
+  border-radius: 8px;
   background: color-mix(in oklab, var(--primary) 10%, transparent);
-  color: var(--primary);
+  color: var(--primary-strong);
   border: 1px solid color-mix(in oklab, var(--primary) 25%, transparent);
 }
 .dark .badge-pro {
   background: color-mix(in oklab, var(--primary) 14%, transparent);
-  color: var(--primary);
+  color: var(--primary-strong);
   border-color: color-mix(in oklab, var(--primary) 30%, transparent);
 }
 
@@ -508,14 +473,14 @@
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.01em;
-  border-radius: 999px;
+  border-radius: 8px;
   background: color-mix(in oklab, var(--primary) 10%, transparent);
-  color: var(--primary);
+  color: var(--primary-strong);
   border: 1px solid color-mix(in oklab, var(--primary) 25%, transparent);
 }
 .dark .neo-badge {
   background: color-mix(in oklab, var(--primary) 14%, transparent);
-  color: var(--primary);
+  color: var(--primary-strong);
   border-color: color-mix(in oklab, var(--primary) 30%, transparent);
 }
 
@@ -523,13 +488,13 @@
 @utility status-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.65rem;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  border-radius: 999px;
+  border-radius: 8px;
 }
 
 /* ============================================================
@@ -540,23 +505,19 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 0.5625rem 0.875rem;
+  padding: 0.75rem 1rem;
   font-size: 0.875rem;
   color: var(--foreground);
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   &:focus {
     outline: none;
-    border-color: oklch(0.56 0.22 255 / 0.8);
-    box-shadow: 0 0 0 3px oklch(0.56 0.22 255 / 0.15);
+    border-color: color-mix(in oklab, var(--primary) 40%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 25%, transparent);
   }
   &::placeholder {
     color: var(--muted-foreground);
   }
-}
-.dark .premium-input:focus {
-  border-color: oklch(0.60 0.22 255 / 0.8);
-  box-shadow: 0 0 0 3px oklch(0.60 0.22 255 / 0.2);
 }
 
 /* Backward compat */
@@ -568,20 +529,16 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   &:focus {
     outline: none;
-    border-color: oklch(0.56 0.22 255 / 0.8);
-    box-shadow: 0 0 0 3px oklch(0.56 0.22 255 / 0.15);
+    border-color: color-mix(in oklab, var(--primary) 40%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 25%, transparent);
   }
-}
-.dark .neo-input:focus {
-  border-color: oklch(0.60 0.22 255 / 0.8);
-  box-shadow: 0 0 0 3px oklch(0.60 0.22 255 / 0.2);
 }
 
 /* ============================================================
    LAYOUT HELPERS
    ============================================================ */
 
-/* Nav glass bar */
+/* Bilah navigasi datar */
 @utility glass-nav {
   background: var(--background);
   border-bottom: 1px solid var(--border);
@@ -589,17 +546,12 @@
 
 /* Icon container */
 @utility icon-grad {
-  background: oklch(0.56 0.22 255 / 0.08);
-  border: 1px solid oklch(0.56 0.22 255 / 0.15);
-  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+  border: 1px solid color-mix(in oklab, var(--primary) 20%, transparent);
+  border-radius: 8px;
   display: grid;
   place-items: center;
-  color: oklch(0.56 0.22 255);
-}
-.dark .icon-grad {
-  background: oklch(0.60 0.22 255 / 0.12);
-  border-color: oklch(0.60 0.22 255 / 0.25);
-  color: oklch(0.65 0.20 255);
+  color: var(--primary-strong);
 }
 
 /* Section divider */
@@ -608,38 +560,38 @@
   background: var(--border);
 }
 
-/* Gradient text */
+/* Teks aksen (nama lama) */
 @utility gradient-text {
-  color: var(--primary);
+  color: var(--primary-strong);
 }
 
-/* Noise / grain overlay */
+/* Nama lama, tanpa tekstur */
 @utility grain-overlay {
   position: relative;
 }
 
-/* Shimmer effect */
+/* Nama lama, tanpa kilau */
 @utility shimmer {
   position: relative;
 }
 
 /* Backward compat: neo-card → glass-card style */
 @utility neo-card {
-  background: color-mix(in oklch, var(--card) 95%, transparent);
+  background: var(--card);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   transition: box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
 @utility neo-card-hover {
-  background: color-mix(in oklch, var(--card) 95%, transparent);
+  background: var(--card);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   transition: box-shadow 0.3s ease, border-color 0.3s ease, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   &:hover {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
     border-color: color-mix(in oklab, var(--primary) 35%, transparent);
   }
@@ -648,7 +600,7 @@
   border-color: color-mix(in oklab, var(--primary) 40%, transparent);
 }
 
-/* Background grid/dot patterns */
+/* Nama lama, tanpa pola latar */
 @utility bg-grid-pattern {
   background-image: none;
 }
@@ -657,7 +609,7 @@
   background-image: none;
 }
 
-/* Professional clean QR pulse dot */
+/* Titik status */
 @keyframes fq-pulse-status {
   0%, 100% { transform: scale(1); opacity: 1; }
   50%       { transform: scale(1.2); opacity: 0.7; }

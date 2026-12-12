@@ -60,13 +60,13 @@ function AuthPage() {
         return "Metode login ini belum diaktifkan di sistem.";
       }
       if (msg.includes("Failed to fetch") || msg.includes("fetch failed")) {
-        return "Gagal terhubung ke server autentikasi. Silakan periksa koneksi internet dan coba lagi.";
+        return "Gagal terhubung ke server autentikasi. Periksa koneksi internet kamu, lalu coba lagi.";
       }
       if (msg.includes("Invalid login credentials")) {
         return "Email atau password salah, atau akun belum terdaftar.";
       }
       if (msg.includes("Email not confirmed")) {
-        return "Email belum dikonfirmasi. Silakan cek inbox/spam email Anda.";
+        return "Email belum dikonfirmasi. Cek inbox atau folder spam email kamu.";
       }
       if (msg.includes("User already registered")) {
         return "Email ini sudah terdaftar. Silakan masuk.";
@@ -172,21 +172,13 @@ function AuthPage() {
 
   return (
     <main className="auth-split">
-      <div className="bg-ambient" aria-hidden="true">
-        <div className="bg-orb bg-orb--1" />
-        <div className="bg-orb bg-orb--2" />
-        <div className="bg-orb bg-orb--3" />
-        <div className="bg-grain" />
-      </div>
 
       <div className={`auth-container${active ? " active" : ""}`}>
-        <div ref={sweepRef} className="light-sweep" aria-hidden="true" />
 
         <section className="form-panel form-panel--login" aria-label="Masuk">
           {forgot ? (
             <form className="auth-form" onSubmit={handleReset} noValidate>
               <header className="form-header">
-                <p className="form-eyebrow">LUPA PASSWORD</p>
                 <h1 className="form-title">Reset password</h1>
                 <p className="form-sub">Kami kirim link untuk membuat password baru.</p>
               </header>
@@ -209,7 +201,7 @@ function AuthPage() {
               </div>
 
               {resetError && (
-                <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+                <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
                   {resetError}
                 </div>
               )}
@@ -218,7 +210,7 @@ function AuthPage() {
                 type="submit"
                 className="btn btn--primary field--stagger"
                 style={{ "--i": 1 } as React.CSSProperties}
-                disabled={loading}
+                disabled={loading} aria-busy={loading}
               >
                 <span className="btn-text">{loading ? "Mengirim…" : "Kirim link reset"}</span>
               </button>
@@ -235,7 +227,6 @@ function AuthPage() {
           ) : (
             <form className="auth-form" onSubmit={handleLogin} noValidate>
               <header className="form-header">
-                <p className="form-eyebrow">SELAMAT DATANG</p>
                 <h1 className="form-title">Masuk</h1>
                 <p className="form-sub">Kelola QRIS dinamis dan invoice kamu.</p>
               </header>
@@ -301,7 +292,7 @@ function AuthPage() {
               </div>
 
               {loginError && (
-                <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+                <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
                   {loginError}
                 </div>
               )}
@@ -310,7 +301,7 @@ function AuthPage() {
                 type="submit"
                 className="btn btn--primary field--stagger"
                 style={{ "--i": 3 } as React.CSSProperties}
-                disabled={loading}
+                disabled={loading} aria-busy={loading}
               >
                 <span className="btn-text">{loading ? "Memproses…" : "Masuk"}</span>
               </button>
@@ -321,9 +312,8 @@ function AuthPage() {
         <section className="form-panel form-panel--register" aria-label="Daftar">
           <form className="auth-form" onSubmit={handleRegister} noValidate>
             <header className="form-header">
-              <p className="form-eyebrow">GABUNG FALYZX</p>
               <h1 className="form-title">Daftar</h1>
-              <p className="form-sub">Cukup beberapa detik saja.</p>
+              <p className="form-sub">Buat akun dengan email toko kamu.</p>
             </header>
 
             <div className="field field--stagger" style={{ "--i": 0 } as React.CSSProperties}>
@@ -398,7 +388,7 @@ function AuthPage() {
             </div>
 
             {regError && (
-              <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
+              <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
                 {regError}
               </div>
             )}
@@ -415,17 +405,13 @@ function AuthPage() {
         </section>
 
         <aside className="overlay-panel" aria-label="Ganti panel">
-          <div className="overlay-decor" aria-hidden="true">
-            <div className="decor-orb decor-orb--1" />
-            <div className="decor-orb decor-orb--2" />
-          </div>
 
           <div className="overlay-content overlay-content--signup">
             <div className="mb-4 flex justify-center">
               <FalyzxIcon size={52} />
             </div>
             <h2 className="overlay-title">Baru di FALYZX GATEWAY?</h2>
-            <p className="overlay-sub">Buat akun dan mulai terima pembayaran QRIS otomatis.</p>
+            <p className="overlay-sub">Buat akun, lalu hubungkan QRIS toko kamu.</p>
             <button type="button" className="btn btn--outline" onClick={() => sweep(true)}>
               Daftar sekarang
             </button>

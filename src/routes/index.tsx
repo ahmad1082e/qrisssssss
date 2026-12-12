@@ -136,7 +136,7 @@ function LandingPage() {
     <main className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-50 border-b border-border bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5">
+          <Link to="/" className="flex shrink-0 items-center gap-2">
             <FalyzxBrand iconSize={32} />
           </Link>
 
@@ -230,7 +230,7 @@ function LandingPage() {
               <label htmlFor={amountInputId} className="text-sm font-medium">
                 Nominal tagihan
               </label>
-              <div className="mt-1.5 flex items-stretch overflow-hidden rounded-md border border-border bg-background focus-within:ring-2 focus-within:ring-ring">
+              <div className="mt-2 flex items-stretch overflow-hidden rounded-md border border-border bg-background focus-within:ring-2 focus-within:ring-ring">
                 <span className="flex items-center border-r border-border bg-muted px-3 text-sm text-muted-foreground">
                   Rp
                 </span>
@@ -244,12 +244,17 @@ function LandingPage() {
                     setBaseAmount(Number(e.target.value) || 0);
                     setSimulatedPaid(false);
                   }}
-                  className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm font-medium leading-none outline-none"
+                  className="nums min-w-0 flex-1 bg-transparent px-3 py-3 text-sm font-medium leading-none outline-none"
                 />
               </div>
+              {baseAmount < 1000 ? (
+                <p role="alert" className="mt-2 text-sm text-destructive">
+                  Nominal contoh minimal Rp1.000. Isi nominalnya dulu, ya.
+                </p>
+              ) : null}
               <p className="mt-2 text-sm text-muted-foreground">
-                Ditambah kode unik {uniqueCode}, pembeli membayar{" "}
-                <span className="font-semibold text-foreground">
+                Ditambah kode unik <span className="nums">{uniqueCode}</span>, pembeli membayar{" "}
+                <span className="nums font-semibold text-foreground">
                   Rp{totalNominal.toLocaleString("id-ID")}
                 </span>
                 .
@@ -266,13 +271,14 @@ function LandingPage() {
                   className={
                     simulatedPaid
                       ? "mt-1 font-semibold text-success"
-                      : "mt-1 font-semibold text-foreground"
+                      : "mt-1 font-semibold text-warning"
                   }
                 >
                   {simulatedPaid ? "Lunas" : "Menunggu pembayaran"}
                 </p>
                 {!simulatedPaid ? (
                   <Button
+                    disabled={baseAmount < 1000}
                     onClick={() => setSimulatedPaid(true)}
                     className="mt-4 h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                   >
@@ -327,13 +333,13 @@ function LandingPage() {
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <div className="min-w-0">
               <h3 className="text-sm font-semibold">Membuat tagihan</h3>
-              <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100">
+              <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-navy p-4 font-mono text-xs leading-relaxed text-slate-100">
                 {REQUEST_EXAMPLE}
               </pre>
             </div>
             <div className="min-w-0">
               <h3 className="text-sm font-semibold">Webhook saat tagihan lunas</h3>
-              <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-100">
+              <pre className="mt-2 overflow-x-auto rounded-md border border-border bg-navy p-4 font-mono text-xs leading-relaxed text-slate-100">
                 {WEBHOOK_EXAMPLE}
               </pre>
             </div>
@@ -341,7 +347,7 @@ function LandingPage() {
 
           <p className="mt-5 text-sm text-muted-foreground">
             Rincian endpoint dan cara memeriksa tanda tangan ada di{" "}
-            <Link to="/docs" className="font-medium text-primary underline underline-offset-4">
+            <Link to="/docs" className="font-medium text-primary-strong underline underline-offset-4">
               dokumentasi API
             </Link>
             .

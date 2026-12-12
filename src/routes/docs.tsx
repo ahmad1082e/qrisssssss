@@ -1,29 +1,17 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  AlertCircle,
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
-  ChevronRight,
   Clock,
-  Code2,
   Copy,
   ExternalLink,
   KeyRound,
-  Play,
   QrCode,
   Radio,
-  RefreshCw,
-  SearchCheck,
-  ShieldAlert,
   ShieldCheck,
-  Terminal,
   TriangleAlert,
-  Wallet,
-  XCircle,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -37,7 +25,7 @@ export const Route = createFileRoute("/docs")({
       {
         name: "description",
         content:
-          "Dokumentasi API FALYZX GATEWAY: cek saldo, buat invoice QRIS instan, dan pantau status pembayaran lewat endpoint JSON sederhana.",
+          "Dokumentasi API FALYZX GATEWAY: cek saldo, buat invoice QRIS instan, dan pantau status pembayaran lewat endpoint JSON.",
       },
     ],
   }),
@@ -47,28 +35,32 @@ export const Route = createFileRoute("/docs")({
 function CopyButton({ text, label = "Salin" }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
 
-  function handleCopy() {
-    void navigator.clipboard.writeText(text);
-    setCopied(true);
-    toast.success("Disalin ke clipboard!");
-    setTimeout(() => setCopied(false), 2000);
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      toast.success("Tersalin.");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Gagal menyalin. Salin manual dari teksnya, ya.");
+    }
   }
 
   return (
     <button
-      onClick={handleCopy}
+      onClick={() => void handleCopy()}
       type="button"
-      className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-mono text-slate-300 transition hover:bg-white/20 hover:text-white"
+      className="inline-flex items-center gap-2 rounded-md bg-white/10 px-2 py-1 text-xs font-mono text-slate-100 transition hover:bg-white/20 hover:text-white"
       title={label}
     >
-      {copied ? <Check className="size-3.5 text-emerald-400 stroke-[3]" /> : <Copy className="size-3.5" />}
+      {copied ? <Check className="size-3.5 text-success stroke-[3]" /> : <Copy className="size-3.5" />}
       <span>{copied ? "Tersalin" : label}</span>
     </button>
   );
 }
 
 export default function DocsPage() {
-  const [origin, setOrigin] = useState("https://app.cloudnet.web.id");
+  const [origin, setOrigin] = useState("");
   const [activeTab1, setActiveTab1] = useState<"curl" | "js" | "php" | "python">("curl");
   const [activeTab2, setActiveTab2] = useState<"curl" | "js" | "php" | "python">("curl");
   const [activeTab3, setActiveTab3] = useState<"curl" | "js" | "php" | "python">("curl");
@@ -213,7 +205,7 @@ curl_close($ch);
 $data = json_decode($res, true);
 
 if ($data['status'] === 'paid') {
-    echo "Pembayaran Berhasil! Masuk ke akun Anda.";
+    echo "Pembayaran Berhasil! Masuk ke akun kamu.";
 } else {
     echo "Status: " . $data['status']; // pending, expired, failed
 }`,
@@ -292,8 +284,8 @@ if data.get("success"):
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground transition-colors duration-200">
       {/* ── HEADER ── */}
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5">
+      <header className="sticky top-0 z-40 border-b border-border bg-background">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4">
           <Link
             to="/"
             className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
@@ -303,7 +295,7 @@ if data.get("success"):
           </Link>
 
           <div className="flex items-center gap-3">
-            <Link to="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
+            <Link to="/" className="inline-flex items-center gap-2 font-semibold tracking-tight">
               <FalyzxBrand iconSize={30} />
             </Link>
 
@@ -311,7 +303,7 @@ if data.get("success"):
               <Button asChild size="sm" variant="ghost" className="text-xs font-medium">
                 <Link to="/auth">Masuk</Link>
               </Button>
-              <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium rounded-lg shadow-sm">
+              <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium rounded-md">
                 <Link to="/auth">Daftar Akun</Link>
               </Button>
             </div>
@@ -320,60 +312,54 @@ if data.get("success"):
       </header>
 
       {/* ── MAIN CONTENT ── */}
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-12">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-12">
         {/* Title & Introduction */}
-        <div className="flex items-start sm:items-center gap-3.5">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/20 shrink-0">
-            <BookOpen className="size-6 stroke-[2]" />
-          </span>
+        <div>
           <div>
-            <div className="flex items-center gap-2">
+            <div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Dokumentasi API
               </h1>
-              <span className="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-mono font-semibold text-primary border border-primary/20">
-                v1.0 REST
-              </span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Integrasikan pembayaran FALYZX GATEWAY ke website atau bot Anda.
+              Integrasikan pembayaran FALYZX GATEWAY ke website atau bot kamu.
             </p>
           </div>
         </div>
 
         <p className="mt-5 text-sm sm:text-base leading-relaxed text-muted-foreground">
-          FALYZX GATEWAY menyediakan REST API sederhana berbasis <strong className="text-foreground">HTTP GET &amp; POST</strong> dengan autentikasi API key. Semua endpoint merespon dalam format{" "}
-          <span className="font-mono text-xs sm:text-sm rounded bg-muted px-1.5 py-0.5 border border-border text-foreground font-semibold">
+          FALYZX GATEWAY menyediakan REST API berbasis <strong className="text-foreground">HTTP GET &amp; POST</strong> dengan autentikasi API key. Semua endpoint merespon dalam format{" "}
+          <span className="font-mono text-xs sm:text-sm rounded bg-muted px-2 py-1 border border-border text-foreground font-semibold">
             application/json
           </span>{" "}
-          — cocok untuk diintegrasikan ke website, bot WhatsApp/Telegram, atau aplikasi apa pun. Buat invoice, tampilkan QRIS kepada pelanggan Anda, dan saldo otomatis masuk ke akun Anda setelah pembayaran lunas.
+          — Buat tagihan, tampilkan QRIS ke pelanggan kamu, lalu terima kabar saat tagihan lunas.
         </p>
 
         {/* ── API KEY SECTION ── */}
-        <section className="mt-8 rounded-2xl border border-primary/25 bg-primary/5 p-5 sm:p-6 backdrop-blur-sm">
+        <section className="mt-8 rounded-lg border border-primary/25 bg-primary/5 p-4 sm:p-6">
           <h2 className="flex items-center gap-2 font-semibold text-foreground text-base">
-            <KeyRound className="size-5 text-primary" />
-            API Key Anda
+            <KeyRound className="size-5 text-primary-strong" />
+            API key kamu
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            <Link to="/auth" className="font-semibold text-primary hover:underline">
+            <Link to="/auth" className="font-semibold text-primary-strong hover:underline">
               Masuk
             </Link>{" "}
             atau{" "}
-            <Link to="/auth" className="font-semibold text-primary hover:underline">
+            <Link to="/auth" className="font-semibold text-primary-strong hover:underline">
               daftar
             </Link>{" "}
-            untuk melihat API key pribadi Anda di halaman{" "}
+            untuk melihat API key kamu di halaman{" "}
             <Link to="/dashboard/integrations" className="font-semibold text-foreground underline decoration-primary/40 underline-offset-4 hover:decoration-primary">
               Dashboard &rarr; Integrasi &amp; API
             </Link>
-            . Setiap akun mendapatkan API key yang berbeda dan dibuat otomatis satu kali.
+            . Setiap akun punya API key sendiri.
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-white rounded-lg text-xs font-semibold px-4 shadow-sm">
+            <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-white rounded-lg text-xs font-semibold px-4 ">
               <Link to="/dashboard/integrations">
-                Lihat API Key Saya <ArrowRight className="size-3.5 ml-1.5" />
+                Lihat API key saya <ArrowRight className="size-3.5 ml-2" />
               </Link>
             </Button>
             <span className="text-xs text-muted-foreground">
@@ -390,13 +376,13 @@ if data.get("success"):
             <code className="font-mono text-xs text-foreground font-semibold">Authorization: Bearer &lt;API_KEY&gt;</code>{" "}
             atau{" "}
             <code className="font-mono text-xs text-foreground font-semibold">X-License-Key</code>{" "}
-            (<strong className="text-primary">Wajib via HTTP Header</strong> agar API key tidak tercatat pada URL access log/proxy). API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
+            (<strong className="text-foreground">Wajib via HTTP Header</strong> agar API key tidak tercatat pada URL access log/proxy). API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
           </p>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 font-mono text-xs sm:text-sm">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card p-4 font-mono text-xs sm:text-sm">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-muted-foreground font-sans text-xs uppercase tracking-wider font-semibold">Base URL:</span>
-              <span className="font-semibold text-primary truncate">{origin}</span>
+              <span className="font-semibold text-primary-strong truncate">{origin || "Memuat alamat server…"}</span>
             </div>
             <CopyButton text={origin} label="Salin URL" />
           </div>
@@ -410,18 +396,15 @@ if data.get("success"):
           </div>
 
           {/* ─ 1. CEK SALDO ─ */}
-          <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
+          <article className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
-                  <Wallet className="size-5" />
-                </span>
                 <div>
                   <h3 className="font-bold text-foreground text-base sm:text-lg">
                     1. Cek Saldo
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary border border-primary/30">
+                    <span className="rounded bg-primary/10 px-2 py-1 font-mono text-[11px] font-bold text-primary-strong border border-primary/30">
                       GET
                     </span>
                     <code className="font-mono text-xs font-semibold text-foreground">
@@ -433,7 +416,7 @@ if data.get("success"):
             </div>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Mengembalikan saldo terkini akun FALYZX GATEWAY Anda dalam format JSON. Gunakan untuk memantau saldo secara real-time dari sistem Anda sendiri.
+              Mengembalikan saldo terkini akun FALYZX GATEWAY kamu dalam format JSON. Gunakan untuk memantau saldo secara real-time dari sistem kamu sendiri.
             </p>
 
             {/* Request block with multi-lang tabs */}
@@ -442,14 +425,14 @@ if data.get("success"):
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Contoh Request
                 </span>
-                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-0.5">
+                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-1">
                   {(["curl", "js", "php", "python"] as const).map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab1(tab)}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-mono font-medium uppercase transition-all ${
+                      className={`rounded-md px-2 py-1 text-[11px] font-mono font-medium uppercase transition-all ${
                         activeTab1 === tab
-                          ? "bg-background text-foreground shadow-sm"
+                          ? "bg-background text-foreground "
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -459,11 +442,11 @@ if data.get("success"):
                 </div>
               </div>
 
-              <div className="relative group overflow-hidden rounded-xl border border-border bg-slate-950">
+              <div className="relative group overflow-hidden rounded-md border border-border bg-navy">
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.balance[activeTab1]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-100">
                   <code>{snippets.balance[activeTab1]}</code>
                 </pre>
               </div>
@@ -477,7 +460,7 @@ if data.get("success"):
                 </span>
                 <CopyButton text={`{ "balance": 150000 }`} />
               </div>
-              <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
+              <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
   "balance": 150000
 }`}
@@ -486,18 +469,15 @@ if data.get("success"):
           </article>
 
           {/* ─ 2. MEMBUAT DEPOSIT / INVOICE ─ */}
-          <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
+          <article className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
-                  <QrCode className="size-5" />
-                </span>
                 <div>
                   <h3 className="font-bold text-foreground text-base sm:text-lg">
                     2. Membuat Deposit (Invoice QRIS)
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-blue-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400 border border-blue-500/30">
+                    <span className="rounded bg-primary/10 px-2 py-1 font-mono text-[11px] font-bold text-primary-strong border border-primary/30">
                       POST
                     </span>
                     <code className="font-mono text-xs font-semibold text-foreground">
@@ -509,7 +489,7 @@ if data.get("success"):
             </div>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Membuat invoice deposit QRIS baru. Parameter <code className="font-mono text-xs font-semibold text-foreground">amount</code> adalah nominal deposit (bilangan bulat Rupiah, Rp 1.000 – Rp 2.000.000). Setelah pelanggan Anda membayar QRIS, saldo otomatis masuk ke akun Anda.
+              Membuat invoice deposit QRIS baru. Parameter <code className="font-mono text-xs font-semibold text-foreground">amount</code> adalah nominal deposit (bilangan bulat Rupiah, Rp 1.000 – Rp 2.000.000). Setelah pelanggan kamu membayar QRIS, saldo otomatis masuk ke akun kamu.
             </p>
 
             {/* Request tabs */}
@@ -518,14 +498,14 @@ if data.get("success"):
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Contoh Request
                 </span>
-                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-0.5">
+                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-1">
                   {(["curl", "js", "php", "python"] as const).map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab2(tab)}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-mono font-medium uppercase transition-all ${
+                      className={`rounded-md px-2 py-1 text-[11px] font-mono font-medium uppercase transition-all ${
                         activeTab2 === tab
-                          ? "bg-background text-foreground shadow-sm"
+                          ? "bg-background text-foreground "
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -535,11 +515,11 @@ if data.get("success"):
                 </div>
               </div>
 
-              <div className="relative group overflow-hidden rounded-xl border border-border bg-slate-950">
+              <div className="relative group overflow-hidden rounded-md border border-border bg-navy">
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.create[activeTab2]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-100">
                   <code>{snippets.create[activeTab2]}</code>
                 </pre>
               </div>
@@ -562,7 +542,7 @@ if data.get("success"):
   "expired_at": "2026-09-24T20:35:00+07:00"
 }`} />
               </div>
-              <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
+              <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
   "success": true,
   "invoice_id": "INV64c8d9e",
@@ -578,18 +558,15 @@ if data.get("success"):
           </article>
 
           {/* ─ 3. CEK STATUS DEPOSIT ─ */}
-          <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
+          <article className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
-                  <SearchCheck className="size-5" />
-                </span>
                 <div>
                   <h3 className="font-bold text-foreground text-base sm:text-lg">
                     3. Cek Status Deposit
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary border border-primary/30">
+                    <span className="rounded bg-primary/10 px-2 py-1 font-mono text-[11px] font-bold text-primary-strong border border-primary/30">
                       GET
                     </span>
                     <code className="font-mono text-xs font-semibold text-foreground">
@@ -601,7 +578,7 @@ if data.get("success"):
             </div>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Mengecek status pembayaran sebuah invoice. Parameter <code className="font-mono text-xs font-semibold text-foreground">invoice_id</code> diambil dari response saat membuat deposit. Nilai status: <span className="font-mono font-semibold text-amber-500">pending</span>, <span className="font-mono font-semibold text-emerald-500">paid</span>, <span className="font-mono font-semibold text-slate-400">expired</span>, atau <span className="font-mono font-semibold text-rose-500">failed</span>. Disarankan polling setiap 5–10 detik hingga status berubah.
+              Mengecek status pembayaran sebuah invoice. Parameter <code className="font-mono text-xs font-semibold text-foreground">invoice_id</code> diambil dari response saat membuat deposit. Nilai status: <span className="font-mono font-semibold text-warning">pending</span>, <span className="font-mono font-semibold text-success">paid</span>, <span className="font-mono font-semibold text-muted-foreground">expired</span>, atau <span className="font-mono font-semibold text-destructive">failed</span>. Disarankan polling setiap 5–10 detik hingga status berubah.
             </p>
 
             {/* Request tabs */}
@@ -610,14 +587,14 @@ if data.get("success"):
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Contoh Request
                 </span>
-                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-0.5">
+                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-1">
                   {(["curl", "js", "php", "python"] as const).map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab3(tab)}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-mono font-medium uppercase transition-all ${
+                      className={`rounded-md px-2 py-1 text-[11px] font-mono font-medium uppercase transition-all ${
                         activeTab3 === tab
-                          ? "bg-background text-foreground shadow-sm"
+                          ? "bg-background text-foreground "
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -627,11 +604,11 @@ if data.get("success"):
                 </div>
               </div>
 
-              <div className="relative group overflow-hidden rounded-xl border border-border bg-slate-950">
+              <div className="relative group overflow-hidden rounded-md border border-border bg-navy">
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.status[activeTab3]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-100">
                   <code>{snippets.status[activeTab3]}</code>
                 </pre>
               </div>
@@ -655,7 +632,7 @@ if data.get("success"):
   "created_at": "2026-09-24T20:30:00+07:00"
 }`} />
               </div>
-              <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
+              <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
   "invoice_id": "INV64c8d9e",
   "amount": 50000,
@@ -672,18 +649,15 @@ if data.get("success"):
           </article>
 
           {/* ─ 4. BATALKAN DEPOSIT / INVOICE ─ */}
-          <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
+          <article className="rounded-lg border border-border bg-card p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                  <XCircle className="size-5" />
-                </span>
                 <div>
                   <h3 className="font-bold text-foreground text-base sm:text-lg">
                     4. Batalkan Deposit (Batal QRIS)
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-blue-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400 border border-blue-500/30">
+                    <span className="rounded bg-primary/10 px-2 py-1 font-mono text-[11px] font-bold text-primary-strong border border-primary/30">
                       POST
                     </span>
                     <code className="font-mono text-xs font-semibold text-foreground">
@@ -695,7 +669,7 @@ if data.get("success"):
             </div>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Membatalkan invoice deposit QRIS yang belum dibayar (status masih <span className="font-mono font-semibold text-amber-500">pending</span>). Jika pelanggan batal bertransaksi, panggil endpoint ini. Invoice yang berhasil dibatalkan otomatis tidak dapat dibayar lagi dan statusnya berubah menjadi <span className="font-mono font-semibold text-rose-500">cancelled</span>.
+              Membatalkan invoice deposit QRIS yang belum dibayar (status masih <span className="font-mono font-semibold text-warning">pending</span>). Jika pelanggan batal bertransaksi, panggil endpoint ini. Invoice yang berhasil dibatalkan otomatis tidak dapat dibayar lagi dan statusnya berubah menjadi <span className="font-mono font-semibold text-destructive">cancelled</span>.
             </p>
 
             {/* Request tabs */}
@@ -704,14 +678,14 @@ if data.get("success"):
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Contoh Request
                 </span>
-                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-0.5">
+                <div className="flex gap-1 rounded-lg border border-border bg-muted/50 p-1">
                   {(["curl", "js", "php", "python"] as const).map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setActiveTab4(tab)}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-mono font-medium uppercase transition-all ${
+                      className={`rounded-md px-2 py-1 text-[11px] font-mono font-medium uppercase transition-all ${
                         activeTab4 === tab
-                          ? "bg-background text-foreground shadow-sm"
+                          ? "bg-background text-foreground "
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -721,11 +695,11 @@ if data.get("success"):
                 </div>
               </div>
 
-              <div className="relative group overflow-hidden rounded-xl border border-border bg-slate-950">
+              <div className="relative group overflow-hidden rounded-md border border-border bg-navy">
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.cancel[activeTab4]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-100">
                   <code>{snippets.cancel[activeTab4]}</code>
                 </pre>
               </div>
@@ -744,7 +718,7 @@ if data.get("success"):
   "status": "cancelled"
 }`} />
               </div>
-              <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
+              <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
   "success": true,
   "message": "Invoice berhasil dibatalkan.",
@@ -760,10 +734,10 @@ if data.get("success"):
         <section className="mt-12">
           <div className="border-b border-border pb-3">
             <h2 className="text-lg font-bold text-foreground">Parameter Endpoint</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Ringkasan parameter query pada seluruh endpoint</p>
+            <p className="text-xs text-muted-foreground mt-1">Ringkasan parameter query pada seluruh endpoint</p>
           </div>
 
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-border shadow-sm">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/60 text-left">
@@ -775,22 +749,22 @@ if data.get("success"):
               <tbody className="divide-y divide-border/60">
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">Semua Endpoint</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">Authorization</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary-strong">Authorization</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">Header <code className="font-mono text-foreground font-semibold">Bearer &lt;API_KEY&gt;</code> (wajib)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">POST /api/public/invoices</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">amount</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary-strong">amount</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">Nominal deposit dalam Rupiah, bilangan bulat (wajib di body JSON)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">GET /api/public/invoices</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">invoice_id</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary-strong">invoice_id</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">ID invoice dari response membuat deposit (wajib untuk cek status)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">POST /api/public/invoices</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">action</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary-strong">action</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">Nilai <code className="font-mono text-foreground font-semibold">cancel</code> atau <code className="font-mono text-foreground font-semibold">batal</code> di body JSON bersama <code className="font-mono text-foreground font-semibold">invoice_id</code> untuk membatalkan invoice</td>
                 </tr>
               </tbody>
@@ -805,7 +779,7 @@ if data.get("success"):
             Kesalahan dikembalikan sebagai JSON dengan field <code className="font-mono text-xs text-foreground font-semibold">error</code> beserta kode HTTP yang sesuai (401 API key salah, 403 akun diblokir, 404 invoice tidak ditemukan, 429 terlalu banyak permintaan).
           </p>
 
-          <pre className="mt-3 overflow-x-auto rounded-xl border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
+          <pre className="mt-3 overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
   "error": "API key tidak valid."
 }`}
@@ -814,60 +788,60 @@ if data.get("success"):
           {/* HTTP Status codes badge cards */}
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
-              { code: "401", title: "API key salah / tidak valid", color: "text-amber-500 border-amber-500/20 bg-amber-500/5" },
-              { code: "403", title: "Akun diblokir / terlarang", color: "text-rose-500 border-rose-500/20 bg-rose-500/5" },
-              { code: "404", title: "Invoice tidak ditemukan", color: "text-blue-500 border-blue-500/20 bg-blue-500/5" },
-              { code: "429", title: "Terlalu banyak permintaan", color: "text-purple-500 border-purple-500/20 bg-purple-500/5" },
+              { code: "401", title: "API key salah / tidak valid", color: "text-warning border-warning/30 bg-warning/5" },
+              { code: "403", title: "Akun diblokir / terlarang", color: "text-destructive border-destructive/30 bg-destructive/5" },
+              { code: "404", title: "Invoice tidak ditemukan", color: "text-muted-foreground border-border bg-muted/40" },
+              { code: "429", title: "Terlalu banyak permintaan", color: "text-warning border-warning/30 bg-warning/5" },
             ].map((err) => (
-              <div key={err.code} className={`rounded-xl border p-3 ${err.color}`}>
-                <span className="font-mono font-bold text-sm block">{err.code}</span>
-                <span className="text-xs text-muted-foreground mt-0.5 block leading-tight">{err.title}</span>
+              <div key={err.code} className={`rounded-md border p-3 ${err.color}`}>
+                <span className="nums font-mono font-bold text-sm block">{err.code}</span>
+                <span className="text-xs text-muted-foreground mt-1 block leading-tight">{err.title}</span>
               </div>
             ))}
           </div>
         </section>
 
         {/* ── CATATAN PENTING ── */}
-        <section className="mt-12 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 sm:p-6 backdrop-blur-sm">
+        <section className="mt-12 rounded-lg border border-warning/40 bg-warning/5 p-4 sm:p-6">
           <h2 className="flex items-center gap-2 font-bold text-foreground text-base sm:text-lg">
-            <TriangleAlert className="size-5 text-amber-500" />
+            <TriangleAlert className="size-5 text-warning" />
             Catatan Penting
           </h2>
 
-          <ul className="mt-4 space-y-3.5 text-sm leading-relaxed text-muted-foreground">
+          <ul className="mt-4 space-y-4 text-sm leading-relaxed text-muted-foreground">
             <li className="flex items-start gap-3">
-              <Clock className="size-5 shrink-0 text-amber-500 mt-0.5" />
+              <Clock className="size-5 shrink-0 text-warning mt-1" />
               <span>
                 Invoice QRIS berlaku <strong className="text-foreground">5 menit</strong> sejak dibuat. Jika tidak dibayar dalam batas waktu, status otomatis berubah menjadi{" "}
-                <code className="font-mono text-xs text-foreground bg-muted px-1.5 py-0.5 rounded border border-border">expired</code> — buat invoice baru.
+                <code className="font-mono text-xs text-foreground bg-muted px-2 py-1 rounded border border-border">expired</code> — buat invoice baru.
               </span>
             </li>
             <li className="flex items-start gap-3">
-              <QrCode className="size-5 shrink-0 text-amber-500 mt-0.5" />
+              <QrCode className="size-5 shrink-0 text-warning mt-1" />
               <span>
-                Tampilkan <code className="font-mono text-xs text-foreground bg-muted px-1.5 py-0.5 rounded border border-border">qris_image</code> sebagai gambar QR kepada pelanggan Anda (endpoint publik, tanpa perlu sesi login). Pelanggan tinggal scan dan bayar seperti QRIS biasa melalui BCA, GoPay, DANA, ShopeePay, OVO, atau m-Banking apa pun.
+                Tampilkan <code className="font-mono text-xs text-foreground bg-muted px-2 py-1 rounded border border-border">qris_image</code> sebagai gambar QR kepada pelanggan kamu (endpoint publik, tanpa perlu sesi login). Pelanggan tinggal scan dan bayar seperti QRIS biasa melalui BCA, GoPay, DANA, ShopeePay, OVO, atau m-Banking apa pun.
               </span>
             </li>
             <li className="flex items-start gap-3">
-              <ShieldCheck className="size-5 shrink-0 text-amber-500 mt-0.5" />
+              <ShieldCheck className="size-5 shrink-0 text-warning mt-1" />
               <span>
-                Rate limit: <strong className="text-foreground">60 request/menit</strong> per API key. Simpan API key hanya di server backend Anda, jangan di kode frontend.
+                Rate limit: <strong className="text-foreground">60 request/menit</strong> per API key. Simpan API key hanya di server backend kamu, jangan di kode frontend.
               </span>
             </li>
           </ul>
         </section>
 
         {/* ── WEBHOOK CALLBACK (ENTERPRISE GRADE) ── */}
-        <section className="mt-12 rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm space-y-4">
+        <section className="mt-12 rounded-lg border border-border bg-card p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <Radio className="size-5 text-primary" />
-            <h2 className="text-lg font-bold text-foreground">Webhook Callback Real-time (HMAC-SHA256)</h2>
+            <Radio className="size-5 text-primary-strong" />
+            <h2 className="text-lg font-bold text-foreground">Webhook saat tagihan lunas (HMAC-SHA256)</h2>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Alih-alih polling <code className="font-mono text-xs">/api/invoice/status</code> secara periodik, server QRIS Gateway akan mengirimkan HTTP POST event seketika ke URL webhook Anda setiap kali transaksi terverifikasi.
+            Alih-alih polling <code className="font-mono text-xs">/api/invoice/status</code> secara periodik, FALYZX mengirim HTTP POST ke URL webhook kamu saat pembayaran terverifikasi lunas.
           </p>
 
-          <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-2 text-xs">
+          <div className="rounded-md border border-border bg-muted/30 p-4 space-y-2 text-xs">
             <span className="font-bold text-foreground block">HTTP Headers yang Dikirimkan:</span>
             <ul className="list-disc pl-4 space-y-1 text-muted-foreground font-mono">
               <li><strong className="text-foreground">x-signature</strong>: sha256=&lt;hmac_sha256_hex&gt;</li>
@@ -896,7 +870,7 @@ if data.get("success"):
   "timestamp": "2026-10-17T15:06:13Z"
 }`} />
             </div>
-            <pre className="overflow-x-auto rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200">
+            <pre className="overflow-x-auto rounded-md border border-border bg-navy p-4 font-mono text-xs leading-relaxed text-slate-100">
 {`{
   "event": "invoice.paid",
   "invoice_ref": "INVMVCJ5AJEUB21",
@@ -926,7 +900,7 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
   return crypto.timingSafeEqual(Buffer.from(cleanSignature), Buffer.from(computed));
 }`} />
             </div>
-            <pre className="overflow-x-auto rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-300">
+            <pre className="overflow-x-auto rounded-md border border-border bg-navy p-4 font-mono text-xs leading-relaxed text-slate-100">
 {`import crypto from "crypto";
 
 // Pastikan payloadRaw adalah string mentah persis seperti yang diterima dari request body
@@ -941,28 +915,28 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
           <div className="pt-2 flex flex-wrap gap-3">
             <Button asChild size="sm" variant="outline" className="border-border hover:border-primary text-xs">
               <Link to="/dashboard/integrations">
-                Atur Webhook URL & Kunci di Dashboard <ExternalLink className="size-3.5 ml-1.5" />
+                Atur webhook di dashboard <ExternalLink className="size-3.5 ml-2" />
               </Link>
             </Button>
           </div>
         </section>
 
         {/* ── BOTTOM CTA ── */}
-        <section className="mt-12 text-center rounded-2xl border border-primary/20 bg-gradient-to-b from-primary/10 to-transparent p-8 sm:p-10">
+        <section className="mt-12 text-center rounded-lg border border-border bg-card p-8">
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Siap Mengintegrasikan Pembayaran?
+            Mau menghubungkan sistem kamu?
           </h2>
           <p className="mt-2 text-sm text-muted-foreground max-w-lg mx-auto">
-            Daftar gratis hari ini, dapatkan API Key Anda dalam 1 menit, dan mulai terima pembayaran QRIS otomatis langsung ke rekening Anda.
+            Buat akun, ambil API key kamu di dashboard, lalu buat tagihan pertama dari sistem kamu.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Button asChild size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold shadow-md shadow-primary/20">
+            <Button asChild size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-md font-semibold ">
               <Link to="/auth">
-                Daftar Akun Gratis <ArrowRight className="size-4 ml-2" />
+                Daftar akun <ArrowRight className="size-4 ml-2" />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="outline" className="rounded-xl border-border hover:border-foreground/30">
+            <Button asChild size="lg" variant="outline" className="rounded-md border-border hover:border-foreground/30">
               <Link to="/dashboard/integrations">
                 Buka Dashboard
               </Link>
@@ -973,7 +947,7 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
 
       {/* ── FOOTER ── */}
       <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
-        <div className="mx-auto max-w-4xl px-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="mx-auto max-w-4xl px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>&copy; {new Date().getFullYear()} FALYZX GATEWAY &middot; Cloud Pay Integration</p>
           <div className="flex items-center gap-4">
             <Link to="/docs" className="hover:text-foreground">Docs API</Link>

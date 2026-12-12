@@ -1,25 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, BatteryCharging, CheckCircle2, Download, Key, QrCode, ShieldCheck, Smartphone, TestTube, Zap } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { APP_VERSION, APP_VERSION_CODE } from "@/lib/appVersion";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FalyzxBrand } from "@/components/FalyzxLogo";
 
 export const Route = createFileRoute("/android")({
   head: () => ({
     meta: [
-      { title: "FALYZX Gateway Forwarder — APK Android Notifikasi Otomatis" },
+      { title: "Aplikasi Android FALYZX — Baca Notifikasi Pembayaran Masuk" },
       {
         name: "description",
         content:
-          "Panduan memasang APK FALYZX Gateway Forwarder agar notifikasi DANA, GoPay, dan bank otomatis melunasi invoice QRIS.",
+          "Cara memasang aplikasi Android FALYZX di HP toko kamu agar notifikasi pembayaran masuk terbaca dan tagihan QRIS ditandai lunas.",
       },
-      { property: "og:title", content: "FALYZX Gateway Forwarder — APK Android" },
+      { property: "og:title", content: "Aplikasi Android FALYZX" },
       {
         property: "og:description",
-        content: "Pasang APK Android untuk konfirmasi pembayaran QRIS otomatis tanpa MacroDroid.",
+        content: "Pasang aplikasi Android FALYZX di HP toko kamu, lalu izinkan akses notifikasi.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -30,106 +28,88 @@ export const Route = createFileRoute("/android")({
 
 const steps = [
   {
-    icon: Download,
-    title: "1. Ambil File APK",
-    body: "Source code aplikasi Android lengkap ada di folder android-app pada project ini. Anda dapat mengompilasi APK lewat Android Studio atau mengunduh hasil otomatis dari GitHub Actions.",
+    title: "Ambil file APK",
+    body: "Kode sumber aplikasi Android ada di folder android-app pada project ini. Kamu bisa mengompilasi APK lewat Android Studio, atau mengunduh hasil build dari GitHub Actions.",
   },
   {
-    icon: Smartphone,
-    title: "2. Install di HP Android",
-    body: "Pindahkan file app-release.apk ke smartphone Android Anda (OS Minimal Android 8.0+), buka file lalu izinkan penginstalan dari sumber tidak dikenal.",
+    title: "Pasang di HP Android",
+    body: "Pindahkan file app-release.apk ke HP Android kamu (Android 8.0 atau lebih baru), buka file-nya, lalu izinkan pemasangan dari sumber tidak dikenal bila diminta.",
   },
   {
-    icon: Key,
-    title: "3. Hubungkan ke Akun Gateway",
-    body: "Buka aplikasi FALYZX Gateway. Anda dapat langsung menempelkan Kunci Gateway (Instan 1-klik tanpa password), memindai QR Pairing dari Dashboard, atau Login memakai Email & Password akun merchant Anda.",
+    title: "Hubungkan ke akun kamu",
+    body: "Buka aplikasi FALYZX. Kamu bisa menempelkan kunci gateway, memindai QR pairing dari dashboard, atau masuk dengan email dan password akun kamu.",
   },
   {
-    icon: ShieldCheck,
-    title: "4. Izinkan Akses Notifikasi",
-    body: "Tap tombol 'Izinkan Akses Notifikasi' di dalam aplikasi Android, lalu aktifkan sakelar izin untuk FALYZX Gateway.",
+    title: "Izinkan akses notifikasi",
+    body: "Ketuk tombol izin akses notifikasi di aplikasi, lalu aktifkan sakelar untuk FALYZX Gateway. Aplikasi hanya membaca notifikasi pembayaran masuk; aplikasi tidak meminta username, password, atau PIN bank kamu.",
   },
   {
-    icon: TestTube,
-    title: "5. Tes Koneksi Server",
-    body: "Tap 'Kirim Tes ke Server'. Jika log menampilkan respon TEST 200 OK, berarti aplikasi telah berhasil tersambung ke backend gateway.",
+    title: "Tes koneksi ke server",
+    body: "Ketuk Kirim Tes ke Server. Kalau log menampilkan respon TEST 200 OK, aplikasi kamu sudah tersambung ke server.",
   },
   {
-    icon: BatteryCharging,
-    title: "6. Matikan Penghemat Baterai & Autostart",
-    body: "Pilih Penggunaan Baterai 'Tidak Dibatasi (Unrestricted)' dan aktifkan 'Mulai Otomatis / Autostart' (terutama Xiaomi/Redmi, Oppo, Vivo, Samsung). Kunci aplikasi di Recent Apps agar notifikasi terbaca seketika meski HP terkunci.",
+    title: "Matikan penghemat baterai untuk aplikasi ini",
+    body: "Pilih penggunaan baterai Tidak Dibatasi (Unrestricted) dan aktifkan mulai otomatis (autostart), terutama di Xiaomi/Redmi, Oppo, Vivo, dan Samsung. Kunci aplikasi di daftar aplikasi terakhir agar notifikasi tetap terbaca saat HP terkunci.",
   },
 ];
 
 function AndroidPage() {
   return (
-    <main className="min-h-screen bg-background text-foreground py-12 px-4 selection:bg-primary/20 selection:text-primary">
+    <main className="min-h-screen bg-background px-4 py-12 text-foreground">
       <div className="mx-auto max-w-4xl">
-        <div className="flex items-center justify-between border-b border-border pb-6 mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="size-4" /> Kembali ke Beranda
+        <div className="mb-8 flex items-center justify-between border-b border-border pb-6">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" /> Kembali ke beranda
           </Link>
           <FalyzxBrand iconSize={28} />
         </div>
 
-        <div className="space-y-4 text-center max-w-2xl mx-auto">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-            Aplikasi Pendamping Android
-          </span>
-          <h1 className="text-3xl font-bold tracking-tight md:text-4xl text-foreground">
-            FALYZX Gateway Forwarder APK
-          </h1>
-          <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
-            Pengganti MacroDroid atau automasi manual. Aplikasi membaca notifikasi mutasi transaksi dari perbankan dan e-wallet di ponsel merchant secara lokal dan meneruskannya ke gateway server.
+        <div className="max-w-2xl">
+          <h1 className="text-3xl font-bold tracking-tight">Aplikasi Android FALYZX</h1>
+          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+            Aplikasi ini membaca notifikasi pembayaran masuk dari bank dan e-wallet di HP toko
+            kamu, lalu meneruskannya ke server FALYZX supaya tagihan yang cocok ditandai lunas.
           </p>
-
-          <div className="pt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-border bg-muted/60 px-4 py-1.5 text-xs text-muted-foreground">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-            </span>
-            <span>Versi APK Sinkron:</span>
-            <span className="font-mono font-semibold text-foreground">v{APP_VERSION}</span>
-            <span className="text-muted-foreground/60">·</span>
-            <span>versionCode {APP_VERSION_CODE}</span>
-          </div>
+          <p className="nums mt-4 text-sm text-muted-foreground">
+            Versi APK saat ini: <span className="font-medium text-foreground">v{APP_VERSION}</span>{" "}
+            (versionCode {APP_VERSION_CODE})
+          </p>
         </div>
 
-        <div className="mt-12 grid gap-4 md:grid-cols-2">
-          {steps.map((s, idx) => (
-            <Card key={s.title} className="rounded-2xl border border-border bg-card p-6 shadow-xs hover:border-primary/40 transition-all duration-200">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary border border-primary/20">
-                    <s.icon className="size-5" />
-                  </span>
-                  <span className="font-mono text-xs text-primary font-semibold">LANGKAH 0{idx + 1}</span>
-                </div>
-                <h2 className="text-base font-semibold text-foreground">{s.title}</h2>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{s.body}</p>
+        <ol className="mt-10 divide-y divide-border border-y border-border">
+          {steps.map((step, index) => (
+            <li key={step.title} className="flex gap-4 py-5">
+              <span className="nums flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">
+                {index + 1}
+              </span>
+              <div>
+                <h2 className="text-base font-semibold">{step.title}</h2>
+                <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                  {step.body}
+                </p>
               </div>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ol>
 
-        <div className="mt-10 rounded-2xl border border-border bg-card p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xs">
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary border border-primary/20">
-              <Zap className="size-5" />
-            </span>
-            <div>
-              <p className="font-semibold text-sm text-foreground">Siap Menggunakan APK Forwarder?</p>
-              <p className="text-xs text-muted-foreground">Source code lengkap tersedia di folder <code className="font-mono bg-muted text-foreground px-1 py-0.5 rounded text-[11px]">android-app</code>.</p>
-            </div>
+        <div className="mt-10 flex flex-col gap-4 rounded-lg border border-border bg-card p-6 md:flex-row md:items-center md:justify-between">
+          <div>
+            <p className="text-sm font-semibold">Sudah terpasang di HP toko kamu?</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Buka dashboard untuk membuat tagihan dan memeriksa status pembayaran.
+            </p>
           </div>
-          <Button asChild className="rounded-xl bg-primary hover:bg-primary/90 text-white font-medium px-5 py-2.5 shadow-xs transition-colors shrink-0">
-            <Link to="/auth">
-              Buka Dashboard Merchant
-            </Link>
+          <Button
+            asChild
+            className="shrink-0 rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90"
+          >
+            <Link to="/auth">Buka dashboard</Link>
           </Button>
         </div>
       </div>
     </main>
   );
 }
-

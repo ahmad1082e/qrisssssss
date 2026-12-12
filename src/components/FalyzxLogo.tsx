@@ -66,7 +66,7 @@ export function FalyzxBrand({
           FALYZX
         </span>
         {showBadge && (
-          <span className="px-1.5 py-0.5 text-[9px] font-bold tracking-wider rounded border border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/10 uppercase">
+          <span className="px-1.5 py-0.5 text-[9px] font-bold tracking-wider rounded border border-primary/30 text-primary-strong bg-primary/10 uppercase">
             {badgeText}
           </span>
         )}

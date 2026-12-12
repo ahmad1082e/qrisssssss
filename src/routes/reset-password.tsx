@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,7 +31,9 @@ function ResetPasswordPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [ready, setReady] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -40,6 +41,7 @@ function ResetPasswordPage() {
     });
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session) setReady(true);
+      setChecking(false);
     });
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -47,13 +49,14 @@ function ResetPasswordPage() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (password.length < 8) {
-      toast.error("Password minimal 8 karakter.");
+      setError("Password minimal 8 karakter.");
       return;
     }
     if (password !== confirm) {
-      toast.error("Konfirmasi password belum sama.");
+      setError("Konfirmasi password belum sama.");
       return;
     }
+    setError(null);
     setLoading(true);
     try {
       const { error } = await supabase.auth.updateUser({ password });
@@ -61,7 +64,9 @@ function ResetPasswordPage() {
       toast.success("Password berhasil diganti.");
       void navigate({ to: "/dashboard" });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal mengganti password.");
+      const message = error instanceof Error ? error.message : "Gagal mengganti password.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -69,23 +74,20 @@ function ResetPasswordPage() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-background px-4 py-12 font-sans antialiased">
-      <Card className="w-full max-w-md rounded-2xl border border-border bg-card shadow-sm">
+      <Card className="w-full max-w-md rounded-lg border border-border bg-card">
         <CardHeader className="border-b border-border/60 pb-5">
-          <CardTitle className="flex items-center gap-2.5 text-xl font-bold text-foreground">
-            <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary border border-primary/20">
-              <KeyRound className="size-4.5" />
-            </span>
-            Password baru
-          </CardTitle>
-          <CardDescription className="text-sm text-muted-foreground mt-1">
-            {ready
-              ? "Masukkan password baru untuk akun kamu."
-              : "Buka halaman ini dari link reset di email kamu."}
+          <CardTitle className="text-xl font-bold text-foreground">Password baru</CardTitle>
+          <CardDescription className="mt-1 text-sm text-muted-foreground">
+            {checking
+              ? "Memeriksa link reset kamu…"
+              : ready
+                ? "Masukkan password baru untuk akun kamu."
+                : "Link reset tidak terbaca. Buka halaman ini dari link di email kamu, atau minta link baru dari halaman login."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="new-password" className="text-xs font-medium text-foreground">Password baru</Label>
               <Input
                 id="new-password"
@@ -96,10 +98,10 @@ function ResetPasswordPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Minimal 8 karakter"
-                className="h-10 rounded-xl"
+                className="h-10 rounded-md"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="confirm-password" className="text-xs font-medium text-foreground">Ulangi password</Label>
               <Input
                 id="confirm-password"
@@ -110,14 +112,19 @@ function ResetPasswordPage() {
                 value={confirm}
                 onChange={(event) => setConfirm(event.target.value)}
                 placeholder="••••••••"
-                className="h-10 rounded-xl"
+                className="h-10 rounded-md"
               />
             </div>
-            <Button type="submit" className="w-full h-10 rounded-xl bg-primary hover:bg-primary/90 text-white font-medium text-sm transition-colors shadow-xs" disabled={loading || !ready}>
+            {error ? (
+              <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">
+                {error}
+              </p>
+            ) : null}
+            <Button type="submit" aria-busy={loading} className="w-full h-10 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm transition-colors" disabled={loading || !ready}>
               {loading ? "Menyimpan…" : "Simpan password baru"}
             </Button>
           </form>
-          <Button variant="outline" className="w-full h-10 rounded-xl border border-border text-xs font-medium" asChild>
+          <Button variant="outline" className="w-full h-10 rounded-md border border-border text-xs font-medium" asChild>
             <Link to="/auth">← Kembali ke login</Link>
           </Button>
         </CardContent>

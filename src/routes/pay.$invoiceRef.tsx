@@ -475,12 +475,13 @@ function PayPage() {
 
   if (isPending) {
     return (
-      <main className="grid min-h-screen place-items-center px-4 bg-background">
+      <main aria-busy="true" className="grid min-h-screen place-items-center bg-background px-4">
+        <span className="sr-only">Memuat tagihan…</span>
         <div className="w-full max-w-4xl space-y-4">
-          <Skeleton className="h-12 w-full rounded-2xl" />
+          <Skeleton className="h-12 w-full rounded-lg" />
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-            <Skeleton className="h-[460px] md:col-span-2 rounded-2xl" />
-            <Skeleton className="h-[460px] md:col-span-3 rounded-2xl" />
+            <Skeleton className="h-[460px] md:col-span-2 rounded-lg" />
+            <Skeleton className="h-[460px] md:col-span-3 rounded-lg" />
           </div>
         </div>
       </main>
@@ -490,13 +491,13 @@ function PayPage() {
   if (!data) {
     return (
       <main className="grid min-h-screen place-items-center px-4 text-center bg-background">
-        <div className="space-y-4 p-8 rounded-3xl max-w-md bg-card border border-border shadow-sm">
-          <XCircle className="mx-auto size-12 text-rose-500" />
+        <div className="space-y-4 p-8 rounded-lg max-w-md bg-card border border-border shadow-sm">
+          <XCircle className="mx-auto size-12 text-destructive" />
           <h1 className="font-display text-2xl font-bold text-foreground">Invoice Tidak Ditemukan</h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Tautan pembayaran tidak valid atau sudah kadaluwarsa. Silakan hubungi merchant Anda.
+            Tautan pembayaran tidak valid atau sudah kadaluwarsa. Hubungi merchant kamu.
           </p>
-          <Button asChild className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">
+          <Button asChild className="w-full rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
             <Link to="/">Kembali ke Beranda</Link>
           </Button>
         </div>
@@ -522,60 +523,56 @@ function PayPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50/60 dark:bg-slate-950 text-foreground py-6 px-4 sm:px-6 relative flex flex-col justify-between">
-      {/* Ambient background glow */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 size-[600px] rounded-full bg-emerald-500/5 blur-[160px]" />
-      </div>
+    <main className="relative flex min-h-screen flex-col justify-between bg-background px-4 py-6 text-foreground sm:px-6">
 
       <div className="relative z-10 mx-auto w-full max-w-4xl space-y-5">
         {/* Top Navbar / Brand Bar */}
-        <header className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-4">
-          <Link to="/" className="flex items-center gap-2.5 group">
+        <header className="flex items-center justify-between border-b border-border pb-4">
+          <Link to="/" className="flex items-center gap-2 group">
             {branding?.logoUrl ? (
               <img
                 src={branding.logoUrl}
                 alt="Logo Merchant"
-                className="size-9 rounded-xl object-contain bg-white border border-slate-200 dark:border-slate-800 shadow-xs"
+                className="size-9 rounded-md object-contain bg-white border border-border "
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
                 }}
               />
             ) : (
               <div
-                className="grid size-9 place-items-center rounded-xl bg-[#101828] dark:bg-emerald-500 text-white dark:text-slate-950 shadow-xs transition-transform group-hover:scale-105"
+                className="grid size-9 place-items-center rounded-md bg-primary text-primary-foreground"
                 style={branding?.brandColor ? { backgroundColor: branding.brandColor } : undefined}
               >
                 <QrCode className="size-5 stroke-[2.2]" />
               </div>
             )}
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-base text-slate-900 dark:text-white">
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-base text-foreground">
                   {data.storeName || "FALYZX GATEWAY"}
                 </span>
                 <Badge
                   variant="outline"
-                  className="px-1.5 py-0 text-[10px] font-medium border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
+                  className="px-1.5 py-0 text-[10px] font-medium border-primary/30 bg-primary/5 text-primary-strong"
                 >
                   Terverifikasi
                 </Badge>
               </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Checkout Resmi</p>
+              <p className="text-[10px] font-mono text-muted-foreground">Checkout Resmi</p>
             </div>
           </Link>
 
           <div className="flex items-center gap-2">
-            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-2xs">
-              <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="hidden sm:inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground ">
+              <ShieldCheck className="size-3.5 text-primary-strong" />
               Standar QRIS Nasional &amp; ASPI
             </span>
             <Badge
               className={cn(
-                "font-semibold text-xs px-3 py-1 rounded-full border",
-                isPaid && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
-                isPendingStatus && "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 animate-pulse",
-                (isExpired || isCancelled) && "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30",
+                "rounded-md border px-3 py-1 text-xs font-semibold",
+                isPaid && "border-success/40 bg-success/10 text-success",
+                isPendingStatus && "border-warning/40 bg-warning/10 text-warning",
+                (isExpired || isCancelled) && "border-destructive/40 bg-destructive/10 text-destructive",
               )}
             >
               {statusLabel(data.status)}
@@ -587,19 +584,19 @@ function PayPage() {
         <div
           role="note"
           className={cn(
-            "flex flex-wrap items-center justify-between gap-2.5 rounded-xl border px-4 py-2.5 text-xs transition-colors",
-            isPendingStatus && "bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200",
-            isPaid && "bg-emerald-500/10 border-emerald-500/25 text-emerald-900 dark:text-emerald-200",
-            (isExpired || isCancelled) && "bg-rose-500/10 border-rose-500/25 text-rose-900 dark:text-rose-200",
+            "flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-xs transition-colors",
+            isPendingStatus && "border-warning/40 bg-warning/5 text-foreground",
+            isPaid && "border-success/40 bg-success/5 text-foreground",
+            (isExpired || isCancelled) && "border-destructive/40 bg-destructive/5 text-foreground",
           )}
         >
           <div className="flex items-center gap-2 font-medium">
             {isPaid ? (
-              <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="size-4 shrink-0 text-success" />
             ) : isPendingStatus ? (
-              <Clock3 className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <Clock3 className="size-4 shrink-0 text-warning" />
             ) : (
-              <Ban className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <Ban className="size-4 shrink-0 text-destructive" />
             )}
             <span>
               {isPaid
@@ -613,7 +610,7 @@ function PayPage() {
           </div>
 
           {isPendingStatus && (
-            <div className="flex items-center gap-1.5 font-mono font-bold text-amber-700 dark:text-amber-300">
+            <div className="flex items-center gap-2 nums font-mono font-bold text-warning">
               <Clock className="size-3.5" />
               <span>{countdown(data.expiresAt, now)}</span>
             </div>
@@ -627,9 +624,9 @@ function PayPage() {
             {/* ── LEFT COLUMN (2 Cols): ORDER SUMMARY ── */}
             <div className="md:col-span-2 space-y-4">
               {/* Merchant & Order Details Card */}
-              <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-2xs">
+              <div className="rounded-lg border border-border bg-card p-5 space-y-4 ">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
+                  <span className="flex size-11 items-center justify-center rounded-md bg-primary/10 text-primary-strong border border-primary/20 shrink-0">
                     <Store className="size-5" />
                   </span>
                   <div className="min-w-0">
@@ -643,8 +640,8 @@ function PayPage() {
                 </div>
 
                 {/* Instructions / Order Notes */}
-                <div className="rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
-                  <span className="font-semibold text-foreground block mb-0.5">Petunjuk Pembayaran:</span>
+                <div className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground space-y-1">
+                  <span className="font-semibold text-foreground block mb-1">Petunjuk Pembayaran:</span>
                   <p className="leading-relaxed">
                     {branding?.paymentDescription || data.description || "Transfer tepat sesuai total nominal yang tertera agar pembayaran terverifikasi otomatis."}
                   </p>
@@ -657,21 +654,21 @@ function PayPage() {
 
                 {/* Breakdown List (DealTech Summary Style) */}
                 <div className="space-y-2 text-xs pt-1">
-                  <div className="flex justify-between py-1.5 border-b border-dashed border-border/80 text-muted-foreground">
+                  <div className="flex justify-between py-2 border-b border-dashed border-border/80 text-muted-foreground">
                     <span>Nominal Dasar</span>
-                    <span className="font-mono font-semibold text-foreground">{formatIDR(data.amountBase)}</span>
+                    <span className="nums font-mono font-semibold text-foreground">{formatIDR(data.amountBase)}</span>
                   </div>
 
                   {data.uniqueCode > 0 && (
-                    <div className="flex justify-between py-1.5 border-b border-dashed border-border/80 text-muted-foreground">
+                    <div className="flex justify-between py-2 border-b border-dashed border-border/80 text-muted-foreground">
                       <span>Kode Unik Verifikasi</span>
-                      <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">+{formatIDR(data.uniqueCode)}</span>
+                      <span className="nums font-mono font-semibold text-primary-strong">+{formatIDR(data.uniqueCode)}</span>
                     </div>
                   )}
 
-                  <div className="flex justify-between py-1.5 border-b border-dashed border-border/80 text-muted-foreground">
+                  <div className="flex justify-between py-2 border-b border-dashed border-border/80 text-muted-foreground">
                     <span>No. Referensi</span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-foreground">{data.invoiceRef}</span>
                       <button
                         type="button"
@@ -680,7 +677,7 @@ function PayPage() {
                         title="Salin Referensi"
                       >
                         {copiedField === "invoiceRef" ? (
-                          <CheckCheck className="size-3.5 text-emerald-500" />
+                          <CheckCheck className="size-3.5 text-success" />
                         ) : (
                           <Copy className="size-3.5" />
                         )}
@@ -689,24 +686,24 @@ function PayPage() {
                   </div>
 
                   {data.customerName && (
-                    <div className="flex justify-between py-1.5 border-b border-dashed border-border/80 text-muted-foreground">
+                    <div className="flex justify-between py-2 border-b border-dashed border-border/80 text-muted-foreground">
                       <span>Nama Pembeli</span>
                       <span className="font-semibold text-foreground">{data.customerName}</span>
                     </div>
                   )}
 
                   {/* Total Tagihan Pas */}
-                  <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-3.5 mt-2 space-y-1">
-                    <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                  <div className="rounded-md border border-primary/25 bg-primary/5 p-4 mt-2 space-y-1">
+                    <div className="flex justify-between items-center text-[11px] font-bold uppercase tracking-wider text-primary-strong">
                       <span>Total Harus Ditransfer</span>
                       <button
                         type="button"
                         onClick={() => handleCopy(String(data.amountFinal), "Nominal Transfer", "totalAmount")}
-                        className="inline-flex items-center gap-1 rounded bg-background/80 hover:bg-background px-2 py-0.5 text-[10px] text-foreground font-mono transition-all shadow-2xs"
+                        className="inline-flex items-center gap-1 rounded bg-background/80 hover:bg-background px-2 py-1 text-[10px] text-foreground font-mono transition-all "
                       >
                         {copiedField === "totalAmount" ? (
                           <>
-                            <CheckCheck className="size-3 text-emerald-600" />
+                            <CheckCheck className="size-3 text-success" />
                             <span>Tersalin</span>
                           </>
                         ) : (
@@ -718,7 +715,7 @@ function PayPage() {
                       </button>
                     </div>
                     <p
-                      className="font-display text-2xl font-black"
+                      className="nums font-display text-2xl font-extrabold"
                       style={branding?.brandColor ? { color: branding.brandColor } : undefined}
                     >
                       {formatIDR(data.amountFinal)}
@@ -735,7 +732,7 @@ function PayPage() {
                     type="button"
                     onClick={handleCancelInvoice}
                     disabled={isCancelling || isCheckingManual}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 transition-colors py-1 disabled:opacity-50"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-destructive hover:underline transition-colors py-1 disabled:opacity-50"
                   >
                     <Ban className="size-3.5" />
                     <span>{isCancelling ? "Membatalkan..." : "Batalkan Transaksi (Batal QRIS)"}</span>
@@ -744,15 +741,15 @@ function PayPage() {
               </div>
 
               {/* Supported Payment Channels Grid */}
-              <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5 shadow-2xs">
+              <div className="rounded-lg border border-border bg-card p-4 space-y-3 ">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block text-center">
                   Bisa Dibayar Melalui
                 </span>
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   {SUPPORTED_CHANNELS.map((channel) => (
                     <span
                       key={channel.name}
-                      className="rounded-lg border border-border bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-foreground"
+                      className="rounded-lg border border-border bg-muted/40 px-2 py-1 text-[10px] font-medium text-foreground"
                     >
                       {channel.name}
                     </span>
@@ -763,11 +760,11 @@ function PayPage() {
 
             {/* ── RIGHT COLUMN (3 Cols): QRIS DISPLAY & ACTIONS ── */}
             <div className="md:col-span-3 space-y-4">
-              <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-5 shadow-2xs">
+              <div className="rounded-lg border border-border bg-card p-5 sm:p-6 space-y-5 ">
                 {/* Method Header (DealTech style) */}
-                <div className="flex items-center justify-between border-b border-dashed border-border pb-3.5">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <div className="flex items-center justify-between border-b border-dashed border-border pb-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary-strong border border-primary/20">
                       <QrCode className="size-4" />
                     </span>
                     <div>
@@ -779,30 +776,30 @@ function PayPage() {
                       </strong>
                     </div>
                   </div>
-                  <span className="rounded-md bg-emerald-500/15 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="rounded-md bg-primary/10 border border-primary/25 px-2 py-1 text-[10px] font-mono font-bold text-primary-strong">
                     REALTIME 24/7
                   </span>
                 </div>
 
                 {/* Indonesian Standard QRIS Frame */}
-                <div className="mx-auto w-full max-w-[320px] rounded-2xl border border-border bg-white p-4 shadow-sm text-slate-950">
+                <div className="mx-auto w-full max-w-[320px] rounded-lg border border-border bg-white p-4 shadow-sm text-slate-950">
                   {/* Top National QRIS Header */}
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
-                    <div className="flex items-center gap-1.5 font-bold text-xs">
-                      <span className="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase">
+                    <div className="flex items-center gap-2 font-bold text-xs">
+                      <span className="bg-rose-600 text-white px-2 py-1 rounded text-[10px] font-extrabold uppercase">
                         QRIS
                       </span>
                       <span className="text-[9px] text-slate-600 font-semibold uppercase">
                         Pembayaran Nasional
                       </span>
                     </div>
-                    <span className="text-[8px] font-black uppercase tracking-wider bg-slate-900 text-white px-1.5 py-0.5 rounded">
+                    <span className="text-[8px] font-black uppercase tracking-wider bg-slate-900 text-white px-2 py-1 rounded">
                       GPN
                     </span>
                   </div>
 
                   {/* QR Image Render with Clean High-Contrast Frame */}
-                  <div className="relative flex justify-center py-2 overflow-hidden rounded-xl bg-white">
+                  <div className="relative flex justify-center py-2 overflow-hidden rounded-md bg-white">
                     <QrisImage
                       payload={data.qrPayload}
                       size={240}
@@ -811,7 +808,7 @@ function PayPage() {
                   </div>
 
                   {/* Footer Card Info */}
-                  <div className="border-t border-slate-200 pt-2 text-center space-y-0.5">
+                  <div className="border-t border-slate-200 pt-2 text-center space-y-1">
                     <p className="font-bold text-xs text-slate-900 uppercase truncate">
                       {data.storeName}
                     </p>
@@ -824,19 +821,19 @@ function PayPage() {
                 </div>
 
                 {/* Primary Action Buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Button
                     onClick={handleDownloadQr}
                     variant="outline"
-                    className="rounded-xl border-border hover:bg-accent font-semibold text-xs py-5"
+                    className="rounded-md border-border hover:bg-accent font-semibold text-xs py-5"
                   >
-                    <Download className="size-4 mr-2 text-emerald-600 dark:text-emerald-400" />
+                    <Download className="size-4 mr-2 text-primary-strong" />
                     Unduh Gambar QRIS
                   </Button>
 
                   <Button
                     onClick={() => handleCopy(String(data.amountFinal), "Nominal Transfer", "nominalBtn")}
-                    className="rounded-xl text-white font-semibold text-xs py-5 transition-opacity hover:opacity-90"
+                    className="rounded-md text-white font-semibold text-xs py-5 transition-opacity hover:opacity-90"
                     style={{ backgroundColor: branding?.brandColor || "#10B981" }}
                   >
                     <Copy className="size-4 mr-2" />
@@ -845,15 +842,14 @@ function PayPage() {
                 </div>
 
                 {/* Instant Status Verification Ping */}
-                <div className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-2">
+                <div className="rounded-md border border-border bg-muted/40 p-4 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className="relative flex size-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full size-2 bg-emerald-500" />
+                        <span className="relative inline-flex rounded-full size-2 bg-warning" />
                       </span>
                       <span className="text-muted-foreground text-[11px] font-medium">
-                        Pemantau mutasi aktif otomatis (<span className="font-mono text-emerald-600 dark:text-emerald-400">anti-delay</span>)
+                        Pemantau mutasi aktif otomatis (<span className="font-mono text-primary-strong">anti-delay</span>)
                       </span>
                     </div>
                   </div>
@@ -864,25 +860,25 @@ function PayPage() {
                     variant="outline"
                     className="w-full rounded-lg border-border/80 bg-background hover:bg-accent text-xs font-semibold py-4"
                   >
-                    <RefreshCw className={cn("size-3.5 mr-2", isCheckingManual && "animate-spin text-emerald-600")} />
+                    <RefreshCw className={cn("size-3.5 mr-2", isCheckingManual && "animate-spin text-primary-strong")} />
                     {isCheckingManual ? "Sedang Memeriksa Mutasi..." : "Sudah Transfer? Periksa Status Sekarang"}
                   </Button>
                 </div>
 
                 {/* Payment Instructions Accordion */}
                 <div className="space-y-2 pt-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Wallet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                    <Wallet className="size-3.5 text-primary-strong" />
                     <span>Petunjuk Cara Pembayaran</span>
                   </div>
 
-                  <Accordion type="single" collapsible className="w-full space-y-1.5 text-xs">
-                    <AccordionItem value="bca" className="border border-border rounded-xl px-3 bg-muted/20">
-                      <AccordionTrigger className="font-semibold text-xs py-2.5 hover:no-underline">
+                  <Accordion type="single" collapsible className="w-full space-y-2 text-xs">
+                    <AccordionItem value="bca" className="border border-border rounded-md px-3 bg-muted/20">
+                      <AccordionTrigger className="font-semibold text-xs py-3 hover:no-underline">
                         BCA Mobile / myBCA
                       </AccordionTrigger>
                       <AccordionContent className="text-muted-foreground space-y-1 pb-3 leading-relaxed">
-                        <ol className="list-decimal pl-4 space-y-0.5">
+                        <ol className="list-decimal pl-4 space-y-1">
                           <li>Buka aplikasi <strong>BCA Mobile</strong> atau <strong>myBCA</strong>.</li>
                           <li>Pilih menu <strong>QRIS</strong> di layar utama.</li>
                           <li>Arahkan kamera ke kode QR atau klik ikon <strong>Galeri</strong> untuk memilih gambar yang telah diunduh.</li>
@@ -892,12 +888,12 @@ function PayPage() {
                       </AccordionContent>
                     </AccordionItem>
 
-                    <AccordionItem value="livin" className="border border-border rounded-xl px-3 bg-muted/20">
-                      <AccordionTrigger className="font-semibold text-xs py-2.5 hover:no-underline">
+                    <AccordionItem value="livin" className="border border-border rounded-md px-3 bg-muted/20">
+                      <AccordionTrigger className="font-semibold text-xs py-3 hover:no-underline">
                         Livin' by Mandiri
                       </AccordionTrigger>
                       <AccordionContent className="text-muted-foreground space-y-1 pb-3 leading-relaxed">
-                        <ol className="list-decimal pl-4 space-y-0.5">
+                        <ol className="list-decimal pl-4 space-y-1">
                           <li>Buka aplikasi <strong>Livin' by Mandiri</strong>.</li>
                           <li>Tap tombol <strong>QR Bayar</strong> di navigasi bawah.</li>
                           <li>Scan QR atau pilih gambar dari galeri HP.</li>
@@ -906,12 +902,12 @@ function PayPage() {
                       </AccordionContent>
                     </AccordionItem>
 
-                    <AccordionItem value="dana" className="border border-border rounded-xl px-3 bg-muted/20">
-                      <AccordionTrigger className="font-semibold text-xs py-2.5 hover:no-underline">
+                    <AccordionItem value="dana" className="border border-border rounded-md px-3 bg-muted/20">
+                      <AccordionTrigger className="font-semibold text-xs py-3 hover:no-underline">
                         DANA / GoPay / ShopeePay / OVO
                       </AccordionTrigger>
                       <AccordionContent className="text-muted-foreground space-y-1 pb-3 leading-relaxed">
-                        <ol className="list-decimal pl-4 space-y-0.5">
+                        <ol className="list-decimal pl-4 space-y-1">
                           <li>Buka aplikasi e-wallet pilihan Anda.</li>
                           <li>Pilih menu <strong>Bayar / Pay / Scan QRIS</strong>.</li>
                           <li>Scan QRIS langsung atau unggah tangkapan layar dari galeri.</li>
@@ -927,8 +923,8 @@ function PayPage() {
           </div>
         ) : (
           /* ── EXPIRED OR CANCELLED STATE ── */
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-8 text-center text-foreground space-y-4">
-            <Ban className="mx-auto size-14 text-rose-500 stroke-[2]" />
+          <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-8 text-center text-foreground space-y-4">
+            <Ban className="mx-auto size-14 text-destructive stroke-[2]" />
             <h2 className="font-display text-2xl font-bold">
               {statusLabel(data.status)}
             </h2>
@@ -937,21 +933,21 @@ function PayPage() {
                 ? "Transaksi pembayaran QRIS ini telah dibatalkan. Tagihan tidak lagi aktif dan tidak dapat dibayar."
                 : "Batas waktu pembayaran untuk invoice ini telah berakhir. Silakan hubungi merchant untuk meminta tautan pembayaran baru."}
             </p>
-            <Button asChild className="rounded-xl bg-background hover:bg-muted text-foreground border border-border font-semibold text-xs py-5">
+            <Button asChild className="rounded-md bg-background hover:bg-muted text-foreground border border-border font-semibold text-xs py-5">
               <Link to="/">Kembali ke Beranda</Link>
             </Button>
           </div>
         )}
 
         {/* Footer Security Note & Support Contact */}
-        <footer className="text-center text-[11px] text-slate-500 dark:text-slate-400 space-y-1 pt-4">
+        <footer className="text-center text-[11px] text-muted-foreground space-y-1 pt-4">
           {branding?.supportContact && (
-            <p className="font-medium text-slate-600 dark:text-slate-300">
+            <p className="font-medium text-foreground">
               {branding.supportContact}
             </p>
           )}
-          <div className="flex items-center justify-center gap-1.5">
-            <ShieldCheck className="size-3.5 text-emerald-500" />
+          <div className="flex items-center justify-center gap-2">
+            <ShieldCheck className="size-3.5 text-success" />
             <span>{branding?.footerText || "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY"}</span>
           </div>
         </footer>

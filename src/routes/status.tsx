@@ -39,6 +39,7 @@ function PublicStatusPage() {
   const {
     data: statusData,
     isLoading,
+    isError,
     isRefetching,
     refetch,
   } = useQuery({
@@ -90,31 +91,48 @@ function PublicStatusPage() {
           detik. Belum ada data riwayat, jadi tidak ada angka uptime atau grafik masa lalu di sini.
         </p>
 
-        <div className="mt-6 border-y border-border py-5">
+        {isError && !statusData ? (
+          <div role="alert" className="mt-6 rounded-lg border border-destructive/40 bg-destructive/5 p-4">
+            <p className="text-sm font-semibold text-destructive">Hasil pengecekan gagal dimuat.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Periksa koneksi kamu, lalu coba lagi. Halaman ini juga mencoba lagi tiap 30 detik.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-3 h-9 rounded-md text-sm">
+              Coba lagi
+            </Button>
+          </div>
+        ) : null}
+
+        <div className="mt-6 border-y border-border py-5" aria-busy={isLoading}>
           {isLoading ? (
-            <Skeleton className="h-6 w-64" />
+            <>
+              <span className="sr-only">Memuat status layanan…</span>
+              <Skeleton className="h-6 w-64" />
+            </>
           ) : (
             <p className="text-lg font-semibold">
               {statusData?.statusHeadline ?? "Hasil pengecekan belum tersedia"}
             </p>
           )}
-          <p className="mt-1 text-sm text-muted-foreground">{statusData?.statusDescription}</p>
+          {statusData?.statusDescription ? (
+            <p className="mt-1 text-sm text-muted-foreground">{statusData.statusDescription}</p>
+          ) : null}
           <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-muted-foreground">Pengecekan terakhir</dt>
-              <dd className="mt-0.5 font-medium">
+              <dd className="nums mt-1 font-medium">
                 {statusData ? formatDateTime(statusData.timestamp) : "-"}
               </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Rata-rata waktu respon yang diukur</dt>
-              <dd className="mt-0.5 font-medium">
+              <dd className="nums mt-1 font-medium">
                 {isLoading ? "-" : averageLatencyMs === null ? "Tidak diukur" : `${averageLatencyMs} ms`}
               </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">Gangguan yang tercatat</dt>
-              <dd className="mt-0.5 font-medium">
+              <dd className="nums mt-1 font-medium">
                 {isLoading ? "-" : (statusData?.activeIncidents.length ?? 0)}
               </dd>
             </div>
@@ -135,6 +153,13 @@ function PublicStatusPage() {
                     <Skeleton className="mt-2 h-4 w-72" />
                   </li>
                 ))
+              : (statusData?.services.length ?? 0) === 0 ? (
+                  <li className="py-4 text-sm text-muted-foreground">
+                    {isError
+                      ? "Daftar komponen belum bisa dimuat."
+                      : "Belum ada komponen yang dicek."}
+                  </li>
+                )
               : (statusData?.services ?? []).map((service) => (
                   <li
                     key={service.id}
@@ -142,7 +167,7 @@ function PublicStatusPage() {
                   >
                     <div>
                       <p className="text-sm font-semibold">{service.name}</p>
-                      <p className="mt-0.5 text-sm text-muted-foreground">{service.description}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
                     </div>
                     <div className="shrink-0 text-sm sm:text-right">
                       <p
@@ -151,13 +176,15 @@ function PublicStatusPage() {
                           service.status === "OPERATIONAL"
                             ? "text-success"
                             : service.status === "MAINTENANCE"
-                              ? "text-primary"
-                              : "text-destructive",
+                              ? "text-primary-strong"
+                              : service.status === "MAJOR_OUTAGE"
+                                ? "text-destructive"
+                                : "text-warning",
                         )}
                       >
                         {STATUS_LABEL[service.status]}
                       </p>
-                      <p className="mt-0.5 text-muted-foreground">
+                      <p className="nums mt-1 text-muted-foreground">
                         {service.responseLatencyMs === null
                           ? "Waktu respon tidak diukur"
                           : `${service.responseLatencyMs} ms`}
@@ -170,9 +197,10 @@ function PublicStatusPage() {
 
         <section className="mt-10">
           <h2 className="text-lg font-semibold">Riwayat</h2>
-          {(statusData?.activeIncidents.length ?? 0) === 0 &&
-            (statusData?.scheduledMaintenances.length ?? 0) === 0 &&
-            (statusData?.resolvedIncidents.length ?? 0) === 0 && (
+          {statusData &&
+            statusData.activeIncidents.length === 0 &&
+            statusData.scheduledMaintenances.length === 0 &&
+            statusData.resolvedIncidents.length === 0 && (
               <p className="mt-2 text-sm text-muted-foreground">Belum ada data riwayat.</p>
             )}
 
@@ -181,7 +209,7 @@ function PublicStatusPage() {
               {(statusData?.activeIncidents ?? []).map((inc) => (
                 <li key={inc.id} className="py-4">
                   <p className="text-sm font-semibold">{inc.title}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     {inc.serviceName} — sejak {formatDateTime(inc.createdAt)}
                   </p>
                   {inc.updates.map((upd) => (
@@ -201,7 +229,7 @@ function PublicStatusPage() {
                   <p className="text-sm font-semibold">
                     {maint.title} ({maint.serviceName})
                   </p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{maint.description}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{maint.description}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Jadwal: {formatDateTime(maint.scheduledStart)} sampai{" "}
                     {formatDateTime(maint.scheduledEnd)}
@@ -216,7 +244,7 @@ function PublicStatusPage() {
               {(statusData?.resolvedIncidents ?? []).map((inc) => (
                 <li key={inc.id} className="py-4">
                   <p className="text-sm font-semibold">{inc.title}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Selesai: {formatDateTime(inc.resolvedAt)}
                   </p>
                   {inc.updates.map((upd) => (
@@ -232,11 +260,11 @@ function PublicStatusPage() {
 
         <footer className="mt-12 border-t border-border pt-5 text-sm text-muted-foreground">
           FALYZX GATEWAY ·{" "}
-          <Link to="/docs" className="text-primary underline underline-offset-4">
+          <Link to="/docs" className="text-primary-strong underline underline-offset-4">
             Dokumentasi API
           </Link>{" "}
           ·{" "}
-          <Link to="/android" className="text-primary underline underline-offset-4">
+          <Link to="/android" className="text-primary-strong underline underline-offset-4">
             Aplikasi Android
           </Link>
         </footer>
