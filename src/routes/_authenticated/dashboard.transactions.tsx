@@ -64,7 +64,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
   head: () => ({
     meta: [
-      { title: "Manajemen Transaksi — FALYZX GATEWAY" },
+      { title: "Transaksi — FALYZX GATEWAY" },
       { name: "description", content: "Daftar tagihan invoice, pencarian, dan rekonsiliasi mutasi pembayaran." },
     ],
   }),
@@ -78,27 +78,27 @@ function getStatusBadge(status: string) {
   if (status === "PAID") {
     return {
       label: "Lunas",
-      className: "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-medium",
+      className: "border-success/30 text-success  bg-success/10 font-medium",
       icon: CheckCircle2,
     };
   }
   if (status === "PENDING") {
     return {
       label: "Menunggu",
-      className: "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-medium",
+      className: "border-warning/30 text-warning  bg-warning/10 font-medium",
       icon: Clock,
     };
   }
   if (status === "CANCELLED") {
     return {
       label: "Dibatalkan",
-      className: "border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-500/10 font-medium",
+      className: "border-destructive/30 text-destructive  bg-destructive/10 font-medium",
       icon: Ban,
     };
   }
   return {
     label: "Kedaluwarsa",
-    className: "border-slate-300 dark:border-slate-700 text-slate-500 bg-slate-100 dark:bg-slate-800 font-medium",
+    className: "border-border  text-muted-foreground bg-muted  font-medium",
     icon: XCircle,
   };
 }
@@ -307,11 +307,11 @@ function TransactionsPage() {
       {/* Page Title & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Manajemen Transaksi
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
+            Transaksi
           </h1>
-          <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Daftar seluruh tagihan, filter tanggal, rekonsiliasi mutasi, dan ekspor laporan.
+          <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
+            Semua tagihan toko kamu. Ketuk satu baris untuk lihat detailnya.
           </p>
         </div>
 
@@ -321,7 +321,7 @@ function TransactionsPage() {
             size="sm"
             onClick={handleExportCsv}
             disabled={filteredInvoices.length === 0}
-            className="text-xs h-9 gap-1.5 border-slate-200 dark:border-slate-800"
+            className="text-xs h-9 gap-1.5 border-border "
           >
             <Download className="size-3.5" />
             <span>Ekspor CSV</span>
@@ -330,7 +330,7 @@ function TransactionsPage() {
       </div>
 
       {/* Main Tabs: Invoices vs Notification Logs */}
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+      <div className="flex items-center justify-between border-b border-border ">
         <div className="flex gap-4">
           <button
             type="button"
@@ -338,12 +338,12 @@ function TransactionsPage() {
             className={cn(
               "pb-3 text-xs sm:text-sm font-medium transition-colors border-b-2 -mb-px flex items-center gap-1.5",
               activeTab === "invoices"
-                ? "border-emerald-600 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400 font-semibold"
-                : "border-transparent text-slate-500 hover:text-slate-900",
+                ? "border-primary text-primary-strong font-semibold"
+                : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             <Receipt className="size-4" />
-            <span>Tagihan Invoice ({invoices.data?.length ?? 0})</span>
+            <span>Tagihan ({invoices.data?.length ?? 0})</span>
           </button>
 
           <button
@@ -352,12 +352,12 @@ function TransactionsPage() {
             className={cn(
               "pb-3 text-xs sm:text-sm font-medium transition-colors border-b-2 -mb-px flex items-center gap-1.5",
               activeTab === "notifications"
-                ? "border-emerald-600 text-emerald-600 dark:border-emerald-400 dark:text-emerald-400 font-semibold"
-                : "border-transparent text-slate-500 hover:text-slate-900",
+                ? "border-primary text-primary-strong font-semibold"
+                : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             <Clock className="size-4" />
-            <span>Log Notifikasi Bank/E-Wallet ({events.data?.length ?? 0})</span>
+            <span>Log notifikasi ({events.data?.length ?? 0})</span>
           </button>
         </div>
       </div>
@@ -365,21 +365,21 @@ function TransactionsPage() {
       {activeTab === "invoices" ? (
         <div className="space-y-4">
           {/* Search & Filter Toolbar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-card  p-3 rounded-xl border border-border  shadow-xs">
             {/* Search Input */}
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari Ref, Pelanggan, Keterangan, Nominal..."
-                className="pl-9 h-8.5 text-xs bg-slate-50/60 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+                className="pl-9 h-8.5 text-xs bg-muted/60  border-border "
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -389,17 +389,17 @@ function TransactionsPage() {
             {/* Filter Buttons */}
             <div className="flex flex-wrap items-center gap-2">
               {/* Date Filter */}
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg">
+              <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none bg-muted p-0.5 rounded-lg">
                 {(["ALL", "TODAY", "7D", "30D"] as const).map((df) => (
                   <button
                     key={df}
                     type="button"
                     onClick={() => setDateFilter(df)}
                     className={cn(
-                      "px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
+                      "whitespace-nowrap px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
                       dateFilter === df
-                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200",
+                        ? "bg-card  text-foreground  shadow-xs font-semibold"
+                        : "text-muted-foreground hover:text-foreground ",
                     )}
                   >
                     {df === "ALL" ? "Semua Waktu" : df === "TODAY" ? "Hari Ini" : df === "7D" ? "7 Hari" : "30 Hari"}
@@ -408,17 +408,17 @@ function TransactionsPage() {
               </div>
 
               {/* Status Tabs */}
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-0.5 rounded-lg">
+              <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none bg-muted p-0.5 rounded-lg">
                 {STATUS_FILTERS.map((sf) => (
                   <button
                     key={sf}
                     type="button"
                     onClick={() => setStatusFilter(sf)}
                     className={cn(
-                      "px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
+                      "whitespace-nowrap px-2 py-1 text-[11px] font-medium rounded-md transition-colors",
                       statusFilter === sf
-                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200",
+                        ? "bg-card  text-foreground  shadow-xs font-semibold"
+                        : "text-muted-foreground hover:text-foreground ",
                     )}
                   >
                     {sf === "ALL" ? "Semua Status" : statusLabel(sf)}
@@ -429,74 +429,114 @@ function TransactionsPage() {
           </div>
 
           {/* Transactions Table Container */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+          <Card className="border-border  bg-card  shadow-xs overflow-hidden">
             <CardContent className="p-0">
               {invoices.isPending ? (
-                <div className="p-6 space-y-3">
+                <div className="p-6 space-y-3" role="status" aria-label="Memuat transaksi">
                   {[1, 2, 3, 4, 5].map((i) => (
                     <Skeleton key={i} className="h-10 w-full rounded-lg" />
                   ))}
                 </div>
+              ) : invoices.isError ? (
+                <div className="p-8 text-center" role="alert">
+                  <p className="text-sm font-semibold">Transaksi gagal dimuat</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {invoices.error instanceof Error ? invoices.error.message : "Coba lagi sebentar lagi."}
+                  </p>
+                  <Button size="sm" variant="outline" className="mt-3" onClick={() => void invoices.refetch()}>
+                    Coba lagi
+                  </Button>
+                </div>
               ) : filteredInvoices.length === 0 ? (
-                <div className="p-12 text-center text-slate-500">
-                  <Receipt className="size-8 stroke-[1.5] mx-auto mb-2 text-slate-400" />
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <div className="p-12 text-center text-muted-foreground">
+                  <Receipt className="size-8 stroke-[1.5] mx-auto mb-2 text-muted-foreground" />
+                  <p className="text-xs font-semibold text-foreground ">
                     Tidak ada transaksi ditemukan
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     {searchQuery
-                      ? "Coba sesuaikan kata kunci pencarian atau filter yang Anda pilih."
+                      ? "Coba ubah kata kunci atau filter yang kamu pilih."
                       : "Belum ada transaksi pada kriteria filter ini."}
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <>
+                <ul className="divide-y divide-border md:hidden">
+                  {paginatedInvoices.map((inv) => {
+                    const badge = getStatusBadge(inv.status);
+                    return (
+                      <li key={inv.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedInvoice(inv)}
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">
+                              {inv.customerName || inv.description || inv.invoiceRef}
+                            </span>
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                              <span className="font-mono">{inv.invoiceRef}</span> · {formatDateTime(inv.createdAt)}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="block text-sm font-semibold nums">{formatIDR(inv.amountFinal)}</span>
+                            <span className={cn("mt-0.5 inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-medium", badge.className)}>
+                              {badge.label}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="hidden overflow-x-auto md:block">
                   <Table>
-                    <TableHeader className="bg-slate-50/75 dark:bg-slate-800/50">
-                      <TableRow className="border-b border-slate-200/80 dark:border-slate-800">
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Invoice Ref</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Pelanggan / Keterangan</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Nominal Pokok</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Kode Unik</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Total Tagihan</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Status</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300">Waktu Dibuat</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-600 dark:text-slate-300 text-right">Aksi</TableHead>
+                    <TableHeader className="bg-muted/75 ">
+                      <TableRow className="border-b border-border ">
+                        <TableHead className="text-xs font-semibold text-muted-foreground ">Invoice Ref</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground ">Pelanggan / Keterangan</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Nominal Pokok</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Kode Unik</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Total Tagihan</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground ">Status</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground ">Waktu Dibuat</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
-                    <TableBody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                    <TableBody className="divide-y divide-border ">
                       {paginatedInvoices.map((inv) => {
                         const badge = getStatusBadge(inv.status);
                         const StatusIcon = badge.icon;
                         return (
                           <TableRow
                             key={inv.id}
-                            className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors"
+                            className="hover:bg-muted/60  transition-colors"
                           >
-                            <TableCell className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                            <TableCell className="font-mono text-xs font-semibold text-foreground ">
                               {inv.invoiceRef}
                             </TableCell>
 
-                            <TableCell className="text-xs text-slate-600 dark:text-slate-300 max-w-xs truncate">
+                            <TableCell className="text-xs text-muted-foreground  max-w-xs truncate">
                               <div>
-                                <span className="font-medium text-slate-900 dark:text-slate-100">
+                                <span className="font-medium text-foreground ">
                                   {inv.customerName || "—"}
                                 </span>
                                 {inv.description && (
-                                  <p className="text-[11px] text-slate-400 truncate">{inv.description}</p>
+                                  <p className="text-[11px] text-muted-foreground truncate">{inv.description}</p>
                                 )}
                               </div>
                             </TableCell>
 
-                            <TableCell className="text-xs text-right font-mono text-slate-600 dark:text-slate-400">
+                            <TableCell className="text-xs text-right nums text-muted-foreground ">
                               {formatIDR(inv.amountBase)}
                             </TableCell>
 
-                            <TableCell className="text-xs text-right font-mono text-slate-500">
+                            <TableCell className="text-xs text-right nums text-muted-foreground">
                               +{inv.uniqueCode}
                             </TableCell>
 
-                            <TableCell className="text-xs text-right font-mono font-bold text-slate-900 dark:text-white">
+                            <TableCell className="text-xs text-right nums font-bold text-foreground ">
                               {formatIDR(inv.amountFinal)}
                             </TableCell>
 
@@ -510,7 +550,7 @@ function TransactionsPage() {
                               </Badge>
                             </TableCell>
 
-                            <TableCell className="text-[11px] text-slate-500 whitespace-nowrap">
+                            <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
                               {formatDateTime(inv.createdAt)}
                             </TableCell>
 
@@ -519,7 +559,7 @@ function TransactionsPage() {
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => setSelectedInvoice(inv)}
-                                className="h-7 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 gap-1 px-2"
+                                className="h-7 text-xs font-medium text-muted-foreground  hover:text-foreground gap-1 px-2"
                               >
                                 <Eye className="size-3" />
                                 <span>Detail</span>
@@ -531,11 +571,12 @@ function TransactionsPage() {
                     </TableBody>
                   </Table>
                 </div>
+                </>
               )}
 
               {/* Pagination Controls */}
               {filteredInvoices.length > 0 && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 dark:border-slate-800/80 text-xs text-slate-500">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-border  text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <span>
                       Menampilkan {(currentPage - 1) * pageSize + 1}–
@@ -544,7 +585,7 @@ function TransactionsPage() {
                     <select
                       value={pageSize}
                       onChange={(e) => setPageSize(Number(e.target.value))}
-                      className="bg-transparent border border-slate-200 dark:border-slate-800 rounded px-1.5 py-0.5 text-xs text-slate-700 dark:text-slate-300"
+                      className="bg-transparent border border-border  rounded px-1.5 py-0.5 text-xs text-foreground "
                     >
                       <option value={10}>10 / hal</option>
                       <option value={15}>15 / hal</option>
@@ -564,7 +605,7 @@ function TransactionsPage() {
                       <ChevronLeft className="size-3.5" />
                       <span className="sr-only">Sebelumnya</span>
                     </Button>
-                    <span className="px-2 text-slate-600 dark:text-slate-400 font-medium">
+                    <span className="px-2 text-muted-foreground  font-medium">
                       Halaman {currentPage} dari {totalPages}
                     </span>
                     <Button
@@ -585,13 +626,13 @@ function TransactionsPage() {
         </div>
       ) : (
         /* Log Notifikasi Bank / E-Wallet Tab */
-        <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800/80 p-4 sm:p-5">
+        <Card className="border-border  bg-card  shadow-xs">
+          <CardHeader className="flex flex-row items-center justify-between border-b border-border  p-4 sm:p-5">
             <div>
-              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
+              <CardTitle className="text-sm font-semibold text-foreground ">
                 Log Mutasi Masuk dari Forwarder
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-muted-foreground">
                 Pencatatan mentah sinyal notifikasi masuk dari aplikasi mobile dan perbankan.
               </CardDescription>
             </div>
@@ -600,7 +641,7 @@ function TransactionsPage() {
               size="sm"
               onClick={() => clearTestMutation.mutate()}
               disabled={clearTestMutation.isPending}
-              className="text-xs h-8 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 gap-1.5"
+              className="text-xs h-8 text-destructive  border-destructive/30  hover:bg-destructive/10 gap-1.5"
             >
               <Trash2 className="size-3.5" />
               <span>Bersihkan Notifikasi Tes</span>
@@ -608,22 +649,29 @@ function TransactionsPage() {
           </CardHeader>
           <CardContent className="p-0">
             {events.isPending ? (
-              <div className="p-4 space-y-2">
+              <div className="p-4 space-y-2" role="status" aria-label="Memuat log notifikasi">
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
+              </div>
+            ) : events.isError ? (
+              <div className="p-8 text-center" role="alert">
+                <p className="text-sm font-semibold">Log notifikasi gagal dimuat</p>
+                <Button size="sm" variant="outline" className="mt-3" onClick={() => void events.refetch()}>
+                  Coba lagi
+                </Button>
               </div>
             ) : (events.data ?? []).length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
-                Belum ada mutasi notifikasi yang tercatat.
+              <div className="p-8 text-center text-xs text-muted-foreground">
+                Belum ada notifikasi masuk. Notifikasi dari HP forwarder akan muncul di sini.
               </div>
             ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/60 max-h-[600px] overflow-y-auto">
+              <div className="divide-y divide-border  max-h-[600px] overflow-y-auto">
                 {(events.data ?? []).map((ev) => {
                   const isMatched = ev.matchResult === "MATCHED";
                   return (
                     <div
                       key={ev.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 text-xs"
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-muted/50  text-xs"
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2">
@@ -632,17 +680,17 @@ function TransactionsPage() {
                             className={cn(
                               "text-[10px] font-mono",
                               isMatched
-                                ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
-                                : "border-slate-300 dark:border-slate-700 text-slate-500",
+                                ? "border-success/30 text-success bg-success/10"
+                                : "border-border  text-muted-foreground",
                             )}
                           >
                             {ev.source || "Sistem"}
                           </Badge>
-                          <span className="font-semibold text-slate-900 dark:text-slate-100">
+                          <span className="font-semibold text-foreground ">
                             {ev.parsedAmount ? formatIDR(ev.parsedAmount) : "Nominal tidak terbaca"}
                           </span>
                         </div>
-                        <p className="text-slate-600 dark:text-slate-400 font-mono text-[11px] break-all">
+                        <p className="text-muted-foreground  font-mono text-[11px] break-all">
                           {ev.rawText}
                         </p>
                       </div>
@@ -652,13 +700,13 @@ function TransactionsPage() {
                           className={cn(
                             "inline-block text-[10px] font-medium px-2 py-0.5 rounded",
                             isMatched
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-500",
+                              ? "bg-success/10 text-success "
+                              : "bg-muted  text-muted-foreground",
                           )}
                         >
                           {ev.matchResult}
                         </span>
-                        <p className="text-[10px] text-slate-400 mt-0.5">{formatDateTime(ev.createdAt)}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">{formatDateTime(ev.createdAt)}</p>
                       </div>
                     </div>
                   );
@@ -672,14 +720,14 @@ function TransactionsPage() {
       {/* Transaction Detail Dialog */}
       <Dialog open={Boolean(selectedInvoice)} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
         {selectedInvoice && (
-          <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-lg">
-            <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-3">
+          <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-lg">
+            <DialogHeader className="border-b border-border  pb-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <DialogTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                  <DialogTitle className="text-base font-semibold text-foreground ">
                     Detail Transaksi
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-slate-500 font-mono mt-0.5">
+                  <DialogDescription className="text-xs text-muted-foreground font-mono mt-0.5">
                     {selectedInvoice.invoiceRef}
                   </DialogDescription>
                 </div>
@@ -698,73 +746,73 @@ function TransactionsPage() {
 
             <div className="space-y-4 py-2 text-xs">
               {/* Financial Breakdown Card */}
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-2">
-                <div className="flex justify-between text-slate-500">
+              <div className="p-3.5 rounded-lg bg-muted  border border-border  space-y-2">
+                <div className="flex justify-between text-muted-foreground">
                   <span>Nominal Pokok</span>
-                  <span className="font-mono text-slate-900 dark:text-slate-100">
+                  <span className="nums text-foreground ">
                     {formatIDR(selectedInvoice.amountBase)}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-500">
+                <div className="flex justify-between text-muted-foreground">
                   <span>Kode Verifikasi Unik</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="nums text-success ">
                     +{selectedInvoice.uniqueCode}
                   </span>
                 </div>
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex justify-between font-semibold text-slate-900 dark:text-white text-sm">
+                <div className="pt-2 border-t border-border  flex justify-between font-semibold text-foreground  text-sm">
                   <span>Total Tagihan Final</span>
-                  <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                  <span className="nums text-success ">
                     {formatIDR(selectedInvoice.amountFinal)}
                   </span>
                 </div>
               </div>
 
               {/* Customer & Order Metadata */}
-              <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-3 p-3 rounded-lg border border-border ">
                 <div>
-                  <span className="text-slate-400">Nama Pelanggan:</span>
-                  <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
+                  <span className="text-muted-foreground">Nama Pelanggan:</span>
+                  <p className="font-medium text-foreground  mt-0.5">
                     {selectedInvoice.customerName || "—"}
                   </p>
                 </div>
                 <div>
-                  <span className="text-slate-400">External ID:</span>
-                  <p className="font-mono font-medium text-slate-800 dark:text-slate-200 mt-0.5">
+                  <span className="text-muted-foreground">External ID:</span>
+                  <p className="font-mono font-medium text-foreground  mt-0.5">
                     {selectedInvoice.externalId || "—"}
                   </p>
                 </div>
                 <div className="col-span-2">
-                  <span className="text-slate-400">Keterangan:</span>
-                  <p className="text-slate-700 dark:text-slate-300 mt-0.5">
+                  <span className="text-muted-foreground">Keterangan:</span>
+                  <p className="text-foreground  mt-0.5">
                     {selectedInvoice.description || "—"}
                   </p>
                 </div>
               </div>
 
               {/* Timestamps & Payment Method */}
-              <div className="space-y-1.5 p-3 rounded-lg border border-slate-100 dark:border-slate-800">
+              <div className="space-y-1.5 p-3 rounded-lg border border-border ">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Waktu Pembuatan:</span>
-                  <span className="text-slate-700 dark:text-slate-300 font-mono">
+                  <span className="text-muted-foreground">Waktu Pembuatan:</span>
+                  <span className="text-foreground  nums">
                     {formatDateTime(selectedInvoice.createdAt)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Batas Kedaluwarsa:</span>
-                  <span className="text-slate-700 dark:text-slate-300 font-mono">
+                  <span className="text-muted-foreground">Batas Kedaluwarsa:</span>
+                  <span className="text-foreground  nums">
                     {formatDateTime(selectedInvoice.expiresAt)}
                   </span>
                 </div>
                 {selectedInvoice.paidAt && (
-                  <div className="flex justify-between pt-1 border-t border-slate-100 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <div className="flex justify-between pt-1 border-t border-border  text-success  font-medium">
                     <span>Waktu Lunas Terverifikasi:</span>
-                    <span className="font-mono">{formatDateTime(selectedInvoice.paidAt)}</span>
+                    <span className="nums">{formatDateTime(selectedInvoice.paidAt)}</span>
                   </div>
                 )}
                 {selectedInvoice.paidVia && (
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Kanal Mutasi:</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                    <span className="text-muted-foreground">Kanal Mutasi:</span>
+                    <span className="font-medium text-foreground ">
                       {selectedInvoice.paidVia}
                     </span>
                   </div>
@@ -773,12 +821,12 @@ function TransactionsPage() {
 
               {/* Public Pay Link */}
               <div className="space-y-1.5">
-                <span className="text-slate-500 font-medium">Tautan Pembayaran Pelanggan:</span>
+                <span className="text-muted-foreground font-medium">Tautan Pembayaran Pelanggan:</span>
                 <div className="flex items-center gap-2">
                   <Input
                     readOnly
                     value={`${window.location.origin}/pay/${selectedInvoice.invoiceRef}`}
-                    className="h-8 text-xs font-mono bg-slate-50 dark:bg-slate-950"
+                    className="h-8 text-xs font-mono bg-muted "
                   />
                   <Button
                     size="sm"
@@ -793,9 +841,9 @@ function TransactionsPage() {
                     }}
                     className="h-8 px-2.5 text-xs"
                   >
-                    {copiedLink ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                    {copiedLink ? <Check className="size-3 text-success" /> : <Copy className="size-3" />}
                   </Button>
-                  <Button size="sm" asChild className="h-8 px-2.5 bg-slate-900 text-white hover:bg-slate-800">
+                  <Button size="sm" asChild className="h-8 px-2.5 bg-primary text-primary-foreground hover:bg-primary/90">
                     <a
                       href={`/pay/${selectedInvoice.invoiceRef}`}
                       target="_blank"
@@ -809,7 +857,7 @@ function TransactionsPage() {
               </div>
             </div>
 
-            <DialogFooter className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-2">
+            <DialogFooter className="pt-2 border-t border-border  flex flex-col sm:flex-row gap-2">
               {selectedInvoice.status === "PENDING" && (
                 <>
                   <Button
@@ -817,7 +865,7 @@ function TransactionsPage() {
                     size="sm"
                     onClick={() => cancelMutation.mutate(selectedInvoice.id)}
                     disabled={cancelMutation.isPending}
-                    className="text-xs text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900/40 hover:bg-rose-50"
+                    className="text-xs text-destructive  border-destructive/30  hover:bg-destructive/10"
                   >
                     <Ban className="size-3.5 mr-1" />
                     <span>Batalkan Tagihan</span>
@@ -826,7 +874,7 @@ function TransactionsPage() {
                     size="sm"
                     onClick={() => markPaidMutation.mutate(selectedInvoice.id)}
                     disabled={markPaidMutation.isPending}
-                    className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                    className="text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium"
                   >
                     <CheckCircle2 className="size-3.5 mr-1" />
                     <span>Tandai Lunas Manual</span>

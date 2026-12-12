@@ -70,7 +70,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/telegram")({
   head: () => ({
     meta: [
-      { title: "Integrasi Bot Telegram — FALYZX GATEWAY" },
+      { title: "Bot Telegram — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -100,6 +100,7 @@ function TelegramIntegrationPage() {
   const [verificationCode, setVerificationCode] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [isDisconnectOpen, setIsDisconnectOpen] = useState(false);
+  const [section, setSection] = useState<"koneksi" | "notifikasi" | "riwayat">("koneksi");
   const [copiedToken, setCopiedToken] = useState(false);
 
   // Preference state
@@ -162,7 +163,7 @@ function TelegramIntegrationPage() {
       }),
     onSuccess: () => {
       setIsVerifying(true);
-      toast.success("Kode verifikasi 6-digit berhasil dikirimkan ke Telegram Anda!");
+      toast.success("Kode verifikasi 6-digit berhasil dikirimkan ke Telegram kamu!");
     },
     onError: (err) =>
       toast.error(err instanceof Error ? err.message : "Gagal mengirimkan kode verifikasi."),
@@ -215,7 +216,7 @@ function TelegramIntegrationPage() {
   const sendTestMutation = useMutation({
     mutationFn: () => sendTestFn({}),
     onSuccess: (res) => {
-      toast.success(`Notifikasi uji coba terkirim (${res.latencyMs} ms)! Periksa Telegram Anda.`);
+      toast.success(`Notifikasi uji coba terkirim (${res.latencyMs} ms)! Periksa Telegram kamu.`);
       void queryClient.invalidateQueries({ queryKey: ["telegram-logs"] });
     },
     onError: (err) =>
@@ -234,7 +235,7 @@ function TelegramIntegrationPage() {
 
   if (workspace.isPending || telegram.isPending) {
     return (
-      <div className="space-y-6 max-w-5xl">
+      <div className="space-y-6 max-w-5xl" role="status" aria-label="Memuat bot Telegram">
         <Skeleton className="h-8 w-72" />
         <Skeleton className="h-44 w-full rounded-xl" />
         <Skeleton className="h-64 w-full rounded-xl" />
@@ -242,36 +243,55 @@ function TelegramIntegrationPage() {
     );
   }
 
-  const { merchant } = workspace.data!;
-  const { isConnected, chatId, linkToken, botUsername, hasCustomToken } = telegram.data!;
+  if (workspace.isError || telegram.isError || !workspace.data || !telegram.data) {
+    return (
+      <div className="max-w-5xl rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+        <p className="text-sm font-semibold">Bot Telegram gagal dimuat</p>
+        <p className="mt-1 text-xs text-muted-foreground">Coba lagi sebentar lagi.</p>
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-3"
+          onClick={() => {
+            void workspace.refetch();
+            void telegram.refetch();
+          }}
+        >
+          Coba lagi
+        </Button>
+      </div>
+    );
+  }
+
+  const { merchant } = workspace.data;
+  const { isConnected, chatId, linkToken, botUsername, hasCustomToken } = telegram.data;
   const deliveryList = logs.data ?? [];
 
   const telegramDeepLink = `https://t.me/${botUsername}?start=${linkToken}`;
 
   return (
-    <div className="space-y-8 max-w-5xl">
+    <div className="space-y-6 max-w-5xl">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border  pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Integrasi Bot Telegram
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
+              Bot Telegram
             </h1>
             <Badge
               variant="outline"
               className={cn(
                 "text-[10px] font-semibold",
                 isConnected
-                  ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
-                  : "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/5",
+                  ? "border-success/30 text-success  bg-success/5"
+                  : "border-warning/30 text-warning  bg-warning/5",
               )}
             >
               {isConnected ? "Terhubung" : "Belum Terhubung"}
             </Badge>
           </div>
-          <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Terima notifikasi real-time untuk invoice baru, pembayaran lunas, kegagalan webhook, dan
-            rekap harian toko Anda.
+          <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
+            Notifikasi tagihan baru, pembayaran lunas, dan rekap harian ke Telegram kamu.
           </p>
         </div>
 
@@ -287,7 +307,7 @@ function TelegramIntegrationPage() {
               {sendTestMutation.isPending ? (
                 <RefreshCw className="size-3 animate-spin" />
               ) : (
-                <Play className="size-3 text-emerald-600" />
+                <Play className="size-3 text-success" />
               )}
               <span>Uji Notifikasi</span>
             </Button>
@@ -299,31 +319,61 @@ function TelegramIntegrationPage() {
               disabled={sendDailyMutation.isPending}
               className="text-xs h-8.5 gap-1.5"
             >
-              <Activity className="size-3 text-slate-600 dark:text-slate-400" />
+              <Activity className="size-3 text-muted-foreground " />
               <span>Kirim Rekap Harian</span>
             </Button>
           </div>
         )}
       </div>
 
+
+      {/* Bagian: dibuka satu-satu */}
+      <div className="flex gap-1 overflow-x-auto scrollbar-none rounded-lg bg-muted p-1" role="tablist" aria-label="Bagian bot Telegram">
+        {(
+          [
+            { key: "koneksi", label: "Koneksi" },
+            { key: "notifikasi", label: "Notifikasi" },
+            { key: "riwayat", label: "Riwayat kiriman" },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={section === t.key}
+            onClick={() => setSection(t.key)}
+            className={cn(
+              "whitespace-nowrap rounded-md px-3 py-2 text-xs font-semibold transition-colors",
+              section === t.key
+                ? "bg-card text-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {section === "koneksi" && (
+      <>
       {/* CARD 1: CONNECTION STATUS & PAIRING */}
-      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-        <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-4">
+      <Card className="border-border  bg-card  shadow-xs">
+        <CardHeader className="border-b border-border  pb-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Send className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+              <Send className="size-4.5 text-primary-strong " />
               <CardTitle className="text-base font-semibold">Status Koneksi Bot Telegram</CardTitle>
             </div>
             {isConnected && (
               <Badge
                 variant="outline"
-                className="font-mono text-[10px] text-emerald-600 border-emerald-500/30 bg-emerald-500/5"
+                className="font-mono text-[10px] text-success border-success/30 bg-success/5"
               >
                 Chat ID: {chatId}
               </Badge>
             )}
           </div>
-          <CardDescription className="text-xs text-slate-500">
+          <CardDescription className="text-xs text-muted-foreground">
             Hubungkan akun Telegram pribadi atau grup toko untuk penerimaan notifikasi otomatis.
           </CardDescription>
         </CardHeader>
@@ -332,21 +382,21 @@ function TelegramIntegrationPage() {
           {isConnected ? (
             /* Connected View */
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-xl bg-success/10  border border-success/30  flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 shrink-0">
+                  <div className="p-2 rounded-lg bg-success/10  text-success  shrink-0">
                     <CheckCircle2 className="size-5" />
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-900 dark:text-white text-sm">
+                    <p className="font-semibold text-foreground  text-sm">
                       Bot Telegram Aktif & Terverifikasi
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    <p className="text-xs text-muted-foreground  mt-0.5">
                       Notifikasi transaksi toko <strong>{merchant.storeName}</strong> dikirimkan ke
                       Chat ID: <code className="font-mono">{chatId}</code>
                     </p>
                     {hasCustomToken && (
-                      <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1">
+                      <p className="text-[11px] text-success  mt-1">
                         Mode: Menggunakan Custom Bot Token Merchant
                       </p>
                     )}
@@ -357,15 +407,15 @@ function TelegramIntegrationPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setIsDisconnectOpen(true)}
-                  className="text-xs h-8 text-rose-600 hover:text-rose-700 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/20 shrink-0"
+                  className="text-xs h-8 text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10  shrink-0"
                 >
                   <Trash2 className="size-3.5 mr-1" />
                   <span>Putuskan Bot</span>
                 </Button>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-[11px] leading-relaxed">
-                Tip: Anda dapat menambahkan bot ke grup Telegram staf atau bagian keuangan Anda,
+              <div className="p-3.5 rounded-lg bg-muted  border border-border  text-muted-foreground  text-[11px] leading-relaxed">
+                Tip: kamu dapat menambahkan bot ke grup Telegram staf atau bagian keuangan kamu,
                 kemudian masukkan Chat ID grup (biasanya diawali tanda minus seperti{" "}
                 <code>-100...</code>) agar seluruh tim dapat memantau pembayaran masuk secara
                 bersamaan.
@@ -375,26 +425,26 @@ function TelegramIntegrationPage() {
             /* Disconnected / Pairing View */
             <div className="space-y-6">
               {/* Method A: Deep link 1-Click Pairing */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 space-y-3">
+              <div className="p-4 rounded-xl border border-border  bg-muted/70  space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Zap className="size-4 text-emerald-600" />
+                  <p className="font-semibold text-foreground  flex items-center gap-2">
+                    <Zap className="size-4 text-primary-strong" />
                     <span>Metode 1: Hubungkan Otomatis via Tautan Telegram</span>
                   </p>
-                  <Badge variant="outline" className="text-[10px] text-emerald-600">
+                  <Badge variant="outline" className="text-[10px] text-success">
                     Direkomendasikan
                   </Badge>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Buka bot resmi di Telegram melalui tautan pairing di bawah. Bot akan otomatis
-                  mendeteksi token Anda dan mengaktifkan notifikasi.
+                  mendeteksi token kamu dan mengaktifkan notifikasi.
                 </p>
 
                 <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
                   <Button
                     asChild
                     size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 gap-1.5 w-full sm:w-auto font-medium"
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-9 gap-1.5 w-full sm:w-auto font-medium"
                   >
                     <a href={telegramDeepLink} target="_blank" rel="noopener noreferrer">
                       <span>Buka @{botUsername} di Telegram</span>
@@ -402,9 +452,9 @@ function TelegramIntegrationPage() {
                     </a>
                   </Button>
 
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 font-mono">
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
                     <span>Token Pairing:</span>
-                    <code className="bg-white dark:bg-slate-900 px-2 py-1 rounded border border-slate-200 dark:border-slate-700">
+                    <code className="bg-card  px-2 py-1 rounded border border-border ">
                       {linkToken}
                     </code>
                     <button
@@ -415,10 +465,10 @@ function TelegramIntegrationPage() {
                         toast.success("Token disalin ke clipboard!");
                         setTimeout(() => setCopiedToken(false), 2000);
                       }}
-                      className="p-1 hover:text-slate-900"
+                      className="p-1 hover:text-foreground"
                     >
                       {copiedToken ? (
-                        <Check className="size-3.5 text-emerald-500" />
+                        <Check className="size-3.5 text-success" />
                       ) : (
                         <Copy className="size-3.5" />
                       )}
@@ -428,13 +478,13 @@ function TelegramIntegrationPage() {
               </div>
 
               {/* Method B: Manual Chat ID & 6-Digit Code Verification */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
-                <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <ShieldCheck className="size-4 text-slate-600 dark:text-slate-400" />
+              <div className="p-4 rounded-xl border border-border  bg-card  space-y-3">
+                <p className="font-semibold text-foreground  flex items-center gap-2">
+                  <ShieldCheck className="size-4 text-muted-foreground " />
                   <span>Metode 2: Verifikasi Kepemilikan Chat Manual (Kode 6-Digit)</span>
                 </p>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Masukkan ID Chat pengguna atau ID grup Telegram Anda. Server akan mengirimkan kode
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Masukkan ID Chat pengguna atau ID grup Telegram kamu. Server akan mengirimkan kode
                   rahasia 6-digit ke chat tersebut untuk memverifikasi kepemilikan.
                 </p>
 
@@ -450,8 +500,8 @@ function TelegramIntegrationPage() {
                       placeholder="Contoh: 123456789 atau -100123456789"
                       className="h-9 font-mono text-xs"
                     />
-                    <p className="text-[10px] text-slate-400">
-                      Dapatkan ID chat Anda lewat bot <code>@userinfobot</code> di Telegram.
+                    <p className="text-[10px] text-muted-foreground">
+                      Dapatkan ID chat kamu lewat bot <code>@userinfobot</code> di Telegram.
                     </p>
                   </div>
 
@@ -467,8 +517,8 @@ function TelegramIntegrationPage() {
                       placeholder="Kosongkan jika memakai bot sistem FALYZX"
                       className="h-9 font-mono text-xs"
                     />
-                    <p className="text-[10px] text-slate-400">
-                      Jika ingin memakai bot brand toko Anda sendiri dari <code>@BotFather</code>.
+                    <p className="text-[10px] text-muted-foreground">
+                      Jika ingin memakai bot brand toko kamu sendiri dari <code>@BotFather</code>.
                     </p>
                   </div>
 
@@ -478,7 +528,7 @@ function TelegramIntegrationPage() {
                         size="sm"
                         onClick={() => requestVerificationMutation.mutate()}
                         disabled={requestVerificationMutation.isPending || !inputChatId.trim()}
-                        className="bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 text-white text-xs h-8.5 gap-1.5"
+                        className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-8.5 gap-1.5"
                       >
                         {requestVerificationMutation.isPending ? (
                           <RefreshCw className="size-3 animate-spin" />
@@ -500,10 +550,10 @@ function TelegramIntegrationPage() {
                     </div>
                   ) : (
                     /* Enter 6-digit code */
-                    <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 space-y-2">
+                    <div className="p-3 rounded-lg bg-success/10  border border-success/30  space-y-2">
                       <Label
                         htmlFor="code"
-                        className="text-xs font-semibold text-emerald-800 dark:text-emerald-300"
+                        className="text-xs font-semibold text-success "
                       >
                         Masukkan 6-Digit Kode dari Telegram:
                       </Label>
@@ -514,13 +564,13 @@ function TelegramIntegrationPage() {
                           value={verificationCode}
                           onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ""))}
                           placeholder="123456"
-                          className="h-9 font-mono font-bold tracking-widest text-center text-sm w-32 bg-white dark:bg-slate-950"
+                          className="h-9 font-mono font-bold tracking-widest text-center text-sm w-32 bg-card "
                         />
                         <Button
                           size="sm"
                           onClick={() => verifyCodeMutation.mutate()}
                           disabled={verifyCodeMutation.isPending || verificationCode.length !== 6}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 px-4"
+                          className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-9 px-4"
                         >
                           {verifyCodeMutation.isPending
                             ? "Memverifikasi..."
@@ -530,7 +580,7 @@ function TelegramIntegrationPage() {
                           size="sm"
                           variant="ghost"
                           onClick={() => setIsVerifying(false)}
-                          className="text-xs h-9 text-slate-500"
+                          className="text-xs h-9 text-muted-foreground"
                         >
                           Batal
                         </Button>
@@ -544,16 +594,21 @@ function TelegramIntegrationPage() {
         </CardContent>
       </Card>
 
+      </>
+      )}
+
+      {section === "notifikasi" && (
+      <div className="space-y-6">
       {/* CARD 2: NOTIFICATION PREFERENCES */}
-      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-        <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-4">
+      <Card className="border-border  bg-card  shadow-xs">
+        <CardHeader className="border-b border-border  pb-4">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <Bell className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <CardTitle className="text-sm font-semibold text-foreground  flex items-center gap-2">
+                <Bell className="size-4 text-primary-strong " />
                 <span>Preferensi Notifikasi Event</span>
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-muted-foreground">
                 Tentukan event mana saja yang memicu pengiriman pesan ke Telegram toko.
               </CardDescription>
             </div>
@@ -562,14 +617,14 @@ function TelegramIntegrationPage() {
               size="sm"
               onClick={() => updatePrefsMutation.mutate()}
               disabled={updatePrefsMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-3"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-8 px-3"
             >
               {updatePrefsMutation.isPending ? "Menyimpan..." : "Simpan Preferensi"}
             </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="pt-4 divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+        <CardContent className="pt-4 divide-y divide-border  text-xs">
           {/* Preference Items */}
           {[
             {
@@ -593,7 +648,7 @@ function TelegramIntegrationPage() {
             {
               key: "notify_webhook_failed",
               label: "Kegagalan Webhook Callback",
-              desc: "Peringatan darurat saat server toko Anda gagal merespons webhook (bukan 200 OK).",
+              desc: "Peringatan darurat saat server toko kamu gagal merespons webhook (bukan 200 OK).",
               badge: "Penting",
             },
             {
@@ -621,12 +676,12 @@ function TelegramIntegrationPage() {
             >
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <p className="font-semibold text-slate-900 dark:text-white">{item.label}</p>
-                  <Badge variant="outline" className="text-[9px] text-slate-500 font-normal">
+                  <p className="font-semibold text-foreground ">{item.label}</p>
+                  <Badge variant="outline" className="text-[9px] text-muted-foreground font-normal">
                     {item.badge}
                   </Badge>
                 </div>
-                <p className="text-[11px] text-slate-500">{item.desc}</p>
+                <p className="text-[11px] text-muted-foreground">{item.desc}</p>
               </div>
 
               <Switch
@@ -641,21 +696,21 @@ function TelegramIntegrationPage() {
       </Card>
 
       {/* CARD 3: NOTIFICATION TEMPLATES PREVIEW */}
-      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-        <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-3">
+      <Card className="border-border  bg-card  shadow-xs">
+        <CardHeader className="border-b border-border  pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <MessageSquare className="size-4 text-emerald-600 dark:text-emerald-400" />
+              <CardTitle className="text-sm font-semibold text-foreground  flex items-center gap-2">
+                <MessageSquare className="size-4 text-primary-strong " />
                 <span>Pratinjau Format Pesan Telegram</span>
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-muted-foreground">
                 Format pesan bersih dengan standar fintech profesional tanpa karakter emoji.
               </CardDescription>
             </div>
 
             {/* Template Selector Pills */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[10px] overflow-x-auto scrollbar-none">
+            <div className="flex items-center gap-1 bg-muted  p-0.5 rounded-lg text-[10px] overflow-x-auto scrollbar-none">
               {(
                 [
                   { key: "paid", label: "Lunas" },
@@ -673,8 +728,8 @@ function TelegramIntegrationPage() {
                   className={cn(
                     "px-2 py-1 rounded transition-colors whitespace-nowrap font-medium",
                     templatePreviewTab === tab.key
-                      ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
-                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900",
+                      ? "bg-card  text-foreground  shadow-xs font-semibold"
+                      : "text-muted-foreground  hover:text-foreground",
                   )}
                 >
                   {tab.label}
@@ -686,44 +741,44 @@ function TelegramIntegrationPage() {
 
         <CardContent className="pt-4">
           {/* Simulated Telegram Chat Bubble */}
-          <div className="max-w-md mx-auto p-4 rounded-2xl bg-slate-900 text-slate-100 shadow-lg border border-slate-800 text-xs font-mono space-y-2">
-            <div className="flex items-center justify-between text-[10px] text-slate-400 border-b border-slate-800 pb-1.5">
+          <div className="max-w-md mx-auto p-4 rounded-lg bg-muted text-foreground border border-border text-xs font-mono space-y-2">
+            <div className="flex items-center justify-between text-[10px] text-muted-foreground border-b border-border pb-1.5">
               <span>{botUsername}</span>
               <span>Hari ini, 14:02 WIB</span>
             </div>
 
             {templatePreviewTab === "paid" && (
               <div className="space-y-1">
-                <p className="font-bold text-emerald-400">
+                <p className="font-bold text-success">
                   FALYZX GATEWAY — PEMBAYARAN LUNAS TERVERIFIKASI
                 </p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
                 </p>
                 <p>
-                  Invoice ID: <span className="text-amber-300">INV20261108001</span>
+                  Invoice ID: <span className="text-warning">INV20261108001</span>
                 </p>
                 <p>
-                  Total Dana Masuk: <strong className="text-emerald-300">Rp 50.284</strong>
+                  Total Dana Masuk: <strong className="text-success">Rp 50.284</strong>
                 </p>
                 <p>
                   Kanal Pembayaran: <strong>QRIS BCA (Dinamis)</strong>
                 </p>
                 <p>Waktu Lunas: 08 Nov 2026, 14:02 WIB</p>
                 <p>
-                  Status: <strong className="text-emerald-400">LUNAS (MUTASI DIVERIFIKASI)</strong>
+                  Status: <strong className="text-success">LUNAS (MUTASI DIVERIFIKASI)</strong>
                 </p>
               </div>
             )}
 
             {templatePreviewTab === "created" && (
               <div className="space-y-1">
-                <p className="font-bold text-blue-400">FALYZX GATEWAY — TAGIHAN BARU TERBIT</p>
+                <p className="font-bold text-primary-strong">FALYZX GATEWAY — TAGIHAN BARU TERBIT</p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
                 </p>
                 <p>
-                  Invoice ID: <span className="text-amber-300">INV20261108002</span>
+                  Invoice ID: <span className="text-warning">INV20261108002</span>
                 </p>
                 <p>
                   Nominal Tagihan: <strong>Rp 100.125</strong>
@@ -732,22 +787,22 @@ function TelegramIntegrationPage() {
                 <p>Pelanggan: Budi Santoso</p>
                 <p>Batas Pembayaran: 08 Nov 2026, 14:17 WIB</p>
                 <p>
-                  Status: <span className="text-amber-400">Menunggu Pembayaran</span>
+                  Status: <span className="text-warning">Menunggu Pembayaran</span>
                 </p>
               </div>
             )}
 
             {templatePreviewTab === "expired" && (
               <div className="space-y-1">
-                <p className="font-bold text-slate-400">FALYZX GATEWAY — TAGIHAN KEDALUWARSA</p>
+                <p className="font-bold text-muted-foreground">FALYZX GATEWAY — TAGIHAN KEDALUWARSA</p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
                 </p>
                 <p>
-                  Invoice ID: <span className="text-amber-300">INV20261108003</span>
+                  Invoice ID: <span className="text-warning">INV20261108003</span>
                 </p>
                 <p>Nominal: Rp 75.000</p>
-                <p className="text-slate-400">
+                <p className="text-muted-foreground">
                   Keterangan: Waktu pembayaran telah habis dan invoice otomatis dibatalkan.
                 </p>
                 <p>
@@ -758,24 +813,24 @@ function TelegramIntegrationPage() {
 
             {templatePreviewTab === "webhook" && (
               <div className="space-y-1">
-                <p className="font-bold text-rose-400">
+                <p className="font-bold text-destructive">
                   FALYZX GATEWAY — PERINGATAN KEGAGALAN WEBHOOK
                 </p>
                 <p>
                   Toko: <strong>{merchant.storeName}</strong>
                 </p>
                 <p>
-                  Invoice Ref: <span className="text-amber-300">INV20261108004</span>
+                  Invoice Ref: <span className="text-warning">INV20261108004</span>
                 </p>
                 <p>Target: https://toko-anda.com/webhook</p>
                 <p>Percobaan: Ke-3 dari 3</p>
-                <p className="text-rose-300">Respon Error: 504 Gateway Timeout</p>
+                <p className="text-destructive">Respon Error: 504 Gateway Timeout</p>
               </div>
             )}
 
             {templatePreviewTab === "offline" && (
               <div className="space-y-1">
-                <p className="font-bold text-amber-400">
+                <p className="font-bold text-warning">
                   FALYZX GATEWAY — FORWARDER ANDROID OFFLINE
                 </p>
                 <p>
@@ -785,7 +840,7 @@ function TelegramIntegrationPage() {
                   Perangkat: <strong>HP Forwarder Gudang</strong>
                 </p>
                 <p>Status: Tidak ada sinyal detak jantung selama 18 menit.</p>
-                <p className="text-amber-300/80 text-[11px]">
+                <p className="text-warning text-[11px]">
                   Peringatan: Verifikasi mutasi otomatis terhambat jika perangkat forwarder mati.
                 </p>
               </div>
@@ -793,7 +848,7 @@ function TelegramIntegrationPage() {
 
             {templatePreviewTab === "daily" && (
               <div className="space-y-1">
-                <p className="font-bold text-emerald-400">
+                <p className="font-bold text-success">
                   FALYZX GATEWAY — REKAPITULASI TRANSAKSI HARIAN
                 </p>
                 <p>
@@ -803,7 +858,7 @@ function TelegramIntegrationPage() {
                   Periode: <strong>08 November 2026</strong>
                 </p>
                 <p>
-                  Omset Terverifikasi: <strong className="text-emerald-300">Rp 1.450.000</strong>
+                  Omset Terverifikasi: <strong className="text-success">Rp 1.450.000</strong>
                 </p>
                 <p>
                   Total Transaksi Lunas: <strong>24 transaksi</strong>
@@ -818,23 +873,28 @@ function TelegramIntegrationPage() {
         </CardContent>
       </Card>
 
+      </div>
+      )}
+
+      {section === "riwayat" && (
+      <>
       {/* CARD 4: TELEGRAM DELIVERY LOGS */}
-      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-4">
+      <Card className="border-border  bg-card  shadow-xs">
+        <CardHeader className="flex flex-row items-center justify-between border-b border-border  pb-4">
           <div>
-            <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <History className="size-4 text-emerald-600 dark:text-emerald-400" />
-              <span>Log Pengiriman Notifikasi Telegram</span>
+            <CardTitle className="text-sm font-semibold text-foreground  flex items-center gap-2">
+              <History className="size-4 text-primary-strong " />
+              <span>Riwayat kiriman</span>
             </CardTitle>
-            <CardDescription className="text-xs text-slate-500">
-              Riwayat pesan yang ditembakkan bot ke chat Telegram toko Anda.
+            <CardDescription className="text-xs text-muted-foreground">
+              Pesan yang sudah dikirim bot ke Telegram kamu.
             </CardDescription>
           </div>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => void logs.refetch()}
-            className="h-8 text-xs text-slate-500 hover:text-slate-900 gap-1"
+            className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1"
           >
             <RefreshCw className="size-3" />
             <span>Segarkan</span>
@@ -842,27 +902,50 @@ function TelegramIntegrationPage() {
         </CardHeader>
 
         <CardContent className="p-0">
-          {deliveryList.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
-              Belum ada riwayat pengiriman notifikasi Telegram. Hubungkan bot dan kirim notifikasi
-              uji untuk melihat log.
+          {logs.isPending ? (
+            <div className="space-y-2 p-4" role="status" aria-label="Memuat riwayat kiriman">
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : logs.isError ? (
+            <div className="p-8 text-center" role="alert">
+              <p className="text-sm font-semibold">Riwayat kiriman gagal dimuat</p>
+              <Button size="sm" variant="outline" className="mt-3" onClick={() => void logs.refetch()}>
+                Coba lagi
+              </Button>
+            </div>
+          ) : deliveryList.length === 0 ? (
+            <div className="p-8 text-center text-xs text-muted-foreground">
+              Belum ada kiriman. Hubungkan bot, lalu kirim notifikasi uji.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+            <ul className="divide-y divide-border md:hidden">
+              {deliveryList.map((log) => (
+                <li key={log.id} className="px-4 py-3 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-medium">{log.source || "Telegram"}</span>
+                    <span className="text-muted-foreground">{formatDateTime(log.createdAt)}</span>
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{log.message.replace(/<[^>]*>?/gm, "").slice(0, 90)}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <Table>
-                <TableHeader className="bg-slate-50/70 dark:bg-slate-800/40">
-                  <TableRow className="border-b border-slate-200/80 dark:border-slate-800">
+                <TableHeader className="bg-muted/70 ">
+                  <TableRow className="border-b border-border ">
                     <TableHead className="text-xs font-semibold">Status</TableHead>
                     <TableHead className="text-xs font-semibold">Saluran</TableHead>
                     <TableHead className="text-xs font-semibold">Waktu Kirim</TableHead>
                     <TableHead className="text-xs font-semibold">Cuplikan Pesan</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+                <TableBody className="divide-y divide-border  text-xs">
                   {deliveryList.map((log) => (
                     <TableRow
                       key={log.id}
-                      className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30"
+                      className="hover:bg-muted/50 "
                     >
                       <TableCell>
                         <Badge
@@ -870,20 +953,20 @@ function TelegramIntegrationPage() {
                           className={cn(
                             "text-[10px] font-mono",
                             log.status === "DELIVERED"
-                              ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
-                              : "border-rose-500/30 text-rose-600 bg-rose-500/10",
+                              ? "border-success/30 text-success bg-success/10"
+                              : "border-destructive/30 text-destructive bg-destructive/10",
                           )}
                         >
                           {log.status === "DELIVERED" ? "Terkirim" : "Gagal"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-slate-600 dark:text-slate-400">
+                      <TableCell className="font-mono text-muted-foreground ">
                         {log.source}
                       </TableCell>
-                      <TableCell className="text-slate-500 whitespace-nowrap">
+                      <TableCell className="text-muted-foreground whitespace-nowrap">
                         {formatDateTime(log.createdAt)}
                       </TableCell>
-                      <TableCell className="font-mono text-slate-600 dark:text-slate-300 max-w-sm truncate text-[11px]">
+                      <TableCell className="font-mono text-muted-foreground  max-w-sm truncate text-[11px]">
                         {log.message.replace(/<[^>]*>?/gm, "").slice(0, 90)}
                       </TableCell>
                     </TableRow>
@@ -891,19 +974,23 @@ function TelegramIntegrationPage() {
                 </TableBody>
               </Table>
             </div>
+            </>
           )}
         </CardContent>
       </Card>
 
+      </>
+      )}
+
       {/* Modal: Confirm Disconnect Bot */}
       <Dialog open={isDisconnectOpen} onOpenChange={setIsDisconnectOpen}>
-        <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-sm">
+        <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-base font-semibold text-rose-600">
+            <DialogTitle className="text-base font-semibold text-destructive">
               Putuskan Bot Telegram?
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 mt-1">
-              Anda tidak akan menerima notifikasi transaksi lunas atau peringatan otomatis di
+            <DialogDescription className="text-xs text-muted-foreground mt-1">
+              kamu tidak akan menerima notifikasi transaksi lunas atau peringatan otomatis di
               Telegram lagi sampai menghubungkan kembali.
             </DialogDescription>
           </DialogHeader>
@@ -920,7 +1007,7 @@ function TelegramIntegrationPage() {
               size="sm"
               onClick={() => disconnectMutation.mutate()}
               disabled={disconnectMutation.isPending}
-              className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium"
+              className="bg-destructive hover:bg-destructive/10 text-destructive-foreground text-xs font-medium"
             >
               {disconnectMutation.isPending ? "Memutuskan..." : "Ya, Putuskan"}
             </Button>

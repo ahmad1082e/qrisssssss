@@ -65,11 +65,11 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/reconciliation")({
   head: () => ({
     meta: [
-      { title: "Smart Reconciliation — FALYZX GATEWAY" },
+      { title: "Rekonsiliasi — FALYZX GATEWAY" },
       {
         name: "description",
         content:
-          "Rekonsiliasi mutasi pembayaran QRIS cerdas dengan deteksi kandidat cocok, duplikasi, dan pencatatan audit log legal.",
+          "Rekonsiliasi mutasi pembayaran QRIS dengan deteksi kandidat cocok, duplikasi, dan pencatatan audit log legal.",
       },
     ],
   }),
@@ -115,6 +115,8 @@ function SmartReconciliationPage() {
   const {
     data: reconData,
     isLoading,
+    isError,
+    error,
     isRefetching,
     refetch,
   } = useQuery({
@@ -129,7 +131,7 @@ function SmartReconciliationPage() {
     staleTime: 15_000,
   });
 
-  const { data: auditLogs, isLoading: isAuditLoading } = useQuery({
+  const { data: auditLogs, isLoading: isAuditLoading, isError: isAuditError, refetch: refetchAudit } = useQuery({
     queryKey: ["reconciliation-audit-logs"],
     queryFn: () => fetchAuditLogs(),
     enabled: activeTab === "AUDIT",
@@ -234,25 +236,24 @@ function SmartReconciliationPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border  pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <div className="size-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+            <div className="size-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary-strong ">
               <FileCheck2 className="size-4.5" />
             </div>
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Smart Reconciliation
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground ">
+              Rekonsiliasi
             </h1>
             <Badge
               variant="outline"
-              className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 font-semibold text-[11px] px-2 py-0.5"
+              className="border-success/30 text-success  bg-success/5 font-semibold text-[11px] px-2 py-0.5"
             >
-              Dual Verification
             </Badge>
           </div>
-          <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400">
-            Pencocokan mutasi transfer bank dan e-wallet terhadap tagihan QRIS secara presisi dan
-            tercatat dalam audit log.
+          <p className="text-xs md:text-sm text-muted-foreground ">
+            Cocokkan mutasi masuk dengan tagihan QRIS toko kamu. Yang cocok tetap kamu
+            verifikasi dulu sebelum jadi lunas.
           </p>
         </div>
 
@@ -261,7 +262,7 @@ function SmartReconciliationPage() {
           {summary && summary.matchedCount > 0 && (
             <Button
               onClick={() => setBatchModalOpen(true)}
-              className="h-8.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs gap-1.5 shadow-xs"
+              className="h-8.5 px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs gap-1.5 shadow-xs"
             >
               <Zap className="size-3.5" />
               Verifikasi Batch ({summary.matchedCount})
@@ -272,7 +273,7 @@ function SmartReconciliationPage() {
             variant="outline"
             size="sm"
             onClick={handleExportCsv}
-            className="h-8.5 text-xs font-medium border-slate-200 dark:border-slate-800 gap-1.5"
+            className="h-8.5 text-xs font-medium border-border  gap-1.5"
           >
             <Download className="size-3.5" />
             Export CSV
@@ -283,7 +284,7 @@ function SmartReconciliationPage() {
             size="sm"
             onClick={() => refetch()}
             disabled={isRefetching || isLoading}
-            className="h-8.5 text-xs font-medium border-slate-200 dark:border-slate-800 gap-1.5"
+            className="h-8.5 text-xs font-medium border-border  gap-1.5"
           >
             <RefreshCw className={cn("size-3.5", (isRefetching || isLoading) && "animate-spin")} />
             Perbarui
@@ -292,8 +293,8 @@ function SmartReconciliationPage() {
       </div>
 
       {/* Security Rule Alert */}
-      <Alert className="border-amber-200 dark:border-amber-900/40 bg-amber-50/60 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200">
-        <ShieldAlert className="size-4 text-amber-600 dark:text-amber-400" />
+      <Alert className="border-warning/30  bg-warning/10  text-warning ">
+        <ShieldAlert className="size-4 text-warning " />
         <AlertTitle className="text-xs font-semibold">
           Prinsip Rekonsiliasi & Audit Finansial
         </AlertTitle>
@@ -308,88 +309,88 @@ function SmartReconciliationPage() {
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {/* Total Mutasi */}
-        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+        <div className="p-3.5 rounded-xl border border-border  bg-card  shadow-xs">
+          <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
             <span>Total Mutasi</span>
             <Layers className="size-3.5" />
           </div>
-          <div className="text-lg md:text-xl font-bold text-slate-900 dark:text-white">
+          <div className="text-lg md:text-xl font-bold text-foreground nums">
             {isLoading ? <Skeleton className="h-6 w-12" /> : (summary?.totalCount ?? 0)}
           </div>
-          <span className="text-[11px] text-slate-400">Semua event mutasi masuk</span>
+          <span className="text-[11px] text-muted-foreground">Semua event mutasi masuk</span>
         </div>
 
         {/* VERIFIED */}
-        <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs">
-          <div className="flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-400 mb-1 font-medium">
+        <div className="p-3.5 rounded-xl border border-success/30  bg-success/10  shadow-xs">
+          <div className="flex items-center justify-between text-xs text-success  mb-1 font-medium">
             <span>Terverifikasi Sah</span>
             <CheckCircle2 className="size-3.5" />
           </div>
-          <div className="text-lg md:text-xl font-bold text-emerald-800 dark:text-emerald-200">
+          <div className="text-lg md:text-xl font-bold text-success nums">
             {isLoading ? <Skeleton className="h-6 w-12" /> : (summary?.verifiedCount ?? 0)}
           </div>
-          <span className="text-[11px] text-emerald-700/80 dark:text-emerald-400 truncate block">
+          <span className="text-[11px] text-success  truncate block">
             {formatIDR(summary?.verifiedVolume ?? 0)}
           </span>
         </div>
 
         {/* MATCHED */}
-        <div className="p-3.5 rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50/40 dark:bg-sky-950/20 shadow-xs">
-          <div className="flex items-center justify-between text-xs text-sky-700 dark:text-sky-400 mb-1 font-medium">
+        <div className="p-3.5 rounded-xl border border-primary/30  bg-primary/40  shadow-xs">
+          <div className="flex items-center justify-between text-xs text-primary-strong  mb-1 font-medium">
             <span>Kandidat Cocok</span>
             <CheckCircle2 className="size-3.5" />
           </div>
-          <div className="text-lg md:text-xl font-bold text-sky-800 dark:text-sky-200">
+          <div className="text-lg md:text-xl font-bold text-primary-strong ">
             {isLoading ? <Skeleton className="h-6 w-12" /> : (summary?.matchedCount ?? 0)}
           </div>
-          <span className="text-[11px] text-sky-700/80 dark:text-sky-400 truncate block">
+          <span className="text-[11px] text-primary-strong  truncate block">
             {formatIDR(summary?.matchedVolume ?? 0)}
           </span>
         </div>
 
         {/* NEEDS_REVIEW */}
-        <div className="p-3.5 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 shadow-xs">
-          <div className="flex items-center justify-between text-xs text-amber-700 dark:text-amber-400 mb-1 font-medium">
+        <div className="p-3.5 rounded-xl border border-warning/30  bg-warning/10  shadow-xs">
+          <div className="flex items-center justify-between text-xs text-warning  mb-1 font-medium">
             <span>Perlu Review</span>
             <AlertTriangle className="size-3.5" />
           </div>
-          <div className="text-lg md:text-xl font-bold text-amber-800 dark:text-amber-200">
+          <div className="text-lg md:text-xl font-bold text-warning nums">
             {isLoading ? <Skeleton className="h-6 w-12" /> : (summary?.needsReviewCount ?? 0)}
           </div>
-          <span className="text-[11px] text-amber-700/80 dark:text-amber-400 truncate block">
+          <span className="text-[11px] text-warning  truncate block">
             {formatIDR(summary?.needsReviewVolume ?? 0)}
           </span>
         </div>
 
         {/* UNMATCHED */}
-        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs col-span-2 md:col-span-1">
-          <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+        <div className="p-3.5 rounded-xl border border-border  bg-card  shadow-xs col-span-2 md:col-span-1">
+          <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
             <span>Tidak Cocok / Duplikat</span>
             <XCircle className="size-3.5" />
           </div>
-          <div className="text-lg md:text-xl font-bold text-slate-700 dark:text-slate-300">
+          <div className="text-lg md:text-xl font-bold text-foreground nums">
             {isLoading ? (
               <Skeleton className="h-6 w-12" />
             ) : (
               (summary?.unmatchedCount ?? 0) + (summary?.duplicateCount ?? 0)
             )}
           </div>
-          <span className="text-[11px] text-slate-400 truncate block">
+          <span className="text-[11px] text-muted-foreground truncate block">
             {summary?.duplicateCount ?? 0} duplikat, {summary?.unmatchedCount ?? 0} unmatched
           </span>
         </div>
       </div>
 
       {/* Main Tabs Navigation */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+      <div className="flex items-center gap-2 border-b border-border  pb-2">
         <button
           type="button"
           onClick={() => setActiveTab("ITEMS")}
           className={cn(
             "flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors",
             activeTab === "ITEMS"
-              ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
-              : "text-slate-500 hover:text-slate-900 dark:hover:text-white",
+              ? "bg-primary text-primary-foreground "
+              : "text-muted-foreground hover:text-foreground ",
           )}
         >
           <FileCheck2 className="size-3.5" />
@@ -402,8 +403,8 @@ function SmartReconciliationPage() {
           className={cn(
             "flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg transition-colors",
             activeTab === "AUDIT"
-              ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900"
-              : "text-slate-500 hover:text-slate-900 dark:hover:text-white",
+              ? "bg-primary text-primary-foreground "
+              : "text-muted-foreground hover:text-foreground ",
           )}
         >
           <History className="size-3.5" />
@@ -417,7 +418,7 @@ function SmartReconciliationPage() {
           {/* Filters & Search Row */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             {/* Status Pills */}
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <div className="inline-flex items-center p-1 rounded-xl bg-muted  border border-border  overflow-x-auto">
               {(
                 [
                   { key: "ALL", label: "Semua" },
@@ -435,8 +436,8 @@ function SmartReconciliationPage() {
                   className={cn(
                     "px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all",
                     statusFilter === tab.key
-                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white",
+                      ? "bg-card  text-foreground  shadow-xs font-semibold"
+                      : "text-muted-foreground  hover:text-foreground ",
                   )}
                 >
                   {tab.label}
@@ -446,18 +447,18 @@ function SmartReconciliationPage() {
 
             {/* Search Input */}
             <div className="relative w-full sm:w-72">
-              <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari invoice ref, nominal, sumber..."
-                className="pl-8 text-xs h-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 rounded-xl"
+                className="pl-8 text-xs h-9 bg-card  border-border  rounded-xl"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground"
                 >
                   <X className="size-3" />
                 </button>
@@ -466,10 +467,100 @@ function SmartReconciliationPage() {
           </div>
 
           {/* Table Container */}
-          <Card className="border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
+          {isError ? (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+              <p className="text-sm font-semibold">Data rekonsiliasi gagal dimuat</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {error instanceof Error ? error.message : "Coba lagi sebentar lagi."}
+              </p>
+              <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetch()}>
+                Coba lagi
+              </Button>
+            </div>
+          ) : (
+          <Card className="border border-border shadow-xs overflow-hidden">
+            {isLoading ? (
+              <div className="space-y-3 p-4" role="status" aria-label="Memuat rekonsiliasi">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : items.length === 0 ? (
+              <p className="p-8 text-center text-xs text-muted-foreground">
+                Belum ada mutasi untuk filter ini. Mutasi masuk dari HP forwarder akan muncul di sini.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border md:hidden">
+                {items.map((item) => (
+                  <li key={item.id} className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold nums">
+                          {item.parsedAmount ? formatIDR(item.parsedAmount) : "Nominal tidak terbaca"}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {item.source} · {formatDateTime(item.createdAt)}
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {item.matchedInvoice
+                            ? `Kandidat: ${item.matchedInvoice.invoiceRef}`
+                            : "Belum tertaut tagihan"}
+                        </p>
+                      </div>
+                      <StatusBadge status={item.status} />
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      {item.status === "MATCHED" && item.matchedInvoice && (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setVerifyTarget({
+                              item,
+                              invoiceId: item.matchedInvoice!.id,
+                              invoiceRef: item.matchedInvoice!.invoiceRef,
+                            })
+                          }
+                          className="h-8 px-3 bg-primary hover:bg-primary/90 text-primary-foreground text-[11px] font-semibold gap-1"
+                        >
+                          <CheckCircle2 className="size-3" />
+                          Verifikasi
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setReviewItem(item);
+                          setSelectedInvoiceForLink(item.matchedInvoiceId ?? "");
+                        }}
+                        className="h-8 px-3 text-[11px] font-medium"
+                      >
+                        Review
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Lihat teks asli mutasi"
+                        onClick={() =>
+                          setRawTextModal({
+                            title: `Notifikasi Mutasi (${item.source})`,
+                            text: item.rawText,
+                            source: item.source,
+                            date: formatDateTime(item.createdAt),
+                          })
+                        }
+                        className="h-8 px-2 text-[11px]"
+                      >
+                        <Eye className="size-3.5" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase tracking-wider text-[10px]">
+                <thead className="bg-muted  border-b border-border  text-muted-foreground uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Tanggal & Waktu</th>
                     <th className="py-3 px-4 font-semibold">Sumber</th>
@@ -480,7 +571,7 @@ function SmartReconciliationPage() {
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-200">
+                <tbody className="divide-y divide-border  text-foreground ">
                   {isLoading ? (
                     Array.from({ length: 5 }).map((_, i) => (
                       <tr key={i}>
@@ -506,22 +597,22 @@ function SmartReconciliationPage() {
                     ))
                   ) : items.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400 text-xs">
-                        Tidak ada transaksi mutasi yang cocok dengan filter saat ini.
+                      <td colSpan={6} className="py-12 text-center text-muted-foreground text-xs">
+                        Belum ada mutasi untuk filter ini. Mutasi masuk dari HP forwarder akan muncul di sini.
                       </td>
                     </tr>
                   ) : (
                     items.map((item) => (
                       <tr
                         key={item.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                        className="hover:bg-muted/70  transition-colors"
                       >
                         {/* 1. Date & Time */}
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <div className="font-medium text-slate-900 dark:text-white">
+                          <div className="font-medium text-foreground ">
                             {formatDateTime(item.createdAt)}
                           </div>
-                          <span className="text-[10px] text-slate-400 font-mono">
+                          <span className="text-[10px] text-muted-foreground font-mono">
                             ID: {item.id.slice(0, 8)}
                           </span>
                         </td>
@@ -531,7 +622,7 @@ function SmartReconciliationPage() {
                           <div className="flex items-center gap-1.5">
                             <Badge
                               variant="outline"
-                              className="font-medium text-[11px] px-2 py-0.5 border-slate-200 dark:border-slate-700"
+                              className="font-medium text-[11px] px-2 py-0.5 border-border "
                             >
                               {item.source}
                             </Badge>
@@ -545,7 +636,7 @@ function SmartReconciliationPage() {
                                   date: formatDateTime(item.createdAt),
                                 })
                               }
-                              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                              className="text-muted-foreground hover:text-muted-foreground "
                               title="Lihat teks asli mutasi"
                             >
                               <Eye className="size-3.5" />
@@ -555,7 +646,7 @@ function SmartReconciliationPage() {
 
                         {/* 3. Parsed Amount */}
                         <td className="py-3 px-4 whitespace-nowrap">
-                          <span className="font-semibold text-slate-900 dark:text-white">
+                          <span className="font-semibold text-foreground ">
                             {item.parsedAmount ? formatIDR(item.parsedAmount) : "-"}
                           </span>
                         </td>
@@ -570,7 +661,7 @@ function SmartReconciliationPage() {
                           {item.matchedInvoice ? (
                             <div className="space-y-0.5">
                               <div className="flex items-center gap-1.5">
-                                <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                                <span className="font-mono font-semibold text-foreground ">
                                   {item.matchedInvoice.invoiceRef}
                                 </span>
                                 <Badge
@@ -578,23 +669,23 @@ function SmartReconciliationPage() {
                                   className={cn(
                                     "text-[9px] px-1 py-0 uppercase font-semibold",
                                     item.matchedInvoice.status === "PAID"
-                                      ? "border-emerald-500/40 text-emerald-600 bg-emerald-500/5"
-                                      : "border-slate-300 dark:border-slate-700 text-slate-500",
+                                      ? "border-success/30 text-success bg-success/5"
+                                      : "border-border  text-muted-foreground",
                                   )}
                                 >
                                   {item.matchedInvoice.status}
                                 </Badge>
                               </div>
 
-                              <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                              <div className="text-[11px] text-muted-foreground flex items-center gap-2">
                                 <span>Tagihan: {formatIDR(item.matchedInvoice.amountFinal)}</span>
                                 {item.amountDifference !== 0 && (
                                   <span
                                     className={cn(
                                       "font-medium",
                                       item.amountDifference > 0
-                                        ? "text-emerald-600"
-                                        : "text-rose-600",
+                                        ? "text-success"
+                                        : "text-destructive",
                                     )}
                                   >
                                     (Selisih: {item.amountDifference > 0 ? "+" : ""}
@@ -604,7 +695,7 @@ function SmartReconciliationPage() {
                               </div>
                             </div>
                           ) : (
-                            <span className="text-slate-400 italic text-[11px]">
+                            <span className="text-muted-foreground italic text-[11px]">
                               Belum tertaut invoice
                             </span>
                           )}
@@ -624,7 +715,7 @@ function SmartReconciliationPage() {
                                     invoiceRef: item.matchedInvoice!.invoiceRef,
                                   })
                                 }
-                                className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold gap-1"
+                                className="h-7 px-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-[11px] font-semibold gap-1"
                               >
                                 <CheckCircle2 className="size-3" />
                                 Verifikasi
@@ -639,7 +730,7 @@ function SmartReconciliationPage() {
                                 setReviewItem(item);
                                 setSelectedInvoiceForLink(item.matchedInvoiceId ?? "");
                               }}
-                              className="h-7 px-2.5 rounded-lg text-[11px] font-medium border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="h-7 px-2.5 rounded-lg text-[11px] font-medium border-border  hover:bg-muted "
                             >
                               Review
                             </Button>
@@ -652,27 +743,61 @@ function SmartReconciliationPage() {
               </table>
             </div>
           </Card>
+          )}
         </div>
       )}
 
       {/* TAB 2: AUDIT LOG TRAIL */}
       {activeTab === "AUDIT" && (
         <div className="space-y-4">
-          <Card className="border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-            <CardHeader className="border-b border-slate-200 dark:border-slate-800 pb-3">
-              <CardTitle className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
-                Catatan Audit Rekonsiliasi Finansial
+          <Card className="border border-border  shadow-xs overflow-hidden">
+            <CardHeader className="border-b border-border  pb-3">
+              <CardTitle className="text-base font-semibold text-foreground  flex items-center gap-2">
+                <ShieldCheck className="size-4 text-success " />
+                Catatan audit
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <CardDescription className="text-xs text-muted-foreground ">
                 Jejak audit permanen setiap aksi verifikasi, pencocokan manual, dan operator
                 penanggung jawab.
               </CardDescription>
             </CardHeader>
 
-            <div className="overflow-x-auto">
+            {isAuditError ? (
+              <div className="p-8 text-center" role="alert">
+                <p className="text-sm font-semibold">Catatan audit gagal dimuat</p>
+                <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetchAudit()}>
+                  Coba lagi
+                </Button>
+              </div>
+            ) : isAuditLoading ? (
+              <div className="space-y-3 p-4" role="status" aria-label="Memuat catatan audit">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-10 w-full" />
+                ))}
+              </div>
+            ) : (auditLogs ?? []).length === 0 ? (
+              <p className="p-8 text-center text-xs text-muted-foreground">
+                Belum ada catatan audit. Catatan muncul setelah kamu memverifikasi mutasi.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border md:hidden">
+                {(auditLogs ?? []).map((log) => (
+                  <li key={log.id} className="px-4 py-3 text-xs">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-mono font-medium">{log.invoiceRef}</span>
+                      <span className="font-semibold nums">{formatIDR(log.amount)}</span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {log.action} · {formatDateTime(log.createdAt)} · {log.operator}
+                    </p>
+                    {log.notes && <p className="mt-0.5 text-[11px] text-muted-foreground">{log.notes}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase tracking-wider text-[10px]">
+                <thead className="bg-muted  border-b border-border  text-muted-foreground uppercase tracking-wider text-[10px]">
                   <tr>
                     <th className="py-3 px-4 font-semibold">Waktu Audit</th>
                     <th className="py-3 px-4 font-semibold">Aksi</th>
@@ -683,7 +808,7 @@ function SmartReconciliationPage() {
                   </tr>
                 </thead>
 
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-slate-700 dark:text-slate-200">
+                <tbody className="divide-y divide-border  text-foreground ">
                   {isAuditLoading ? (
                     Array.from({ length: 4 }).map((_, i) => (
                       <tr key={i}>
@@ -709,28 +834,28 @@ function SmartReconciliationPage() {
                     ))
                   ) : (auditLogs ?? []).length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-slate-400 text-xs">
-                        Belum ada riwayat audit log rekonsiliasi.
+                      <td colSpan={6} className="py-10 text-center text-muted-foreground text-xs">
+                        Belum ada catatan audit. Catatan muncul setelah kamu memverifikasi mutasi.
                       </td>
                     </tr>
                   ) : (
                     (auditLogs ?? []).map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                      <tr key={log.id} className="hover:bg-muted/50 ">
                         <td className="py-3 px-4 font-mono text-[11px] whitespace-nowrap">
                           {formatDateTime(log.createdAt)}
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <Badge
                             variant="outline"
-                            className="font-semibold text-[10px] px-2 py-0 border-emerald-500/30 text-emerald-600 bg-emerald-500/5"
+                            className="font-semibold text-[10px] px-2 py-0 border-success/30 text-success bg-success/5"
                           >
                             {log.action}
                           </Badge>
                         </td>
                         <td className="py-3 px-4 font-mono font-medium">{log.invoiceRef}</td>
                         <td className="py-3 px-4 font-semibold">{formatIDR(log.amount)}</td>
-                        <td className="py-3 px-4 text-slate-500 text-[11px]">{log.operator}</td>
-                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                        <td className="py-3 px-4 text-muted-foreground text-[11px]">{log.operator}</td>
+                        <td className="py-3 px-4 text-muted-foreground ">
                           {log.notes}
                         </td>
                       </tr>
@@ -747,11 +872,11 @@ function SmartReconciliationPage() {
       <Dialog open={Boolean(verifyTarget)} onOpenChange={(open) => !open && setVerifyTarget(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <ShieldCheck className="size-5 text-emerald-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground ">
+              <ShieldCheck className="size-5 text-success" />
               Konfirmasi Verifikasi Pembayaran Sah
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-muted-foreground">
               Tindakan ini akan menandai invoice sebagai LUNAS (PAID), memicu pengiriman webhook
               callback, dan mencatat transaksi ke audit log resmi.
             </DialogDescription>
@@ -759,22 +884,22 @@ function SmartReconciliationPage() {
 
           {verifyTarget && (
             <div className="space-y-4 py-2 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-1.5">
+              <div className="p-3 rounded-xl bg-muted  border border-border  space-y-1.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Nomor Invoice:</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                  <span className="text-muted-foreground">Nomor Invoice:</span>
+                  <span className="font-mono font-bold text-foreground ">
                     {verifyTarget.invoiceRef}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Nominal Mutasi Masuk:</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="text-muted-foreground">Nominal Mutasi Masuk:</span>
+                  <span className="font-bold text-success ">
                     {formatIDR(verifyTarget.item.parsedAmount ?? 0)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Sumber Channel:</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
+                  <span className="text-muted-foreground">Sumber Channel:</span>
+                  <span className="font-medium text-foreground ">
                     {verifyTarget.item.source}
                   </span>
                 </div>
@@ -816,7 +941,7 @@ function SmartReconciliationPage() {
                 });
               }}
               disabled={verifyMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5"
             >
               {verifyMutation.isPending ? "Memproses..." : "Konfirmasi & Tandai Lunas"}
             </Button>
@@ -828,11 +953,11 @@ function SmartReconciliationPage() {
       <Dialog open={Boolean(reviewItem)} onOpenChange={(open) => !open && setReviewItem(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <FileCheck2 className="size-5 text-emerald-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground ">
+              <FileCheck2 className="size-5 text-success" />
               Detail & Review Manual Rekonsiliasi
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-muted-foreground">
               Evaluasi teks notifikasi mutasi dan tautkan ke invoice aktif yang sesuai.
             </DialogDescription>
           </DialogHeader>
@@ -840,26 +965,26 @@ function SmartReconciliationPage() {
           {reviewItem && (
             <div className="space-y-4 py-2 text-xs">
               {/* Event Metadata */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-1.5">
+              <div className="p-3 rounded-xl bg-muted  border border-border  space-y-1.5">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">ID Mutasi:</span>
-                  <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                  <span className="text-muted-foreground">ID Mutasi:</span>
+                  <span className="font-mono text-[11px] text-foreground ">
                     {reviewItem.id}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Status Saat Ini:</span>
+                  <span className="text-muted-foreground">Status Saat Ini:</span>
                   <StatusBadge status={reviewItem.status} />
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Sumber Channel:</span>
-                  <span className="font-semibold text-slate-900 dark:text-white">
+                  <span className="text-muted-foreground">Sumber Channel:</span>
+                  <span className="font-semibold text-foreground ">
                     {reviewItem.source}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Nominal Terbaca:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
+                  <span className="text-muted-foreground">Nominal Terbaca:</span>
+                  <span className="font-bold text-foreground ">
                     {reviewItem.parsedAmount ? formatIDR(reviewItem.parsedAmount) : "Tidak terbaca"}
                   </span>
                 </div>
@@ -867,21 +992,21 @@ function SmartReconciliationPage() {
 
               {/* Raw Notification Text */}
               <div className="space-y-1">
-                <Label className="text-xs text-slate-500">Teks Mutasi Asli:</Label>
-                <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-950 font-mono text-[11px] text-slate-700 dark:text-slate-300 break-words leading-relaxed max-h-24 overflow-y-auto">
+                <Label className="text-xs text-muted-foreground">Teks Mutasi Asli:</Label>
+                <div className="p-2.5 rounded-lg bg-muted  font-mono text-[11px] text-foreground  break-words leading-relaxed max-h-24 overflow-y-auto">
                   {reviewItem.rawText}
                 </div>
               </div>
 
               {/* Candidate Selection for Linking */}
               <div className="space-y-1.5 pt-1">
-                <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <Label className="text-xs font-semibold text-foreground ">
                   Tautkan ke Invoice Tagihan:
                 </Label>
                 <select
                   value={selectedInvoiceForLink}
                   onChange={(e) => setSelectedInvoiceForLink(e.target.value)}
-                  className="w-full text-xs h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 text-slate-800 dark:text-slate-200 focus:outline-hidden"
+                  className="w-full text-xs h-9 rounded-xl bg-card  border border-border  px-3 text-foreground  focus:outline-hidden"
                 >
                   <option value="">-- Pilih Invoice Pending --</option>
                   {activePendingList.map((inv) => (
@@ -891,7 +1016,7 @@ function SmartReconciliationPage() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-muted-foreground">
                   Memilih invoice yang nominalnya cocok tepat akan mengubah status menjadi{" "}
                   <strong>MATCHED</strong>.
                 </p>
@@ -911,7 +1036,7 @@ function SmartReconciliationPage() {
                 });
               }}
               disabled={dismissMutation.isPending}
-              className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+              className="text-xs text-destructive hover:text-destructive hover:bg-destructive/10 "
             >
               Abaikan Mutasi
             </Button>
@@ -948,7 +1073,7 @@ function SmartReconciliationPage() {
                     });
                   }}
                   disabled={verifyMutation.isPending}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5"
                 >
                   Verifikasi Sah Sekarang
                 </Button>
@@ -962,30 +1087,30 @@ function SmartReconciliationPage() {
       <Dialog open={batchModalOpen} onOpenChange={setBatchModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-              <Zap className="size-5 text-emerald-600" />
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground ">
+              <Zap className="size-5 text-success" />
               Verifikasi Batch Semua Kandidat Cocok
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-muted-foreground">
               Konfirmasi penyelesaian serentak untuk seluruh transaksi dengan status kandidat
               MATCHED.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-2 text-xs">
+          <div className="p-4 rounded-xl bg-muted  border border-border  space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-500">Jumlah Transaksi Cocok:</span>
-              <span className="font-bold text-slate-900 dark:text-white">
+              <span className="text-muted-foreground">Jumlah Transaksi Cocok:</span>
+              <span className="font-bold text-foreground ">
                 {summary?.matchedCount ?? 0} transaksi
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Total Nominal Lunas:</span>
-              <span className="font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="text-muted-foreground">Total Nominal Lunas:</span>
+              <span className="font-bold text-success ">
                 {formatIDR(summary?.matchedVolume ?? 0)}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-slate-700">
+            <p className="text-[11px] text-muted-foreground pt-1 border-t border-border ">
               Setiap verifikasi akan dicatat tersendiri dalam audit log dan webhook notifikasi
               otomatis terkirim.
             </p>
@@ -1005,7 +1130,7 @@ function SmartReconciliationPage() {
               size="sm"
               onClick={() => batchVerifyMutation.mutate()}
               disabled={batchVerifyMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5"
             >
               {batchVerifyMutation.isPending ? "Memproses Batch..." : "Ya, Verifikasi Semua"}
             </Button>
@@ -1017,15 +1142,15 @@ function SmartReconciliationPage() {
       <Dialog open={Boolean(rawTextModal)} onOpenChange={(open) => !open && setRawTextModal(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold text-slate-900 dark:text-white">
+            <DialogTitle className="text-sm font-bold text-foreground ">
               {rawTextModal?.title}
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-muted-foreground">
               Diterima pada {rawTextModal?.date}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-950 font-mono text-xs text-slate-800 dark:text-slate-200 break-words leading-relaxed">
+          <div className="p-3 rounded-xl bg-muted  font-mono text-xs text-foreground  break-words leading-relaxed">
             {rawTextModal?.text}
           </div>
 
@@ -1054,7 +1179,7 @@ function StatusBadge({ status }: { status: ReconciliationStatus }) {
       return (
         <Badge
           variant="outline"
-          className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
+          className="border-success/30 text-success  bg-success/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
         >
           <CheckCircle2 className="size-3" />
           Terverifikasi
@@ -1064,7 +1189,7 @@ function StatusBadge({ status }: { status: ReconciliationStatus }) {
       return (
         <Badge
           variant="outline"
-          className="border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
+          className="border-primary/30 text-primary-strong  bg-primary/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
         >
           <CheckCircle2 className="size-3" />
           Kandidat Cocok
@@ -1074,7 +1199,7 @@ function StatusBadge({ status }: { status: ReconciliationStatus }) {
       return (
         <Badge
           variant="outline"
-          className="border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
+          className="border-warning/30 text-warning  bg-warning/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
         >
           <AlertTriangle className="size-3" />
           Perlu Review
@@ -1084,7 +1209,7 @@ function StatusBadge({ status }: { status: ReconciliationStatus }) {
       return (
         <Badge
           variant="outline"
-          className="border-purple-500/40 text-purple-600 dark:text-purple-400 bg-purple-500/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
+          className="border-primary/30 text-primary-strong  bg-primary/10 font-semibold text-[10px] px-2 py-0.5 gap-1"
         >
           <Layers className="size-3" />
           Kandidat Duplikat
@@ -1095,7 +1220,7 @@ function StatusBadge({ status }: { status: ReconciliationStatus }) {
       return (
         <Badge
           variant="outline"
-          className="border-slate-300 dark:border-slate-700 text-slate-500 font-medium text-[10px] px-2 py-0.5 gap-1"
+          className="border-border  text-muted-foreground font-medium text-[10px] px-2 py-0.5 gap-1"
         >
           <XCircle className="size-3" />
           Tidak Cocok

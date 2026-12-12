@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -69,7 +70,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/status")({
   head: () => ({
     meta: [
-      { title: "Pusat Kontrol Status & Insiden — FALYZX GATEWAY" },
+      { title: "Kelola status — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -117,7 +118,7 @@ function getStatusBadge(status: ServiceStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 text-[11px] gap-1 font-medium"
+          className="bg-success/10  text-success  border-success/30  text-[11px] gap-1 font-medium"
         >
           <CheckCircle2 className="size-3" />
           Operasional
@@ -127,7 +128,7 @@ function getStatusBadge(status: ServiceStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800 text-[11px] gap-1 font-medium"
+          className="bg-warning/10  text-warning  border-warning/30  text-[11px] gap-1 font-medium"
         >
           <AlertCircle className="size-3" />
           Degraded
@@ -137,7 +138,7 @@ function getStatusBadge(status: ServiceStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800 text-[11px] gap-1 font-medium"
+          className="bg-warning/10  text-warning  border-warning/30  text-[11px] gap-1 font-medium"
         >
           <AlertTriangle className="size-3" />
           Gangguan Parsial
@@ -147,7 +148,7 @@ function getStatusBadge(status: ServiceStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800 text-[11px] gap-1 font-medium"
+          className="bg-destructive/10  text-destructive  border-destructive/30  text-[11px] gap-1 font-medium"
         >
           <XCircle className="size-3" />
           Gangguan Mayor
@@ -157,7 +158,7 @@ function getStatusBadge(status: ServiceStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800 text-[11px] gap-1 font-medium"
+          className="bg-primary/10  text-primary-strong  border-primary/30  text-[11px] gap-1 font-medium"
         >
           <Wrench className="size-3" />
           Pemeliharaan
@@ -172,7 +173,7 @@ function getIncidentStatusBadge(status: IncidentStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 text-[10px]"
+          className="bg-warning/10  text-warning  border-warning/30 text-[10px]"
         >
           Penyelidikan
         </Badge>
@@ -181,7 +182,7 @@ function getIncidentStatusBadge(status: IncidentStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-orange-50 dark:bg-orange-950/30 text-orange-700 dark:text-orange-400 border-orange-200 text-[10px]"
+          className="bg-warning/10  text-warning  border-warning/30 text-[10px]"
         >
           Teridentifikasi
         </Badge>
@@ -190,7 +191,7 @@ function getIncidentStatusBadge(status: IncidentStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 border-sky-200 text-[10px]"
+          className="bg-primary/10  text-primary-strong  border-primary/30 text-[10px]"
         >
           Pemantauan
         </Badge>
@@ -199,7 +200,7 @@ function getIncidentStatusBadge(status: IncidentStatus) {
       return (
         <Badge
           variant="outline"
-          className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 text-[10px]"
+          className="bg-success/10  text-success  border-success/30 text-[10px]"
         >
           Terselesaikan
         </Badge>
@@ -213,7 +214,7 @@ function getSeverityBadge(severity: IncidentSeverity) {
       return (
         <Badge
           variant="outline"
-          className="bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border-rose-300 font-semibold text-[10px]"
+          className="bg-destructive/10 text-destructive   border-destructive/30 font-semibold text-[10px]"
         >
           Kritis
         </Badge>
@@ -222,7 +223,7 @@ function getSeverityBadge(severity: IncidentSeverity) {
       return (
         <Badge
           variant="outline"
-          className="bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400 border-orange-300 font-medium text-[10px]"
+          className="bg-warning/10 text-warning   border-warning/30 font-medium text-[10px]"
         >
           Mayor
         </Badge>
@@ -231,7 +232,7 @@ function getSeverityBadge(severity: IncidentSeverity) {
       return (
         <Badge
           variant="outline"
-          className="bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border-amber-300 font-normal text-[10px]"
+          className="bg-warning/10 text-warning   border-warning/30 font-normal text-[10px]"
         >
           Minor
         </Badge>
@@ -257,6 +258,8 @@ function DashboardStatusPage() {
   const {
     data: statusData,
     isLoading,
+    isError,
+    error,
     refetch,
   } = useQuery({
     queryKey: ["admin-system-status"],
@@ -367,22 +370,49 @@ function DashboardStatusPage() {
   const services = statusData?.services ?? [];
   const overallStatus = statusData?.overallStatus ?? "OPERATIONAL";
 
+  if (isLoading && !statusData) {
+    return (
+      <div className="space-y-6" role="status" aria-label="Memuat status sistem">
+        <Skeleton className="h-8 w-64" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-28 rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-64 w-full rounded-lg" />
+      </div>
+    );
+  }
+
+  if (isError && !statusData) {
+    return (
+      <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+        <p className="text-sm font-semibold">Status sistem gagal dimuat</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {error instanceof Error ? error.message : "Coba lagi sebentar lagi."}
+        </p>
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetch()}>
+          Coba lagi
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Pusat Kontrol Status & Insiden
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
+              Kelola status
             </h1>
-            <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800">
+            <Badge variant="outline" className="text-xs bg-muted ">
               Admin & Ops
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Pemantauan langsung 7 komponen infrastruktur FALYZX GATEWAY, penerbitan bulletin insiden, dan
-            jadwal pemeliharaan.
+          <p className="text-xs sm:text-sm text-muted-foreground ">
+            Keadaan layanan, insiden, dan jadwal pemeliharaan.
           </p>
         </div>
 
@@ -390,9 +420,9 @@ function DashboardStatusPage() {
           {!isAdmin && (
             <Badge
               variant="outline"
-              className="h-8 px-2.5 text-[11px] border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+              className="h-8 px-2.5 text-[11px] border-warning/30 bg-warning/10 text-warning "
             >
-              Mode Read-Only (Akses Admin Diperlukan)
+              Hanya lihat (perlu admin)
             </Badge>
           )}
           <Button
@@ -403,7 +433,7 @@ function DashboardStatusPage() {
             className="h-8 gap-1.5 text-xs font-medium"
           >
             <RefreshCw
-              className={cn("size-3.5", probeMutation.isPending && "animate-spin text-emerald-600")}
+              className={cn("size-3.5", probeMutation.isPending && "animate-spin text-success")}
             />
             <span>{probeMutation.isPending ? "Memeriksa..." : "Uji Probe Live"}</span>
           </Button>
@@ -411,7 +441,7 @@ function DashboardStatusPage() {
           <Link
             to="/status"
             target="_blank"
-            className="inline-flex items-center gap-1.5 px-3 h-8 text-xs font-medium rounded-md bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 h-8 text-xs font-medium rounded-md bg-primary text-primary-foreground  hover:bg-primary/90  transition-colors"
           >
             <span>Status Page Publik</span>
             <ExternalLink className="size-3" />
@@ -421,66 +451,66 @@ function DashboardStatusPage() {
 
       {/* KPI Overview Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card className="p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+        <Card className="p-4 bg-card  border-border  shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Status Operasional</span>
-            <Activity className="size-4 text-emerald-600" />
+            <span className="text-xs font-medium text-muted-foreground">Status Operasional</span>
+            <Activity className="size-4 text-success" />
           </div>
           <div className="mt-2 flex items-center gap-2">{getStatusBadge(overallStatus)}</div>
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-[11px] text-muted-foreground">
             {statusData?.statusHeadline ?? "Semua sistem normal"}
           </p>
         </Card>
 
-        <Card className="p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+        <Card className="p-4 bg-card  border-border  shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Rata-rata Latensi</span>
-            <Clock className="size-4 text-sky-600" />
+            <span className="text-xs font-medium text-muted-foreground">Rata-rata Latensi</span>
+            <Clock className="size-4 text-primary-strong" />
           </div>
-          <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="mt-2 text-2xl font-bold tracking-tight text-foreground nums">
             {statusData?.systemMetrics.averageLatencyMs == null
               ? "Tidak diukur"
               : `${statusData.systemMetrics.averageLatencyMs} ms`}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">Dari komponen yang benar-benar diukur</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Dari komponen yang benar-benar diukur</p>
         </Card>
 
-        <Card className="p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+        <Card className="p-4 bg-card  border-border  shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Insiden Aktif</span>
-            <AlertCircle className="size-4 text-amber-500" />
+            <span className="text-xs font-medium text-muted-foreground">Insiden Aktif</span>
+            <AlertCircle className="size-4 text-warning" />
           </div>
-          <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="mt-2 text-2xl font-bold tracking-tight text-foreground nums">
             {activeIncidents.length}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">
+          <p className="mt-1 text-[11px] text-muted-foreground">
             {activeIncidents.length === 0
               ? "Tidak ada eskalasi aktif"
               : `${activeIncidents.length} insiden membutuhkan tindakan`}
           </p>
         </Card>
 
-        <Card className="p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
+        <Card className="p-4 bg-card  border-border  shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Pemeliharaan Terjadwal</span>
-            <Wrench className="size-4 text-indigo-500" />
+            <span className="text-xs font-medium text-muted-foreground">Pemeliharaan Terjadwal</span>
+            <Wrench className="size-4 text-primary-strong" />
           </div>
-          <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="mt-2 text-2xl font-bold tracking-tight text-foreground nums">
             {scheduledMaintenances.length}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">Rencana perbaikan & optimasi database</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Rencana perbaikan & optimasi database</p>
         </Card>
       </div>
 
       {/* 7 Monitored Services Grid */}
-      <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
-        <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
+      <Card className="bg-card  border-border  shadow-xs">
+        <CardHeader className="p-4 sm:p-5 border-b border-border ">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">
+              <CardTitle className="text-base font-semibold text-foreground ">
                 Komponen Layanan Inti
               </CardTitle>
-              <CardDescription className="text-xs text-slate-500">
+              <CardDescription className="text-xs text-muted-foreground">
                 Pemeriksaan kesehatan real-time dari database PostgreSQL, background worker, dan
                 koneksi forwarder.
               </CardDescription>
@@ -489,30 +519,30 @@ function DashboardStatusPage() {
         </CardHeader>
 
         <CardContent className="p-0">
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-border ">
             {services.map((service) => {
               const Icon = getServiceIcon(service.id);
               return (
                 <div
                   key={service.id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/50  transition-colors"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 mt-0.5">
+                    <div className="p-2 rounded-lg bg-muted  text-foreground  mt-0.5">
                       <Icon className="size-4" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                        <span className="font-semibold text-sm text-foreground ">
                           {service.name}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400">
+                        <span className="font-mono text-[11px] text-muted-foreground">
                           {service.responseLatencyMs === null
                             ? "(tidak diukur)"
                             : `(${service.responseLatencyMs}ms)`}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs text-muted-foreground  mt-0.5">
                         {service.description}
                       </p>
                     </div>
@@ -529,12 +559,12 @@ function DashboardStatusPage() {
       </Card>
 
       {/* Incident & Maintenance Actions Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-border  bg-card  shadow-xs">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-semibold text-foreground ">
             Eskalasi Insiden & Pemeliharaan
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             Publikasikan pembaruan status resmi yang dapat dilihat secara terbuka oleh seluruh
             pengguna dan mitra.
           </p>
@@ -547,7 +577,7 @@ function DashboardStatusPage() {
               <Button
                 size="sm"
                 disabled={!isAdmin}
-                className="h-8 gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-xs disabled:opacity-50"
+                className="h-8 gap-1.5 text-xs bg-destructive hover:bg-destructive/10 text-destructive-foreground shadow-xs disabled:opacity-50"
               >
                 <Plus className="size-3.5" />
                 <span>Catat Insiden Baru</span>
@@ -558,7 +588,7 @@ function DashboardStatusPage() {
                 <DialogTitle className="text-base font-semibold">
                   Publikasi Insiden Baru
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-muted-foreground">
                   Insiden akan langsung muncul pada Status Page publik FALYZX GATEWAY.
                 </DialogDescription>
               </DialogHeader>
@@ -681,7 +711,7 @@ function DashboardStatusPage() {
                       initialMessage: incidentMessage,
                     })
                   }
-                  className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+                  className="h-8 text-xs bg-destructive hover:bg-destructive/10 text-destructive-foreground"
                 >
                   {createIncidentMutation.isPending ? "Menerbitkan..." : "Terbitkan Insiden"}
                 </Button>
@@ -696,7 +726,7 @@ function DashboardStatusPage() {
                 variant="outline"
                 size="sm"
                 disabled={!isAdmin}
-                className="h-8 gap-1.5 text-xs text-slate-700 dark:text-slate-300 disabled:opacity-50"
+                className="h-8 gap-1.5 text-xs text-foreground  disabled:opacity-50"
               >
                 <Calendar className="size-3.5" />
                 <span>Jadwalkan Maintenance</span>
@@ -707,7 +737,7 @@ function DashboardStatusPage() {
                 <DialogTitle className="text-base font-semibold">
                   Jadwalkan Pemeliharaan
                 </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
+                <DialogDescription className="text-xs text-muted-foreground">
                   Informasikan pemeliharaan terjadwal kepada pengguna sebelum pekerjaan teknis
                   dimulai.
                 </DialogDescription>
@@ -803,7 +833,7 @@ function DashboardStatusPage() {
                       scheduledEnd: new Date(maintEnd).toISOString(),
                     })
                   }
-                  className="h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
+                  className="h-8 text-xs bg-primary hover:bg-primary text-primary-foreground"
                 >
                   {maintenanceMutation.isPending ? "Menyimpan..." : "Simpan Jadwal"}
                 </Button>
@@ -814,11 +844,11 @@ function DashboardStatusPage() {
       </div>
 
       {/* Active Incidents Section */}
-      <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
-        <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
+      <Card className="bg-card  border-border  shadow-xs">
+        <CardHeader className="p-4 sm:p-5 border-b border-border ">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <AlertCircle className="size-4 text-amber-500" />
+            <CardTitle className="text-base font-semibold text-foreground  flex items-center gap-2">
+              <AlertCircle className="size-4 text-warning" />
               <span>Insiden Aktif yang Sedang Ditangani</span>
             </CardTitle>
             <Badge variant="outline" className="text-xs font-mono">
@@ -830,13 +860,13 @@ function DashboardStatusPage() {
         <CardContent className="p-4 sm:p-5">
           {activeIncidents.length === 0 ? (
             <div className="text-center py-8">
-              <div className="size-10 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+              <div className="size-10 rounded-full bg-success/10  text-success flex items-center justify-center mx-auto mb-2">
                 <CheckCircle2 className="size-5" />
               </div>
-              <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              <h3 className="text-sm font-semibold text-foreground ">
                 Semua Layanan Berjalan Normal
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-0.5">
+              <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-0.5">
                 Tidak ada insiden atau gangguan operasional aktif saat ini.
               </p>
             </div>
@@ -845,20 +875,20 @@ function DashboardStatusPage() {
               {activeIncidents.map((incident) => (
                 <div
                   key={incident.id}
-                  className="p-4 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/20 dark:bg-amber-950/10 space-y-3"
+                  className="p-4 rounded-xl border border-warning/30  bg-warning/10  space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                        <span className="font-semibold text-sm text-foreground ">
                           {incident.title}
                         </span>
                         {getSeverityBadge(incident.severity)}
                         {getIncidentStatusBadge(incident.status)}
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         Layanan:{" "}
-                        <strong className="text-slate-700 dark:text-slate-300">
+                        <strong className="text-foreground ">
                           {incident.serviceName}
                         </strong>{" "}
                         • Dimulai: {formatDateTime(incident.createdAt)}
@@ -873,32 +903,32 @@ function DashboardStatusPage() {
                         setUpdateStatus(incident.status);
                         setIsUpdateIncidentOpen(true);
                       }}
-                      className="h-7 text-xs font-medium self-start sm:self-auto bg-white dark:bg-slate-900"
+                      className="h-7 text-xs font-medium self-start sm:self-auto bg-card "
                     >
                       Perbarui Status
                     </Button>
                   </div>
 
                   {/* Incident updates history */}
-                  <div className="pt-2 border-t border-amber-200/40 dark:border-amber-800/30 space-y-2">
-                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                  <div className="pt-2 border-t border-warning/30  space-y-2">
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                       Kronologi Pembaruan:
                     </span>
                     <div className="space-y-2">
                       {incident.updates.map((upd) => (
                         <div
                           key={upd.id}
-                          className="text-xs p-2.5 rounded-lg bg-white/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800/60 space-y-1"
+                          className="text-xs p-2.5 rounded-lg bg-white/80  border border-border  space-y-1"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-semibold text-[11px] text-slate-700 dark:text-slate-300">
+                            <span className="font-semibold text-[11px] text-foreground ">
                               {getIncidentStatusBadge(upd.status)}
                             </span>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-[10px] text-muted-foreground">
                               {formatDateTime(upd.timestamp)}
                             </span>
                           </div>
-                          <p className="text-slate-600 dark:text-slate-300">{upd.message}</p>
+                          <p className="text-muted-foreground ">{upd.message}</p>
                         </div>
                       ))}
                     </div>
@@ -915,7 +945,7 @@ function DashboardStatusPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">Perbarui Status Insiden</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-muted-foreground">
               {selectedIncident ? selectedIncident.title : "Perbarui perkembangan investigasi"}
             </DialogDescription>
           </DialogHeader>
@@ -981,7 +1011,7 @@ function DashboardStatusPage() {
                   message: updateMessage,
                 });
               }}
-              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="h-8 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {updateIncidentMutation.isPending ? "Menyimpan..." : "Simpan Pembaruan"}
             </Button>
@@ -990,16 +1020,16 @@ function DashboardStatusPage() {
       </Dialog>
 
       {/* Scheduled Maintenances Section */}
-      <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
-        <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
-          <CardTitle className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-            <Wrench className="size-4 text-indigo-500" />
+      <Card className="bg-card  border-border  shadow-xs">
+        <CardHeader className="p-4 sm:p-5 border-b border-border ">
+          <CardTitle className="text-base font-semibold text-foreground  flex items-center gap-2">
+            <Wrench className="size-4 text-primary-strong" />
             <span>Jadwal Pemeliharaan Mendatang</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
           {scheduledMaintenances.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4 text-center">
+            <p className="text-xs text-muted-foreground py-4 text-center">
               Tidak ada jadwal pemeliharaan mendatang.
             </p>
           ) : (
@@ -1007,19 +1037,19 @@ function DashboardStatusPage() {
               {scheduledMaintenances.map((maint) => (
                 <div
                   key={maint.id}
-                  className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3.5 rounded-lg border border-border  bg-muted/50  flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                      <span className="font-semibold text-sm text-foreground ">
                         {maint.title}
                       </span>
                       <Badge variant="outline" className="text-[10px]">
                         {maint.serviceName}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-500">{maint.description}</p>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                    <p className="text-xs text-muted-foreground">{maint.description}</p>
+                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                       <Clock className="size-3" />
                       <span>
                         {formatDateTime(maint.scheduledStart)} —{" "}
@@ -1030,7 +1060,7 @@ function DashboardStatusPage() {
 
                   <Badge
                     variant="outline"
-                    className="self-start sm:self-center text-indigo-600 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/30 text-xs"
+                    className="self-start sm:self-center text-primary-strong  border-primary/30  bg-primary/10  text-xs"
                   >
                     Terjadwal
                   </Badge>
@@ -1042,19 +1072,19 @@ function DashboardStatusPage() {
       </Card>
 
       {/* Resolved Incidents History */}
-      <Card className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
-        <CardHeader className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800">
-          <CardTitle className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-            <History className="size-4 text-slate-500" />
+      <Card className="bg-card  border-border  shadow-xs">
+        <CardHeader className="p-4 sm:p-5 border-b border-border ">
+          <CardTitle className="text-base font-semibold text-foreground  flex items-center gap-2">
+            <History className="size-4 text-muted-foreground" />
             <span>Riwayat Insiden Terselesaikan</span>
           </CardTitle>
-          <CardDescription className="text-xs text-slate-500">
+          <CardDescription className="text-xs text-muted-foreground">
             Arsip transparansi insiden yang telah berhasil ditangani dan ditutup.
           </CardDescription>
         </CardHeader>
         <CardContent className="p-4 sm:p-5">
           {resolvedIncidents.length === 0 ? (
-            <p className="text-xs text-slate-400 py-4 text-center">
+            <p className="text-xs text-muted-foreground py-4 text-center">
               Belum ada riwayat insiden lampau.
             </p>
           ) : (
@@ -1062,11 +1092,11 @@ function DashboardStatusPage() {
               {resolvedIncidents.map((inc) => (
                 <div
                   key={inc.id}
-                  className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/20 space-y-2"
+                  className="p-3.5 rounded-lg border border-border  bg-muted/30  space-y-2"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-xs text-foreground ">
                         {inc.title}
                       </span>
                       <Badge variant="outline" className="text-[10px]">
@@ -1075,19 +1105,19 @@ function DashboardStatusPage() {
                     </div>
                     <Badge
                       variant="outline"
-                      className="bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border-emerald-200 text-[10px] self-start sm:self-auto"
+                      className="bg-success/10  text-success  border-success/30 text-[10px] self-start sm:self-auto"
                     >
                       Terselesaikan
                     </Badge>
                   </div>
 
                   {inc.updates[0] && (
-                    <p className="text-xs text-slate-500 italic">
+                    <p className="text-xs text-muted-foreground italic">
                       &quot;{inc.updates[0].message}&quot;
                     </p>
                   )}
 
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] text-muted-foreground">
                     Selesai: {inc.resolvedAt ? formatDateTime(inc.resolvedAt) : "-"}
                   </div>
                 </div>

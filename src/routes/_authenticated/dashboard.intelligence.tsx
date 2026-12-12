@@ -88,7 +88,7 @@ function JoyIntelligencePage() {
     {
       id: "welcome-1",
       sender: "ai",
-      text: "Halo, saya asisten Laporan Penjualan. Saya menganalisis performa pembayaran dan mutasi QRIS Anda secara riil. Silakan pilih pertanyaan cepat di bawah atau ketik pertanyaan spesifik mengenai pendapatan, jam aktif, dan anomali transaksi.",
+      text: "Halo, saya asisten Laporan Penjualan. Saya menganalisis performa pembayaran dan mutasi QRIS kamu secara riil. Silakan pilih pertanyaan cepat di bawah atau ketik pertanyaan spesifik mengenai pendapatan, jam aktif, dan anomali transaksi.",
       timestamp: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
       suggestedFollowUps: [
         "Ringkas performa transaksi periode ini",
@@ -103,6 +103,8 @@ function JoyIntelligencePage() {
   const {
     data: overview,
     isLoading,
+    isError,
+    error,
     isRefetching,
     refetch,
   } = useQuery({
@@ -168,36 +170,35 @@ function JoyIntelligencePage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border  pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <div className="size-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+            <div className="size-8 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary-strong ">
               <Sparkles className="size-4.5" />
             </div>
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground ">
               Laporan Penjualan
             </h1>
             <Badge
               variant="outline"
-              className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 font-semibold text-[11px] px-2 py-0.5"
+              className="border-success/30 text-success  bg-success/5 font-semibold text-[11px] px-2 py-0.5"
             >
-              Enterprise AI
+              
             </Badge>
           </div>
-          <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400">
-            Wawasan bisnis otomatis, pola konversi, dan deteksi anomali langsung dari mutasi
-            transaksi QRIS.
+          <p className="text-xs md:text-sm text-muted-foreground ">
+            Ringkasan penjualan toko kamu dari transaksi QRIS yang masuk.
           </p>
         </div>
 
         {/* Quota Indicator & Refresh */}
         <div className="flex items-center gap-2.5">
           {quota && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300">
-              <div className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-muted  border border-border  text-xs text-muted-foreground ">
+              <div className="size-2 rounded-full bg-success animate-pulse" />
               <span>
-                Quota AI:{" "}
-                <strong className="text-slate-900 dark:text-white font-semibold">
+                Kuota tanya:{" "}
+                <strong className="text-foreground  font-semibold">
                   {quota.remaining}
                 </strong>
                 /{quota.limit} tersisa
@@ -210,7 +211,7 @@ function JoyIntelligencePage() {
             size="sm"
             onClick={() => refetch()}
             disabled={isRefetching || isLoading}
-            className="h-8 gap-1.5 border-slate-200 dark:border-slate-800 text-xs font-medium"
+            className="h-8 gap-1.5 border-border  text-xs font-medium"
           >
             <RefreshCw className={cn("size-3.5", (isRefetching || isLoading) && "animate-spin")} />
             Perbarui Data
@@ -218,17 +219,29 @@ function JoyIntelligencePage() {
         </div>
       </div>
 
+      {isError && !overview && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+          <p className="text-sm font-semibold">Laporan penjualan gagal dimuat</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {error instanceof Error ? error.message : "Coba lagi sebentar lagi."}
+          </p>
+          <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetch()}>
+            Coba lagi
+          </Button>
+        </div>
+      )}
+
       {/* Timeframe Selector Tabs */}
       <div className="flex items-center justify-between gap-2 overflow-x-auto">
-        <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        <div className="inline-flex items-center p-1 rounded-xl bg-muted  border border-border ">
           <button
             type="button"
             onClick={() => setTimeframe("DAILY")}
             className={cn(
               "px-4 py-1.5 rounded-lg text-xs font-medium transition-all",
               timeframe === "DAILY"
-                ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200",
+                ? "bg-card  text-foreground  shadow-xs font-semibold"
+                : "text-muted-foreground  hover:text-foreground ",
             )}
           >
             Ringkasan Harian
@@ -239,8 +252,8 @@ function JoyIntelligencePage() {
             className={cn(
               "px-4 py-1.5 rounded-lg text-xs font-medium transition-all",
               timeframe === "WEEKLY"
-                ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200",
+                ? "bg-card  text-foreground  shadow-xs font-semibold"
+                : "text-muted-foreground  hover:text-foreground ",
             )}
           >
             Ringkasan Mingguan (7 Hari)
@@ -251,8 +264,8 @@ function JoyIntelligencePage() {
             className={cn(
               "px-4 py-1.5 rounded-lg text-xs font-medium transition-all",
               timeframe === "MONTHLY"
-                ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200",
+                ? "bg-card  text-foreground  shadow-xs font-semibold"
+                : "text-muted-foreground  hover:text-foreground ",
             )}
           >
             Ringkasan Bulanan (30 Hari)
@@ -260,25 +273,25 @@ function JoyIntelligencePage() {
         </div>
 
         {overview && (
-          <span className="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
+          <span className="text-xs text-muted-foreground  hidden sm:inline">
             Sinkronisasi: {formatDateTime(overview.generatedAt)}
           </span>
         )}
       </div>
 
       {/* AI Business Executive Summary Hero */}
-      <Card className="border border-slate-200 dark:border-slate-800 shadow-xs bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 text-white overflow-hidden relative">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      <Card className="border border-border  shadow-xs bg-card text-foreground overflow-hidden relative">
+        
 
         <CardContent className="p-5 md:p-6 relative z-10 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div className="flex items-center gap-2">
-              <span className="flex size-2 rounded-full bg-emerald-400 animate-ping" />
-              <span className="text-xs font-semibold tracking-wide uppercase text-emerald-400">
-                AI Executive Summary • {overview?.periodLabel || "Periode Aktif"}
+              <span className="flex size-2 rounded-full bg-primary " />
+              <span className="text-xs font-semibold tracking-wide uppercase text-primary-strong">
+                Ringkasan • {overview?.periodLabel || "Periode Aktif"}
               </span>
             </div>
-            <span className="text-[11px] text-slate-400">
+            <span className="text-[11px] text-muted-foreground">
               Analisis matematis komparatif terhadap{" "}
               {overview?.comparisonLabel || "periode sebelumnya"}
             </span>
@@ -286,79 +299,79 @@ function JoyIntelligencePage() {
 
           {isLoading ? (
             <div className="space-y-2">
-              <Skeleton className="h-5 w-full bg-slate-800" />
-              <Skeleton className="h-5 w-4/5 bg-slate-800" />
+              <Skeleton className="h-5 w-full bg-muted" />
+              <Skeleton className="h-5 w-4/5 bg-muted" />
             </div>
           ) : (
-            <p className="text-sm md:text-base leading-relaxed text-slate-200 font-normal">
+            <p className="text-sm md:text-base leading-relaxed text-muted-foreground font-normal">
               {overview?.executiveSummary}
             </p>
           )}
 
           {/* Quick Metric Snapshot Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
-            <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="text-[11px] font-medium text-slate-400 mb-1">Omset Terverifikasi</div>
-              <div className="text-base md:text-lg font-bold text-white tracking-tight">
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1">Omset Terverifikasi</div>
+              <div className="text-base md:text-lg font-bold text-foreground tracking-tight nums">
                 {isLoading ? (
-                  <Skeleton className="h-6 w-24 bg-slate-700" />
+                  <Skeleton className="h-6 w-24 bg-muted" />
                 ) : (
                   formatIDR(metrics?.currentRevenue ?? 0)
                 )}
               </div>
               <div className="flex items-center gap-1 text-[11px] mt-1">
                 {(metrics?.revenueDeltaPct ?? 0) >= 0 ? (
-                  <span className="text-emerald-400 flex items-center font-medium">
+                  <span className="text-success flex items-center font-medium">
                     <TrendingUp className="size-3 mr-0.5 inline" />+{metrics?.revenueDeltaPct}%
                   </span>
                 ) : (
-                  <span className="text-rose-400 flex items-center font-medium">
+                  <span className="text-destructive flex items-center font-medium">
                     <TrendingDown className="size-3 mr-0.5 inline" />
                     {metrics?.revenueDeltaPct}%
                   </span>
                 )}
-                <span className="text-slate-400 truncate">vs {overview?.comparisonLabel}</span>
+                <span className="text-muted-foreground truncate">vs {overview?.comparisonLabel}</span>
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="text-[11px] font-medium text-slate-400 mb-1">Rasio Keberhasilan</div>
-              <div className="text-base md:text-lg font-bold text-white tracking-tight">
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1">Rasio Keberhasilan</div>
+              <div className="text-base md:text-lg font-bold text-foreground tracking-tight nums">
                 {isLoading ? (
-                  <Skeleton className="h-6 w-16 bg-slate-700" />
+                  <Skeleton className="h-6 w-16 bg-muted" />
                 ) : (
                   `${metrics?.successRate ?? 0}%`
                 )}
               </div>
-              <div className="text-[11px] text-slate-400 mt-1">
+              <div className="text-[11px] text-muted-foreground mt-1">
                 {metrics?.paidCount ?? 0} dari {metrics?.totalInvoices ?? 0} tagihan lunas
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="text-[11px] font-medium text-slate-400 mb-1">Jam Transaksi Aktif</div>
-              <div className="text-sm md:text-base font-bold text-emerald-300 tracking-tight">
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1">Jam Transaksi Aktif</div>
+              <div className="text-sm md:text-base font-bold text-foreground tracking-tight nums">
                 {isLoading ? (
-                  <Skeleton className="h-6 w-24 bg-slate-700" />
+                  <Skeleton className="h-6 w-24 bg-muted" />
                 ) : (
                   (overview?.transactionPatternAnalysis.peakHourWindow ?? "19.00–21.00 WIB")
                 )}
               </div>
-              <div className="text-[11px] text-slate-400 mt-1">Konsentrasi transaksi tertinggi</div>
+              <div className="text-[11px] text-muted-foreground mt-1">Konsentrasi transaksi tertinggi</div>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-              <div className="text-[11px] font-medium text-slate-400 mb-1">
+            <div className="p-3 rounded-lg bg-muted border border-border">
+              <div className="text-[11px] font-medium text-muted-foreground mb-1">
                 Rata-rata Nilai (AOV)
               </div>
-              <div className="text-base md:text-lg font-bold text-white tracking-tight">
+              <div className="text-base md:text-lg font-bold text-foreground tracking-tight nums">
                 {isLoading ? (
-                  <Skeleton className="h-6 w-20 bg-slate-700" />
+                  <Skeleton className="h-6 w-20 bg-muted" />
                 ) : (
                   formatIDR(metrics?.averageOrderValue ?? 0)
                 )}
               </div>
-              <div className="text-[11px] text-slate-400 mt-1">Per transaksi pembayaran</div>
+              <div className="text-[11px] text-muted-foreground mt-1">Per transaksi pembayaran</div>
             </div>
           </div>
         </CardContent>
@@ -367,18 +380,18 @@ function JoyIntelligencePage() {
       {/* Primary Insight Cards Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* 1. Revenue Trend Analysis */}
-        <Card className="border border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/60">
+        <Card className="border border-border  shadow-xs">
+          <CardHeader className="pb-3 border-b border-border ">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40">
+                <div className="p-1.5 rounded-md bg-primary/10 text-primary-strong border border-primary/30 ">
                   <TrendingUp className="size-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                  <CardTitle className="text-base font-semibold text-foreground ">
                     Analisis Tren Pendapatan
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  <CardDescription className="text-xs text-muted-foreground ">
                     Pergerakan omset terverifikasi terhadap periode {overview?.comparisonLabel}
                   </CardDescription>
                 </div>
@@ -390,10 +403,10 @@ function JoyIntelligencePage() {
                   className={cn(
                     "text-xs font-medium px-2 py-0.5",
                     overview.revenueTrendAnalysis.growthVelocity === "ACCELERATING"
-                      ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
+                      ? "border-success/30 text-success  bg-success/5"
                       : overview.revenueTrendAnalysis.growthVelocity === "DECLINING"
-                        ? "border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-500/5"
-                        : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400",
+                        ? "border-destructive/30 text-destructive  bg-destructive/5"
+                        : "border-border  text-muted-foreground ",
                   )}
                 >
                   {overview.revenueTrendAnalysis.growthVelocity === "ACCELERATING"
@@ -407,7 +420,7 @@ function JoyIntelligencePage() {
           </CardHeader>
 
           <CardContent className="pt-4 space-y-4">
-            <p className="text-xs md:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs md:text-sm text-muted-foreground  leading-relaxed">
               {overview?.revenueTrendAnalysis.description}
             </p>
 
@@ -423,29 +436,29 @@ function JoyIntelligencePage() {
                   >
                     <defs>
                       <linearGradient id="colorCurrent" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                        <stop offset="5%" stopColor="#007BFF" stopOpacity={0.3} />
+                        <stop offset="95%" stopColor="#007BFF" stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="colorPrev" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#94a3b8" stopOpacity={0.2} />
-                        <stop offset="95%" stopColor="#94a3b8" stopOpacity={0} />
+                        <stop offset="5%" stopColor="var(--muted-foreground)" stopOpacity={0.2} />
+                        <stop offset="95%" stopColor="var(--muted-foreground)" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke="#334155"
+                      stroke="var(--muted-foreground)"
                       opacity={0.15}
                     />
                     <XAxis
                       dataKey="label"
-                      stroke="#94a3b8"
+                      stroke="var(--muted-foreground)"
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
                     />
                     <YAxis
-                      stroke="#94a3b8"
+                      stroke="var(--muted-foreground)"
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
@@ -463,14 +476,14 @@ function JoyIntelligencePage() {
                           const prev = payload.find((p) => p.dataKey === "previous")
                             ?.value as number;
                           return (
-                            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 shadow-md text-xs space-y-1">
-                              <div className="font-semibold text-slate-800 dark:text-slate-100">
+                            <div className="rounded-lg border border-border  bg-card  p-2.5 shadow-md text-xs space-y-1">
+                              <div className="font-semibold text-foreground ">
                                 {payload[0]?.payload.date}
                               </div>
-                              <div className="text-emerald-600 dark:text-emerald-400 font-medium">
+                              <div className="text-success  font-medium">
                                 Periode Saat Ini: {formatIDR(curr ?? 0)}
                               </div>
-                              <div className="text-slate-500 font-medium">
+                              <div className="text-muted-foreground font-medium">
                                 Periode Sebelumnya: {formatIDR(prev ?? 0)}
                               </div>
                             </div>
@@ -482,7 +495,7 @@ function JoyIntelligencePage() {
                     <Area
                       type="monotone"
                       dataKey="previous"
-                      stroke="#94a3b8"
+                      stroke="var(--muted-foreground)"
                       strokeWidth={1.5}
                       strokeDasharray="4 4"
                       fillOpacity={1}
@@ -492,7 +505,7 @@ function JoyIntelligencePage() {
                     <Area
                       type="monotone"
                       dataKey="current"
-                      stroke="#10b981"
+                      stroke="#007BFF"
                       strokeWidth={2}
                       fillOpacity={1}
                       fill="url(#colorCurrent)"
@@ -503,13 +516,13 @@ function JoyIntelligencePage() {
               )}
             </div>
 
-            <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800/60">
+            <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t border-border ">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-full bg-emerald-500" /> Periode Ini
+                  <span className="size-2.5 rounded-full bg-success" /> Periode Ini
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-full bg-slate-400 border border-slate-300 dark:border-slate-600" />{" "}
+                  <span className="size-2.5 rounded-full bg-muted border border-border " />{" "}
                   Periode Lalu
                 </span>
               </div>
@@ -521,26 +534,26 @@ function JoyIntelligencePage() {
         </Card>
 
         {/* 2. Transaction Pattern Analysis */}
-        <Card className="border border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/60">
+        <Card className="border border-border  shadow-xs">
+          <CardHeader className="pb-3 border-b border-border ">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800/40">
+                <div className="p-1.5 rounded-md bg-primary/10  text-primary-strong  border border-primary/30 ">
                   <Clock className="size-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                  <CardTitle className="text-base font-semibold text-foreground ">
                     Pola & Waktu Transaksi
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                    Distribusi 24 jam transaksi dan jam terpadat toko Anda
+                  <CardDescription className="text-xs text-muted-foreground ">
+                    Distribusi 24 jam transaksi dan jam terpadat toko kamu
                   </CardDescription>
                 </div>
               </div>
 
               <Badge
                 variant="outline"
-                className="text-xs font-semibold px-2 py-0.5 border-sky-500/30 text-sky-600 dark:text-sky-400 bg-sky-500/5"
+                className="text-xs font-semibold px-2 py-0.5 border-primary/30 text-primary-strong  bg-primary/5"
               >
                 Puncak: {overview?.transactionPatternAnalysis.peakHourWindow ?? "19.00–21.00 WIB"}
               </Badge>
@@ -548,7 +561,7 @@ function JoyIntelligencePage() {
           </CardHeader>
 
           <CardContent className="pt-4 space-y-4">
-            <p className="text-xs md:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-xs md:text-sm text-muted-foreground  leading-relaxed">
               {overview?.transactionPatternAnalysis.description}
             </p>
 
@@ -565,19 +578,19 @@ function JoyIntelligencePage() {
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke="#334155"
+                      stroke="var(--muted-foreground)"
                       opacity={0.15}
                     />
                     <XAxis
                       dataKey="hourLabel"
-                      stroke="#94a3b8"
+                      stroke="var(--muted-foreground)"
                       fontSize={10}
                       tickLine={false}
                       axisLine={false}
                       interval={3}
                     />
                     <YAxis
-                      stroke="#94a3b8"
+                      stroke="var(--muted-foreground)"
                       fontSize={11}
                       tickLine={false}
                       axisLine={false}
@@ -592,14 +605,14 @@ function JoyIntelligencePage() {
                             volume: number;
                           };
                           return (
-                            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 shadow-md text-xs space-y-1">
-                              <div className="font-semibold text-slate-800 dark:text-slate-100">
+                            <div className="rounded-lg border border-border  bg-card  p-2.5 shadow-md text-xs space-y-1">
+                              <div className="font-semibold text-foreground ">
                                 Pukul {item.hourLabel} WIB
                               </div>
-                              <div className="text-sky-600 dark:text-sky-400 font-medium">
+                              <div className="text-primary-strong  font-medium">
                                 Jumlah Transaksi: {item.count} pembayaran
                               </div>
-                              <div className="text-slate-500">
+                              <div className="text-muted-foreground">
                                 Total Nominal: {formatIDR(item.volume)}
                               </div>
                             </div>
@@ -615,7 +628,7 @@ function JoyIntelligencePage() {
                           return (
                             <Cell
                               key={`cell-${index}`}
-                              fill={isPeak ? "#0284c7" : "#38bdf8"}
+                              fill={isPeak ? "#007BFF" : "#66B2FF"}
                               opacity={entry.count > 0 ? 0.9 : 0.2}
                             />
                           );
@@ -627,28 +640,28 @@ function JoyIntelligencePage() {
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/60 text-center">
-              <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                <span className="text-[10px] text-slate-500 uppercase block font-medium">
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border  text-center">
+              <div className="p-2 rounded-lg bg-muted ">
+                <span className="text-[10px] text-muted-foreground uppercase block font-medium">
                   Tiket Mikro (&lt; 50k)
                 </span>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                <span className="text-xs font-bold text-foreground ">
                   {overview?.transactionPatternAnalysis.ticketSizeDistribution.micro ?? 0} tx
                 </span>
               </div>
-              <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                <span className="text-[10px] text-slate-500 uppercase block font-medium">
+              <div className="p-2 rounded-lg bg-muted ">
+                <span className="text-[10px] text-muted-foreground uppercase block font-medium">
                   Menengah (50k–500k)
                 </span>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                <span className="text-xs font-bold text-foreground ">
                   {overview?.transactionPatternAnalysis.ticketSizeDistribution.medium ?? 0} tx
                 </span>
               </div>
-              <div className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
-                <span className="text-[10px] text-slate-500 uppercase block font-medium">
+              <div className="p-2 rounded-lg bg-muted ">
+                <span className="text-[10px] text-muted-foreground uppercase block font-medium">
                   Besar (&gt; 500k)
                 </span>
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                <span className="text-xs font-bold text-foreground ">
                   {overview?.transactionPatternAnalysis.ticketSizeDistribution.large ?? 0} tx
                 </span>
               </div>
@@ -657,18 +670,18 @@ function JoyIntelligencePage() {
         </Card>
 
         {/* 3. Anomaly Detection */}
-        <Card className="border border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/60">
+        <Card className="border border-border  shadow-xs">
+          <CardHeader className="pb-3 border-b border-border ">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/40">
+                <div className="p-1.5 rounded-md bg-warning/10  text-warning  border border-warning/30 ">
                   <ShieldAlert className="size-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                  <CardTitle className="text-base font-semibold text-foreground ">
                     Deteksi Anomali & Risiko
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  <CardDescription className="text-xs text-muted-foreground ">
                     Pemantauan deviasi abnormal, invoice pending, dan lonjakan expired
                   </CardDescription>
                 </div>
@@ -676,7 +689,7 @@ function JoyIntelligencePage() {
 
               <Badge
                 variant="outline"
-                className="text-xs font-semibold px-2 py-0.5 border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/5"
+                className="text-xs font-semibold px-2 py-0.5 border-warning/30 text-warning  bg-warning/5"
               >
                 {overview?.anomalyDetection.length ?? 0} Temuan Terdeteksi
               </Badge>
@@ -696,22 +709,22 @@ function JoyIntelligencePage() {
                   className={cn(
                     "p-3.5 rounded-xl border transition-colors",
                     anomaly.severity === "HIGH"
-                      ? "bg-rose-50/70 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/50 text-rose-900 dark:text-rose-200"
+                      ? "bg-destructive/10  border-destructive/30  text-destructive "
                       : anomaly.severity === "MEDIUM"
-                        ? "bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200"
+                        ? "bg-warning/10  border-warning/30  text-warning "
                         : anomaly.severity === "INFO"
-                          ? "bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/50 text-emerald-900 dark:text-emerald-200"
-                          : "bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200",
+                          ? "bg-success/10  border-success/30  text-success "
+                          : "bg-muted  border-border  text-foreground ",
                   )}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1">
                     <div className="flex items-center gap-1.5 font-semibold text-xs md:text-sm">
                       {anomaly.severity === "HIGH" ? (
-                        <AlertCircle className="size-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                        <AlertCircle className="size-4 text-destructive  shrink-0" />
                       ) : anomaly.severity === "MEDIUM" ? (
-                        <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <AlertTriangle className="size-4 text-warning  shrink-0" />
                       ) : (
-                        <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="size-4 text-success  shrink-0" />
                       )}
                       <span>{anomaly.title}</span>
                     </div>
@@ -735,7 +748,7 @@ function JoyIntelligencePage() {
                 </div>
               ))
             ) : (
-              <div className="text-center py-6 text-xs text-slate-500">
+              <div className="text-center py-6 text-xs text-muted-foreground">
                 Tidak ada anomali terdeteksi pada periode ini.
               </div>
             )}
@@ -743,18 +756,18 @@ function JoyIntelligencePage() {
         </Card>
 
         {/* 4. Strategic Business Recommendations */}
-        <Card className="border border-slate-200 dark:border-slate-800 shadow-xs">
-          <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/60">
+        <Card className="border border-border  shadow-xs">
+          <CardHeader className="pb-3 border-b border-border ">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-md bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800/40">
+                <div className="p-1.5 rounded-md bg-primary/10  text-primary-strong  border border-primary/30 ">
                   <Lightbulb className="size-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold text-slate-900 dark:text-white">
+                  <CardTitle className="text-base font-semibold text-foreground ">
                     Rekomendasi Bisnis Terarah
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  <CardDescription className="text-xs text-muted-foreground ">
                     Saran taktis actionable untuk meningkatkan rasio settlement dan volume
                   </CardDescription>
                 </div>
@@ -762,7 +775,7 @@ function JoyIntelligencePage() {
 
               <Badge
                 variant="outline"
-                className="text-xs font-semibold px-2 py-0.5 border-purple-500/30 text-purple-600 dark:text-purple-400 bg-purple-500/5"
+                className="text-xs font-semibold px-2 py-0.5 border-primary/30 text-primary-strong  bg-primary/5"
               >
                 Strategi Finansial
               </Badge>
@@ -779,10 +792,10 @@ function JoyIntelligencePage() {
               overview.businessRecommendations.map((rec) => (
                 <div
                   key={rec.id}
-                  className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-300 dark:hover:border-slate-700 transition-colors space-y-1.5"
+                  className="p-3.5 rounded-xl border border-border  bg-card  hover:border-border  transition-colors space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs md:text-sm font-semibold text-slate-900 dark:text-white">
+                    <span className="text-xs md:text-sm font-semibold text-foreground ">
                       {rec.title}
                     </span>
                     <Badge
@@ -790,26 +803,26 @@ function JoyIntelligencePage() {
                       className={cn(
                         "text-[10px] font-semibold uppercase px-1.5 py-0",
                         rec.priority === "HIGH"
-                          ? "border-rose-500/40 text-rose-600 dark:text-rose-400 bg-rose-500/5"
-                          : "border-sky-500/40 text-sky-600 dark:text-sky-400 bg-sky-500/5",
+                          ? "border-destructive/30 text-destructive  bg-destructive/5"
+                          : "border-primary/30 text-primary-strong  bg-primary/5",
                       )}
                     >
                       {rec.priority} Prioritas
                     </Badge>
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <p className="text-xs text-muted-foreground  leading-relaxed">
                     {rec.description}
                   </p>
 
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 pt-0.5">
+                  <div className="flex items-center gap-1 text-[11px] font-medium text-success  pt-0.5">
                     <Target className="size-3" />
                     <span>Estimasi Dampak: {rec.expectedImpact}</span>
                   </div>
                 </div>
               ))
             ) : (
-              <div className="text-center py-6 text-xs text-slate-500">
+              <div className="text-center py-6 text-xs text-muted-foreground">
                 Belum ada rekomendasi baru.
               </div>
             )}
@@ -818,19 +831,19 @@ function JoyIntelligencePage() {
       </div>
 
       {/* Interactive Joy AI Chat Assistant Interface */}
-      <Card className="border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <CardHeader className="bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <Card className="border border-border  shadow-sm overflow-hidden">
+        <CardHeader className="bg-muted  border-b border-border  pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="size-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+              <div className="size-7 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center text-primary-strong ">
                 <Bot className="size-4" />
               </div>
               <div>
-                <CardTitle className="text-sm md:text-base font-semibold text-slate-900 dark:text-white">
+                <CardTitle className="text-sm md:text-base font-semibold text-foreground ">
                   Tanya asisten Laporan Penjualan
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
-                  Eksplorasi data transaksi spesifik melalui antarmuka tanya-jawab cerdas
+                <CardDescription className="text-xs text-muted-foreground ">
+                  Eksplorasi data transaksi spesifik melalui antarmuka tanya-jawab
                 </CardDescription>
               </div>
             </div>
@@ -838,7 +851,7 @@ function JoyIntelligencePage() {
             <div className="flex items-center gap-2">
               <Badge
                 variant="outline"
-                className="text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                className="text-[11px] text-muted-foreground  bg-muted  border-border "
               >
                 Konteks: {overview?.periodLabel || "Mingguan"}
               </Badge>
@@ -850,7 +863,7 @@ function JoyIntelligencePage() {
                     {
                       id: `reset-${Date.now()}`,
                       sender: "ai",
-                      text: "Riwayat percakapan dibersihkan. Silakan ajukan pertanyaan seputar analisis transaksi toko Anda.",
+                      text: "Riwayat percakapan dibersihkan. Silakan ajukan pertanyaan seputar analisis transaksi toko kamu.",
                       timestamp: new Date().toLocaleTimeString("id-ID", {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -863,7 +876,7 @@ function JoyIntelligencePage() {
                     },
                   ])
                 }
-                className="h-7 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+                className="h-7 text-xs text-muted-foreground hover:text-foreground "
               >
                 Bersihkan Chat
               </Button>
@@ -883,7 +896,7 @@ function JoyIntelligencePage() {
                 )}
               >
                 {msg.sender === "ai" && (
-                  <div className="size-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                  <div className="size-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
                     <Sparkles className="size-3.5" />
                   </div>
                 )}
@@ -892,15 +905,15 @@ function JoyIntelligencePage() {
                   className={cn(
                     "max-w-[85%] rounded-2xl p-3.5 text-xs md:text-sm leading-relaxed shadow-xs",
                     msg.sender === "user"
-                      ? "bg-emerald-600 text-white rounded-tr-xs"
-                      : "bg-slate-100 dark:bg-slate-800/90 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700/60 rounded-tl-xs",
+                      ? "bg-primary text-primary-foreground rounded-tr-xs"
+                      : "bg-muted  text-foreground  border border-border  rounded-tl-xs",
                   )}
                 >
                   <div className="whitespace-pre-line font-normal">{msg.text}</div>
                   <div
                     className={cn(
                       "text-[10px] mt-1.5 text-right opacity-70",
-                      msg.sender === "user" ? "text-emerald-100" : "text-slate-400",
+                      msg.sender === "user" ? "text-success" : "text-muted-foreground",
                     )}
                   >
                     {msg.timestamp}
@@ -908,8 +921,8 @@ function JoyIntelligencePage() {
 
                   {/* Suggested Follow Up Chips for AI responses */}
                   {msg.suggestedFollowUps && msg.suggestedFollowUps.length > 0 && (
-                    <div className="mt-3 pt-2.5 border-t border-slate-200/60 dark:border-slate-700/60 flex flex-wrap gap-1.5">
-                      <span className="text-[10px] text-slate-500 block w-full mb-0.5">
+                    <div className="mt-3 pt-2.5 border-t border-border  flex flex-wrap gap-1.5">
+                      <span className="text-[10px] text-muted-foreground block w-full mb-0.5">
                         Saran Pertanyaan Lanjutan:
                       </span>
                       {msg.suggestedFollowUps.map((prompt, idx) => (
@@ -918,7 +931,7 @@ function JoyIntelligencePage() {
                           type="button"
                           disabled={chatMutation.isPending}
                           onClick={() => handleSendMessage(prompt)}
-                          className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors text-left"
+                          className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-card border border-border hover:border-primary/40 hover:text-primary-strong  transition-colors text-left"
                         >
                           {prompt}
                         </button>
@@ -928,7 +941,7 @@ function JoyIntelligencePage() {
                 </div>
 
                 {msg.sender === "user" && (
-                  <div className="size-7 rounded-full bg-slate-900 dark:bg-slate-700 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
+                  <div className="size-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
                     <User className="size-3.5" />
                   </div>
                 )}
@@ -937,12 +950,12 @@ function JoyIntelligencePage() {
 
             {chatMutation.isPending && (
               <div className="flex gap-2.5 items-start">
-                <div className="size-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 animate-pulse">
+                <div className="size-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 animate-pulse">
                   <Sparkles className="size-3.5" />
                 </div>
-                <div className="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/60 text-xs text-slate-500 flex items-center gap-2">
-                  <span className="size-1.5 rounded-full bg-emerald-500 animate-ping" />
-                  Asisten Laporan Penjualan sedang menganalisis mutasi transaksi Anda...
+                <div className="p-3.5 rounded-2xl bg-muted  border border-border  text-xs text-muted-foreground flex items-center gap-2">
+                  <span className="size-1.5 rounded-full bg-success " />
+                  Asisten Laporan Penjualan sedang menganalisis mutasi transaksi kamu...
                 </div>
               </div>
             )}
@@ -954,28 +967,28 @@ function JoyIntelligencePage() {
               e.preventDefault();
               handleSendMessage();
             }}
-            className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"
+            className="flex items-center gap-2 pt-2 border-t border-border "
           >
             <Input
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="Tanyakan performa bisnis, omset, jam aktif, atau anomali transaksi..."
               disabled={chatMutation.isPending}
-              className="text-xs md:text-sm h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+              className="text-xs md:text-sm h-10 rounded-xl bg-card  border-border "
             />
             <Button
               type="submit"
               disabled={!chatInput.trim() || chatMutation.isPending}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5 shadow-xs shrink-0"
+              className="h-10 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold gap-1.5 shadow-xs shrink-0"
             >
               <Send className="size-3.5" />
               Kirim
             </Button>
           </form>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+          <div className="flex items-center justify-between text-[11px] text-muted-foreground  px-1">
             <span>
-              Analisis bersifat <em>read-only</em> dan menggunakan otorisasi data akun Anda sendiri.
+              Analisis bersifat <em>read-only</em> dan menggunakan otorisasi data akun kamu sendiri.
             </span>
             <span>Laporan Penjualan</span>
           </div>

@@ -72,7 +72,7 @@ export type CheckoutBranding = {
 
 const DEFAULT_BRANDING: CheckoutBranding = {
   logoUrl: "",
-  brandColor: "#10B981",
+  brandColor: "#007BFF",
   checkoutHeadline: "Selesaikan Pembayaran Anda",
   paymentDescription: "Transfer nominal tepat sesuai total tagihan agar pembayaran terverifikasi otomatis.",
   footerText: "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY",
@@ -81,7 +81,7 @@ const DEFAULT_BRANDING: CheckoutBranding = {
 
 const PRESET_COLORS = [
   { name: "Emerald", hex: "#10B981" },
-  { name: "Navy", hex: "#101828" },
+  { name: "Navy", hex: "#0A0F1D" },
   { name: "Royal Blue", hex: "#2563EB" },
   { name: "Indigo", hex: "#4F46E5" },
   { name: "Violet", hex: "#7C3AED" },
@@ -111,7 +111,7 @@ function SettingsPage() {
     queryFn: () => fetchBranding({}),
   });
 
-  const [activeTab, setActiveTab] = useState<"general" | "branding">("general");
+  const [activeTab, setActiveTab] = useState<"toko" | "transaksi" | "keamanan" | "branding">("toko");
 
   // General Settings State
   const [storeName, setStoreName] = useState("");
@@ -123,7 +123,7 @@ function SettingsPage() {
 
   // Custom Checkout Branding State
   const [branding, setBranding] = useState<CheckoutBranding>(DEFAULT_BRANDING);
-  const [customColorInput, setCustomColorInput] = useState("#10B981");
+  const [customColorInput, setCustomColorInput] = useState("#007BFF");
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
 
@@ -188,7 +188,7 @@ function SettingsPage() {
         // ignore
       }
       toast.success("Branding checkout berhasil disimpan ke Supabase!", {
-        description: "Halaman checkout pelanggan Anda sekarang menggunakan tema kustom ini.",
+        description: "Halaman checkout pelanggan kamu sekarang menggunakan tema kustom ini.",
       });
       void queryClient.invalidateQueries({ queryKey: ["merchant-branding"] });
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
@@ -272,7 +272,7 @@ function SettingsPage() {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
-      toast.success("Tautan instruksi reset password telah dikirim ke email Anda.");
+      toast.success("Tautan instruksi reset password telah dikirim ke email kamu.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal mengirim permintaan reset password.");
     } finally {
@@ -294,7 +294,7 @@ function SettingsPage() {
 
   if (workspace.isPending) {
     return (
-      <div className="space-y-6 max-w-4xl">
+      <div className="space-y-6 max-w-4xl" role="status" aria-label="Memuat pengaturan">
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-48 w-full rounded-xl" />
         <Skeleton className="h-48 w-full rounded-xl" />
@@ -302,39 +302,59 @@ function SettingsPage() {
     );
   }
 
+  if (workspace.isError) {
+    return (
+      <div className="max-w-4xl rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+        <p className="text-sm font-semibold">Pengaturan gagal dimuat</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {workspace.error instanceof Error ? workspace.error.message : "Coba lagi sebentar lagi."}
+        </p>
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => void workspace.refetch()}>
+          Coba lagi
+        </Button>
+      </div>
+    );
+  }
+
   const merchant = workspace.data?.merchant;
 
   return (
-    <div className="space-y-8 max-w-5xl">
+    <div className="space-y-6 max-w-5xl">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Pengaturan &amp; Kustomisasi
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
+          Pengaturan
         </h1>
-        <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-          Kelola profil usaha, parameter transaksi QRIS, tampilan checkout pelanggan, dan keamanan gateway.
+        <p className="mt-1 text-xs sm:text-sm text-muted-foreground ">
+          Atur toko kamu per bagian. Buka satu bagian, ubah, lalu simpan.
         </p>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "general" | "branding")} className="w-full">
-        <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-          <TabsTrigger value="general" className="text-xs font-semibold px-4 py-2 gap-2">
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="w-full">
+        <TabsList className="flex w-full justify-start overflow-x-auto scrollbar-none bg-muted p-1 rounded-lg sm:w-auto">
+          <TabsTrigger value="toko" className="text-xs font-semibold px-3 py-2 gap-1.5">
             <Store className="size-3.5" />
-            <span>Pengaturan Umum</span>
+            <span>Toko</span>
           </TabsTrigger>
-          <TabsTrigger value="branding" className="text-xs font-semibold px-4 py-2 gap-2">
+          <TabsTrigger value="transaksi" className="text-xs font-semibold px-3 py-2 gap-1.5">
+            <Hash className="size-3.5" />
+            <span>Transaksi</span>
+          </TabsTrigger>
+          <TabsTrigger value="keamanan" className="text-xs font-semibold px-3 py-2 gap-1.5">
+            <ShieldCheck className="size-3.5" />
+            <span>Keamanan</span>
+          </TabsTrigger>
+          <TabsTrigger value="branding" className="text-xs font-semibold px-3 py-2 gap-1.5">
             <Palette className="size-3.5" />
-            <span>Custom Checkout Branding</span>
+            <span>Tampilan bayar</span>
           </TabsTrigger>
         </TabsList>
 
-        {/* TAB 1: GENERAL SETTINGS */}
-        <TabsContent value="general" className="space-y-6 mt-6">
-          <div className="grid gap-6">
+        <TabsContent value="toko" className="mt-4">
             {/* Identitas Bisnis */}
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-              <CardHeader className="pb-4 border-b border-slate-100 dark:border-slate-800/80">
+            <Card className="border-border  bg-card  shadow-xs">
+              <CardHeader className="pb-4 border-b border-border ">
                 <div className="flex items-center gap-2">
-                  <Store className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+                  <Store className="size-4.5 text-primary-strong " />
                   <CardTitle className="text-base font-semibold">Identitas & Profil Toko</CardTitle>
                 </div>
                 <CardDescription className="text-xs">
@@ -343,7 +363,7 @@ function SettingsPage() {
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
                 <div className="grid gap-2">
-                  <Label htmlFor="storeName" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <Label htmlFor="storeName" className="text-xs font-medium text-foreground ">
                     Nama Toko / Merchant
                   </Label>
                   <Input
@@ -353,16 +373,27 @@ function SettingsPage() {
                     placeholder="Misal: Toko Digital Mandiri"
                     className="max-w-md text-sm"
                   />
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-foreground">
                     Nama ini muncul sebagai identitas penerima tagihan pada halaman pembayaran pelanggan.
                   </p>
                 </div>
 
+                <div>
+                  <Button
+                    onClick={() => settingsMutation.mutate()}
+                    disabled={settingsMutation.isPending || !storeName.trim()}
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9 gap-1.5"
+                  >
+                    <Save className="size-3.5" />
+                    <span>{settingsMutation.isPending ? "Menyimpan..." : "Simpan perubahan"}</span>
+                  </Button>
+                </div>
+
                 {merchant && (
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="pt-2 border-t border-border  flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div>
-                      <span className="text-slate-500">Merchant ID (UUID):</span>
-                      <p className="font-mono text-slate-900 dark:text-slate-200 mt-0.5">{merchant.id}</p>
+                      <span className="text-muted-foreground">Merchant ID (UUID):</span>
+                      <p className="font-mono text-foreground  mt-0.5">{merchant.id}</p>
                     </div>
                     <Button
                       variant="outline"
@@ -370,7 +401,7 @@ function SettingsPage() {
                       onClick={() => handleCopyMerchantId(merchant.id)}
                       className="h-8 gap-1.5 text-xs self-start sm:self-auto"
                     >
-                      {copiedId ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                      {copiedId ? <Check className="size-3 text-success" /> : <Copy className="size-3" />}
                       <span>{copiedId ? "Tersalin" : "Salin ID"}</span>
                     </Button>
                   </div>
@@ -378,11 +409,14 @@ function SettingsPage() {
               </CardContent>
             </Card>
 
+        </TabsContent>
+
+        <TabsContent value="transaksi" className="mt-4">
             {/* Preferensi QRIS & Verifikasi */}
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-              <CardHeader className="pb-4 border-b border-slate-100 dark:border-slate-800/80">
+            <Card className="border-border  bg-card  shadow-xs">
+              <CardHeader className="pb-4 border-b border-border ">
                 <div className="flex items-center gap-2">
-                  <Hash className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+                  <Hash className="size-4.5 text-primary-strong " />
                   <CardTitle className="text-base font-semibold">Parameter Transaksi QRIS</CardTitle>
                 </div>
                 <CardDescription className="text-xs">
@@ -393,14 +427,14 @@ function SettingsPage() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <Label htmlFor="uniqueCodeToggle" className="text-sm font-medium text-slate-900 dark:text-white cursor-pointer">
+                      <Label htmlFor="uniqueCodeToggle" className="text-sm font-medium text-foreground  cursor-pointer">
                         Kode Unik Otomatis (3 Digit)
                       </Label>
-                      <Badge variant="outline" className="text-[10px] font-medium border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5">
+                      <Badge variant="outline" className="text-[10px] font-medium border-success/30 text-success  bg-success/5">
                         Rekomendasi
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-500 leading-relaxed max-w-xl">
+                    <p className="text-xs text-muted-foreground leading-relaxed max-w-xl">
                       Menambahkan nominal acak 1–999 perak pada tagihan (contoh: Rp 50.000 menjadi Rp 50.412) agar sistem mencocokkan pembayaran uang masuk secara instan tanpa tertukar dengan pelanggan lain.
                     </p>
                   </div>
@@ -411,8 +445,8 @@ function SettingsPage() {
                   />
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
-                  <Label htmlFor="ttlSelect" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <div className="pt-4 border-t border-border  space-y-2">
+                  <Label htmlFor="ttlSelect" className="text-xs font-medium text-foreground ">
                     Masa Berlaku Invoice (Batas Waktu Bayar)
                   </Label>
                   <div className="flex flex-wrap items-center gap-2 max-w-md">
@@ -423,13 +457,13 @@ function SettingsPage() {
                         variant={ttl === mins ? "default" : "outline"}
                         size="sm"
                         onClick={() => setTtl(mins)}
-                        className={ttl === mins ? "bg-slate-900 dark:bg-emerald-600 text-white" : ""}
+                        className={ttl === mins ? "bg-primary text-primary-foreground" : ""}
                       >
                         {mins} Menit
                       </Button>
                     ))}
                   </div>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-foreground">
                     Invoice yang melewati batas waktu ini akan otomatis diubah statusnya menjadi Kedaluwarsa (EXPIRED).
                   </p>
                 </div>
@@ -438,20 +472,23 @@ function SettingsPage() {
                   <Button
                     onClick={() => settingsMutation.mutate()}
                     disabled={settingsMutation.isPending || !storeName.trim()}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-9 gap-1.5"
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9 gap-1.5"
                   >
                     <Save className="size-3.5" />
-                    <span>{settingsMutation.isPending ? "Menyimpan..." : "Simpan Perubahan"}</span>
+                    <span>{settingsMutation.isPending ? "Menyimpan..." : "Simpan perubahan"}</span>
                   </Button>
                 </div>
               </CardContent>
             </Card>
 
+        </TabsContent>
+
+        <TabsContent value="keamanan" className="mt-4">
             {/* Keamanan & Sesi Akun */}
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-              <CardHeader className="pb-4 border-b border-slate-100 dark:border-slate-800/80">
+            <Card className="border-border  bg-card  shadow-xs">
+              <CardHeader className="pb-4 border-b border-border ">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+                  <ShieldCheck className="size-4.5 text-primary-strong " />
                   <CardTitle className="text-base font-semibold">Keamanan & Sesi Autentikasi</CardTitle>
                 </div>
                 <CardDescription className="text-xs">
@@ -459,13 +496,13 @@ function SettingsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 pt-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-slate-50 dark:bg-slate-800/50 p-3 rounded-lg border border-slate-200/70 dark:border-slate-800">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-muted  p-3 rounded-lg border border-border ">
                   <div className="space-y-0.5">
-                    <span className="text-slate-500">Email Akun Terdaftar:</span>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">{userEmail || "Memuat email..."}</p>
+                    <span className="text-muted-foreground">Email Akun Terdaftar:</span>
+                    <p className="font-semibold text-foreground ">{userEmail || "Memuat email..."}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5">
+                    <Badge variant="outline" className="border-success/30 text-success  bg-success/5">
                       Terautentikasi
                     </Badge>
                   </div>
@@ -487,7 +524,7 @@ function SettingsPage() {
                     variant="ghost"
                     size="sm"
                     onClick={handleSignOut}
-                    className="text-xs h-8.5 gap-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    className="text-xs h-8.5 gap-1.5 text-destructive  hover:bg-destructive/10 "
                   >
                     <LogOut className="size-3.5" />
                     <span>Keluar dari Semua Sesi</span>
@@ -495,18 +532,16 @@ function SettingsPage() {
                 </div>
               </CardContent>
             </Card>
-          </div>
         </TabsContent>
 
-        {/* TAB 2: CUSTOM CHECKOUT BRANDING */}
-        <TabsContent value="branding" className="space-y-6 mt-6">
+        <TabsContent value="branding" className="space-y-6 mt-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Form Settings (7 cols) */}
             <div className="lg:col-span-7 space-y-6">
-              <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <CardHeader className="pb-4 border-b border-slate-100 dark:border-slate-800/80">
+              <Card className="border-border  bg-card  shadow-xs">
+                <CardHeader className="pb-4 border-b border-border ">
                   <div className="flex items-center gap-2">
-                    <Palette className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+                    <Palette className="size-4.5 text-primary-strong " />
                     <CardTitle className="text-base font-semibold">Tampilan Halaman Bayar (Checkout)</CardTitle>
                   </div>
                   <CardDescription className="text-xs">
@@ -516,7 +551,7 @@ function SettingsPage() {
                 <CardContent className="space-y-5 pt-5 text-xs">
                   {/* Nama Bisnis */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="brandStoreName" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="brandStoreName" className="text-xs font-medium text-foreground ">
                       Nama Bisnis / Toko
                     </Label>
                     <Input
@@ -527,14 +562,14 @@ function SettingsPage() {
                       className="h-9 text-xs"
                       maxLength={80}
                     />
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-muted-foreground">
                       Nama ini ditampilkan pada header pembayaran dan invoice resmi pembeli.
                     </p>
                   </div>
 
                   {/* Logo Upload & URL */}
                   <div className="space-y-2">
-                    <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label className="text-xs font-medium text-foreground ">
                       Logo Bisnis (Supabase Storage Bucket)
                     </Label>
 
@@ -552,21 +587,21 @@ function SettingsPage() {
                     />
 
                     {branding.logoUrl ? (
-                      <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-3">
+                      <div className="p-3 rounded-xl border border-border  bg-muted/70  flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <img
                             src={branding.logoUrl}
                             alt="Logo Toko"
-                            className="size-12 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0"
+                            className="size-12 rounded-lg object-contain bg-card border border-border  shadow-2xs shrink-0"
                             onError={(e) => {
                               e.currentTarget.style.display = "none";
                             }}
                           />
                           <div className="min-w-0">
-                            <span className="font-semibold text-slate-900 dark:text-white truncate block text-xs">
+                            <span className="font-semibold text-foreground  truncate block text-xs">
                               Logo Toko Terpasang
                             </span>
-                            <p className="text-[10px] text-slate-500 truncate max-w-xs font-mono">
+                            <p className="text-[10px] text-muted-foreground truncate max-w-xs font-mono">
                               {branding.logoUrl}
                             </p>
                           </div>
@@ -588,7 +623,7 @@ function SettingsPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setBranding((prev) => ({ ...prev, logoUrl: "" }))}
-                            className="h-8 text-xs px-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            className="h-8 text-xs px-2 text-destructive hover:bg-destructive/10 "
                           >
                             <Trash2 className="size-3.5" />
                           </Button>
@@ -603,13 +638,13 @@ function SettingsPage() {
                           const file = e.dataTransfer.files?.[0];
                           if (file) void handleLogoUpload(file);
                         }}
-                        className="cursor-pointer border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-emerald-500/70 rounded-xl p-5 flex flex-col items-center justify-center text-center transition-colors bg-slate-50/50 dark:bg-slate-900/50"
+                        className="cursor-pointer border-2 border-dashed border-border  hover:border-success/30 rounded-xl p-5 flex flex-col items-center justify-center text-center transition-colors bg-muted/50 "
                       >
-                        <UploadCloud className="size-7 text-slate-400 mb-1.5" />
-                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                        <UploadCloud className="size-7 text-muted-foreground mb-1.5" />
+                        <span className="text-xs font-semibold text-foreground ">
                           {isUploadingLogo ? "Mengunggah Logo ke Supabase..." : "Klik untuk Unggah Logo"}
                         </span>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
                           Format PNG, JPG, SVG, atau WebP (Maksimal 2 MB).
                         </p>
                       </div>
@@ -630,10 +665,10 @@ function SettingsPage() {
                   {/* Brand Color Selection */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                      <Label className="text-xs font-medium text-foreground ">
                         Warna Utama Brand (Fintech Color)
                       </Label>
-                      <span className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-400">
+                      <span className="text-[11px] font-mono font-semibold text-muted-foreground ">
                         {branding.brandColor.toUpperCase()}
                       </span>
                     </div>
@@ -652,12 +687,12 @@ function SettingsPage() {
                             className={cn(
                               "flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all",
                               isSelected
-                                ? "border-slate-900 dark:border-white ring-2 ring-slate-900/10 dark:ring-white/20 shadow-xs font-semibold"
-                                : "border-slate-200 dark:border-slate-700 hover:border-slate-300",
+                                ? "border-border  ring-2 ring-border  shadow-xs font-semibold"
+                                : "border-border  hover:border-border",
                             )}
                           >
                             <span
-                              className="size-3.5 rounded-full border border-black/10 shrink-0"
+                              className="size-3.5 rounded-full border border-border shrink-0"
                               style={{ backgroundColor: color.hex }}
                             />
                             <span>{color.name}</span>
@@ -668,7 +703,7 @@ function SettingsPage() {
 
                     {/* Custom Color Input with Native Picker */}
                     <div className="flex items-center gap-2 pt-1">
-                      <div className="relative size-8 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer">
+                      <div className="relative size-8 rounded-lg overflow-hidden border border-border  shrink-0 cursor-pointer">
                         <input
                           type="color"
                           value={customColorInput}
@@ -689,11 +724,11 @@ function SettingsPage() {
                             setBranding((prev) => ({ ...prev, brandColor: val }));
                           }
                         }}
-                        placeholder="#10B981"
+                        placeholder="#007BFF"
                         maxLength={7}
                         className="h-8 text-xs font-mono w-28 uppercase"
                       />
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-muted-foreground">
                         Hex kustom untuk tombol &amp; aksen halaman bayar.
                       </span>
                     </div>
@@ -701,7 +736,7 @@ function SettingsPage() {
 
                   {/* Headline */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="headline" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="headline" className="text-xs font-medium text-foreground ">
                       Judul Pembayaran (Headline)
                     </Label>
                     <Input
@@ -716,7 +751,7 @@ function SettingsPage() {
 
                   {/* Payment Description */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="desc" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="desc" className="text-xs font-medium text-foreground ">
                       Petunjuk Pembayaran Pelanggan
                     </Label>
                     <Input
@@ -731,7 +766,7 @@ function SettingsPage() {
 
                   {/* Support Contact */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="contact" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="contact" className="text-xs font-medium text-foreground ">
                       Informasi Kontak Bantuan
                     </Label>
                     <Input
@@ -746,7 +781,7 @@ function SettingsPage() {
 
                   {/* Footer Text */}
                   <div className="space-y-1.5">
-                    <Label htmlFor="footerText" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label htmlFor="footerText" className="text-xs font-medium text-foreground ">
                       Catatan Footer
                     </Label>
                     <Input
@@ -760,14 +795,14 @@ function SettingsPage() {
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+                  <div className="pt-4 border-t border-border  flex items-center justify-between gap-3">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={handleResetBranding}
                       disabled={saveBrandingMutation.isPending}
-                      className="h-9 text-xs gap-1.5 border-slate-200 dark:border-slate-700"
+                      className="h-9 text-xs gap-1.5 border-border "
                     >
                       <RotateCcw className="size-3.5" />
                       <span>Reset Tema</span>
@@ -794,19 +829,19 @@ function SettingsPage() {
             {/* Live Preview Pane (5 cols) */}
             <div className="lg:col-span-5 space-y-3 sticky top-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                  <Sparkles className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-xs font-semibold text-foreground  flex items-center gap-1.5">
+                  <Sparkles className="size-3.5 text-success " />
                   <span>Live Preview Checkout</span>
                 </span>
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+                <div className="flex items-center gap-1 bg-muted  p-0.5 rounded-lg">
                   <button
                     type="button"
                     onClick={() => setPreviewDevice("desktop")}
                     className={cn(
                       "p-1.5 rounded-md text-xs transition-colors",
                       previewDevice === "desktop"
-                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold"
-                        : "text-slate-500 hover:text-slate-900",
+                        ? "bg-card  text-foreground  shadow-2xs font-semibold"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                     title="Pratinjau Desktop"
                   >
@@ -818,8 +853,8 @@ function SettingsPage() {
                     className={cn(
                       "p-1.5 rounded-md text-xs transition-colors",
                       previewDevice === "mobile"
-                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold"
-                        : "text-slate-500 hover:text-slate-900",
+                        ? "bg-card  text-foreground  shadow-2xs font-semibold"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                     title="Pratinjau Mobile"
                   >
@@ -831,17 +866,17 @@ function SettingsPage() {
               {/* Mockup Canvas */}
               <div
                 className={cn(
-                  "border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 shadow-sm transition-all overflow-hidden",
+                  "border border-border  rounded-2xl bg-card  shadow-sm transition-all overflow-hidden",
                   previewDevice === "mobile"
-                    ? "max-w-[320px] mx-auto border-4 border-slate-800 dark:border-slate-700 rounded-3xl"
+                    ? "max-w-[320px] mx-auto border-4 border-border  rounded-3xl"
                     : "w-full",
                 )}
               >
                 {/* Mobile Status Bar (Visible in Mobile Preview) */}
                 {previewDevice === "mobile" && (
-                  <div className="bg-slate-900 text-white px-4 py-1.5 flex items-center justify-between text-[10px] font-mono">
+                  <div className="bg-navy text-white px-4 py-1.5 flex items-center justify-between text-[10px] font-mono">
                     <span>09:41</span>
-                    <div className="size-3 rounded-full bg-slate-800 mx-auto" />
+                    <div className="size-3 rounded-full bg-navy mx-auto" />
                     <div className="flex items-center gap-1">
                       <Wifi className="size-3" />
                       <span>100%</span>
@@ -851,13 +886,13 @@ function SettingsPage() {
 
                 <div className="p-4 space-y-4">
                   {/* Simulated Header */}
-                  <div className="border-b border-slate-100 dark:border-slate-800 pb-3 flex items-center justify-between">
+                  <div className="border-b border-border  pb-3 flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
                       {branding.logoUrl ? (
                         <img
                           src={branding.logoUrl}
                           alt="Logo"
-                          className="size-8 rounded-lg object-contain bg-white border border-slate-200 shadow-2xs shrink-0"
+                          className="size-8 rounded-lg object-contain bg-card border border-border shadow-2xs shrink-0"
                           onError={(e) => {
                             e.currentTarget.style.display = "none";
                           }}
@@ -872,17 +907,17 @@ function SettingsPage() {
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="font-bold text-xs text-slate-900 dark:text-white truncate">
+                          <p className="font-bold text-xs text-foreground  truncate">
                             {storeName || "Toko Anda"}
                           </p>
                           <Badge
                             variant="outline"
-                            className="px-1 py-0 text-[9px] border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 shrink-0"
+                            className="px-1 py-0 text-[9px] border-success/30 text-success  bg-success/5 shrink-0"
                           >
                             Resmi
                           </Badge>
                         </div>
-                        <span className="text-[10px] text-slate-500">QRIS Standar Nasional</span>
+                        <span className="text-[10px] text-muted-foreground">QRIS Standar Nasional</span>
                       </div>
                     </div>
                     <span
@@ -896,17 +931,17 @@ function SettingsPage() {
                   {/* Simulated Content */}
                   <div className="space-y-3">
                     <div className="text-center space-y-1">
-                      <p className="font-semibold text-xs text-slate-900 dark:text-white">
+                      <p className="font-semibold text-xs text-foreground ">
                         {branding.checkoutHeadline || "Selesaikan Pembayaran Anda"}
                       </p>
-                      <p className="text-[10px] text-slate-500 line-clamp-2 px-1">
+                      <p className="text-[10px] text-muted-foreground line-clamp-2 px-1">
                         {branding.paymentDescription}
                       </p>
                     </div>
 
                     {/* Simulated Amount Card */}
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 text-center space-y-1 shadow-2xs">
-                      <span className="text-[9px] text-slate-400 font-medium uppercase tracking-wider block">
+                    <div className="rounded-xl border border-border  bg-muted/70  p-3 text-center space-y-1 shadow-2xs">
+                      <span className="text-[9px] text-muted-foreground font-medium uppercase tracking-wider block">
                         Total Tagihan Pas
                       </span>
                       <p
@@ -915,21 +950,21 @@ function SettingsPage() {
                       >
                         Rp 50.412
                       </p>
-                      <span className="inline-block text-[9px] text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded font-mono">
+                      <span className="inline-block text-[9px] text-muted-foreground bg-card  border border-border  px-2 py-0.5 rounded font-mono">
                         Pokok Rp 50.000 + Kode Unik Rp 412
                       </span>
                     </div>
 
                     {/* Simulated QR Box */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-3 text-center max-w-[190px] mx-auto shadow-2xs space-y-1.5">
-                      <div className="flex items-center justify-between text-[8px] font-bold text-slate-600 border-b border-slate-100 pb-1">
-                        <span className="bg-rose-600 text-white px-1 rounded">QRIS</span>
+                    <div className="bg-card border border-border rounded-xl p-3 text-center max-w-[190px] mx-auto shadow-2xs space-y-1.5">
+                      <div className="flex items-center justify-between text-[8px] font-bold text-muted-foreground border-b border-border pb-1">
+                        <span className="bg-destructive text-destructive-foreground px-1 rounded">QRIS</span>
                         <span>ASPI · GPN</span>
                       </div>
-                      <div className="size-28 mx-auto bg-slate-50 rounded-lg grid place-items-center text-slate-400 border border-dashed border-slate-300">
-                        <QrCode className="size-16 text-slate-800" />
+                      <div className="size-28 mx-auto bg-muted rounded-lg grid place-items-center text-muted-foreground border border-dashed border-border">
+                        <QrCode className="size-16 text-foreground" />
                       </div>
-                      <p className="text-[9px] font-mono text-slate-600 font-semibold truncate">
+                      <p className="text-[9px] font-mono text-muted-foreground font-semibold truncate">
                         {storeName || "Toko Anda"}
                       </p>
                     </div>
@@ -944,13 +979,13 @@ function SettingsPage() {
                     </button>
 
                     {/* Simulated Footer */}
-                    <div className="pt-2 text-center text-[9px] text-slate-500 space-y-0.5 border-t border-slate-100 dark:border-slate-800">
+                    <div className="pt-2 text-center text-[9px] text-muted-foreground space-y-0.5 border-t border-border ">
                       {branding.supportContact && (
-                        <p className="font-medium text-slate-700 dark:text-slate-300">
+                        <p className="font-medium text-foreground ">
                           {branding.supportContact}
                         </p>
                       )}
-                      <p className="text-[8px] text-slate-400">{branding.footerText}</p>
+                      <p className="text-[8px] text-muted-foreground">{branding.footerText}</p>
                     </div>
                   </div>
                 </div>

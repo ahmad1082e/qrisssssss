@@ -77,7 +77,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/integrations")({
   head: () => ({
     meta: [
-      { title: "Developer Portal — FALYZX GATEWAY" },
+      { title: "Developer & API — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -375,7 +375,7 @@ function DeveloperPortalPage() {
 
   if (workspace.isPending) {
     return (
-      <div className="space-y-6 max-w-6xl">
+      <div className="space-y-6 max-w-6xl" role="status" aria-label="Memuat integrasi">
         <Skeleton className="h-8 w-72" />
         <Skeleton className="h-44 w-full rounded-xl" />
         <Skeleton className="h-64 w-full rounded-xl" />
@@ -383,7 +383,21 @@ function DeveloperPortalPage() {
     );
   }
 
-  const { apiKey, webhookSecretMasked, hasWebhookSecret } = workspace.data!;
+  if (workspace.isError || !workspace.data) {
+    return (
+      <div className="max-w-6xl rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+        <p className="text-sm font-semibold">Integrasi gagal dimuat</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {workspace.error instanceof Error ? workspace.error.message : "Coba lagi sebentar lagi."}
+        </p>
+        <Button size="sm" variant="outline" className="mt-3" onClick={() => void workspace.refetch()}>
+          Coba lagi
+        </Button>
+      </div>
+    );
+  }
+
+  const { apiKey, webhookSecretMasked, hasWebhookSecret } = workspace.data;
   const allKeys = apiKeys.data ?? [];
   const filteredKeys = allKeys.filter((k) => {
     if (keyFilter === "ALL") return true;
@@ -509,41 +523,45 @@ func main() {
   };
 
   return (
-    <div className="space-y-8 max-w-6xl">
+    <div className="space-y-6 max-w-6xl">
       {/* Developer Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border  pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Developer Portal
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
+              Developer & API
             </h1>
             <Badge
               variant="outline"
-              className="text-[10px] font-semibold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5"
+              className="text-[10px] font-semibold border-success/30 text-success  bg-success/5"
             >
-              API v2.1 Enterprise
+              API v2.1
             </Badge>
           </div>
-          <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Kelola kunci API rahasia, uji request di API Playground, konfigurasikan webhook, dan
-            pantau rate limit.
+          <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
+            Kunci API, webhook, dan uji request untuk toko kamu. Buka satu bagian di bawah.
+            Bot Telegram ada di{" "}
+            <Link to="/dashboard/telegram" className="font-semibold text-primary-strong underline">
+              menu Bot Telegram
+            </Link>
+            .
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <Badge
             variant="outline"
-            className="px-2.5 py-1 text-xs border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+            className="px-2.5 py-1 text-xs border-border  bg-muted "
           >
-            <Server className="size-3 text-emerald-500 mr-1.5" />
-            <span className="font-mono text-slate-700 dark:text-slate-300">
+            <Server className="size-3 text-success mr-1.5" />
+            <span className="font-mono text-foreground ">
               {apiKey?.prefix ? `${apiKey.prefix}••••` : "Belum ada kunci"}
             </span>
           </Badge>
           <Button
             size="sm"
             onClick={() => setIsCreateKeyOpen(true)}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-8.5 gap-1.5 shadow-xs"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-8.5 gap-1.5 shadow-xs"
           >
             <Plus className="size-3.5" />
             <span>Buat API Key</span>
@@ -552,7 +570,7 @@ func main() {
       </div>
 
       {/* Stripe-Grade Navigation Tabs */}
-      <div className="border-b border-slate-200 dark:border-slate-800">
+      <div className="border-b border-border ">
         <nav className="flex gap-2 sm:gap-4 overflow-x-auto pb-px scrollbar-none">
           {(
             [
@@ -572,8 +590,8 @@ func main() {
                 className={cn(
                   "flex items-center gap-2 py-3 px-1 text-xs font-medium whitespace-nowrap transition-colors border-b-2 -mb-px",
                   active
-                    ? "text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400 font-semibold"
-                    : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200",
+                    ? "text-primary-strong border-primary font-semibold"
+                    : "border-transparent text-muted-foreground  hover:text-foreground ",
                 )}
               >
                 <t.icon className="size-3.5" />
@@ -587,20 +605,20 @@ func main() {
       {/* TAB 1: API KEYS MANAGEMENT */}
       {activeTab === "keys" && (
         <div className="space-y-6">
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800/80 pb-4">
+          <Card className="border-border  bg-card  shadow-xs">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border  pb-4">
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <KeyRound className="size-4 text-emerald-600 dark:text-emerald-400" />
+                <CardTitle className="text-sm font-semibold text-foreground  flex items-center gap-2">
+                  <KeyRound className="size-4 text-success " />
                   <span>Kunci API (API Keys)</span>
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500 mt-0.5">
+                <CardDescription className="text-xs text-muted-foreground mt-0.5">
                   Kredensial server-to-server untuk pembuatan tagihan QRIS dan rekonsiliasi otomatis.
                 </CardDescription>
               </div>
 
               {/* Environment Filter Pills */}
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs self-start sm:self-auto">
+              <div className="flex items-center gap-1 bg-muted  p-0.5 rounded-lg text-xs self-start sm:self-auto">
                 {(
                   [
                     { key: "ALL", label: "Semua Kunci" },
@@ -615,8 +633,8 @@ func main() {
                     className={cn(
                       "px-2.5 py-1 rounded-md transition-colors text-[11px] font-medium",
                       keyFilter === f.key
-                        ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900",
+                        ? "bg-card  text-foreground  shadow-xs font-semibold"
+                        : "text-muted-foreground  hover:text-foreground",
                     )}
                   >
                     {f.label}
@@ -627,20 +645,20 @@ func main() {
 
             <CardContent className="p-0">
               {filteredKeys.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
+                <div className="p-8 text-center text-xs text-muted-foreground">
                   Belum ada kunci API pada filter ini. Klik &quot;Buat API Key&quot; di atas untuk
                   membuat.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                <div className="divide-y divide-border ">
                   {filteredKeys.map((k) => (
                     <div
                       key={k.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors text-xs"
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/50  transition-colors text-xs"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 dark:text-white">
+                          <span className="font-semibold text-foreground ">
                             {k.label}
                           </span>
                           <Badge
@@ -648,23 +666,23 @@ func main() {
                             className={cn(
                               "text-[10px] font-medium",
                               k.environment === "test"
-                                ? "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/5"
-                                : "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5",
+                                ? "border-warning/30 text-warning  bg-warning/5"
+                                : "border-success/30 text-success  bg-success/5",
                             )}
                           >
                             {k.environment === "test" ? "Sandbox Testnet" : "Production Live"}
                           </Badge>
                           <Badge
                             variant="outline"
-                            className="text-[10px] border-slate-300 dark:border-slate-700 text-slate-500"
+                            className="text-[10px] border-border  text-muted-foreground"
                           >
                             Aktif
                           </Badge>
                         </div>
-                        <div className="flex items-center gap-2 font-mono text-slate-600 dark:text-slate-300">
+                        <div className="flex items-center gap-2 font-mono text-muted-foreground ">
                           <span>{k.prefix}••••••••••••••••••••</span>
                         </div>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-muted-foreground">
                           Dibuat: {formatDateTime(k.createdAt)} · Terakhir dipakai:{" "}
                           {k.lastUsedAt ? formatDateTime(k.lastUsedAt) : "Belum pernah"}
                         </p>
@@ -675,7 +693,7 @@ func main() {
                           variant="outline"
                           size="sm"
                           onClick={() => setKeyToRevoke(k.id)}
-                          className="text-xs h-8 text-rose-600 hover:text-rose-700 border-rose-200 dark:border-rose-900/40 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                          className="text-xs h-8 text-destructive hover:text-destructive border-destructive/30  hover:bg-destructive/10 "
                         >
                           <Trash2 className="size-3.5 mr-1" />
                           <span>Cabut</span>
@@ -690,25 +708,25 @@ func main() {
 
           {/* Security Best Practices Card */}
           <div className="grid gap-4 md:grid-cols-2 text-xs">
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-xs">
-              <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
-                <ShieldCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+            <Card className="border-border  bg-card  p-4 space-y-2 shadow-xs">
+              <div className="flex items-center gap-2 font-semibold text-foreground ">
+                <ShieldCheck className="size-4 text-success " />
                 <span>Penyimpanan Hash SHA-256</span>
               </div>
-              <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-[11px]">
-                Server FALYZX Gateway hanya menyimpan nilai hash satu arah (SHA-256) dari kunci API Anda.
+              <p className="text-muted-foreground  leading-relaxed text-[11px]">
+                Server FALYZX Gateway hanya menyimpan nilai hash satu arah (SHA-256) dari kunci API kamu.
                 Kunci rahasia plaintext tidak pernah disimpan di database production, sehingga aman
                 dari kebocoran kredensial.
               </p>
             </Card>
 
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2 shadow-xs">
-              <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
-                <Lock className="size-4 text-amber-600 dark:text-amber-400" />
+            <Card className="border-border  bg-card  p-4 space-y-2 shadow-xs">
+              <div className="flex items-center gap-2 font-semibold text-foreground ">
+                <Lock className="size-4 text-warning " />
                 <span>Isolasi Penuh Sandbox vs Live</span>
               </div>
-              <p className="text-slate-500 dark:text-slate-400 leading-relaxed text-[11px]">
-                Kunci berawalan <code className="font-mono text-slate-700">csk_test_</code> berjalan
+              <p className="text-muted-foreground  leading-relaxed text-[11px]">
+                Kunci berawalan <code className="font-mono text-foreground">csk_test_</code> berjalan
                 di lingkungan Sandbox terisolasi. Mutasi uang riil bank tidak akan pernah mencocokkan
                 invoice sandbox guna mencegah kerugian finansial saat pengembangan.
               </p>
@@ -722,24 +740,24 @@ func main() {
         <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Left: Request Builder */}
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
-              <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-3">
+            <Card className="border-border  bg-card  shadow-xs flex flex-col justify-between">
+              <CardHeader className="border-b border-border  pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Terminal className="size-4 text-emerald-600 dark:text-emerald-400" />
+                    <Terminal className="size-4 text-success " />
                     <CardTitle className="text-sm font-semibold">Request Builder</CardTitle>
                   </div>
 
                   {/* Environment Switcher */}
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px]">
+                  <div className="flex items-center gap-1 bg-muted  p-0.5 rounded-lg text-[11px]">
                     <button
                       type="button"
                       onClick={() => setPlaygroundEnv("test")}
                       className={cn(
                         "px-2 py-0.5 rounded font-medium transition-colors",
                         playgroundEnv === "test"
-                          ? "bg-amber-500 text-white font-semibold shadow-xs"
-                          : "text-slate-600 dark:text-slate-400",
+                          ? "bg-warning text-warning-foreground font-semibold shadow-xs"
+                          : "text-muted-foreground ",
                       )}
                     >
                       Sandbox
@@ -750,8 +768,8 @@ func main() {
                       className={cn(
                         "px-2 py-0.5 rounded font-medium transition-colors",
                         playgroundEnv === "live"
-                          ? "bg-emerald-600 text-white font-semibold shadow-xs"
-                          : "text-slate-600 dark:text-slate-400",
+                          ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                          : "text-muted-foreground ",
                       )}
                     >
                       Production
@@ -763,7 +781,7 @@ func main() {
               <CardContent className="pt-4 space-y-4 text-xs">
                 {/* Preset Templates */}
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] text-slate-500">Pilih Template Cepat:</Label>
+                  <Label className="text-[11px] text-muted-foreground">Pilih Template Cepat:</Label>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {PRESET_TEMPLATES.map((tmpl) => (
                       <button
@@ -775,7 +793,7 @@ func main() {
                           setPlaygroundEnv(tmpl.environment);
                           setPlaygroundBodyText(tmpl.body);
                         }}
-                        className="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] text-slate-700 dark:text-slate-300 font-medium transition-colors"
+                        className="px-2 py-1 rounded bg-muted  hover:bg-muted  text-[10px] text-foreground  font-medium transition-colors"
                       >
                         {tmpl.name}
                       </button>
@@ -785,14 +803,14 @@ func main() {
 
                 {/* HTTP Method & Endpoint Selector */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  <Label className="text-xs font-medium text-foreground ">
                     Endpoint API
                   </Label>
                   <div className="flex items-center gap-2">
                     <select
                       value={playgroundMethod}
                       onChange={(e) => setPlaygroundMethod(e.target.value as "GET" | "POST")}
-                      className="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono text-xs font-bold text-slate-800 dark:text-slate-200"
+                      className="h-9 px-2.5 rounded-lg border border-border  bg-card  font-mono text-xs font-bold text-foreground "
                     >
                       <option value="POST">POST</option>
                       <option value="GET">GET</option>
@@ -807,7 +825,7 @@ func main() {
                           setPlaygroundRefInput("INV...");
                         }
                       }}
-                      className="h-9 flex-1 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 font-mono text-xs text-slate-800 dark:text-slate-200"
+                      className="h-9 flex-1 px-3 rounded-lg border border-border  bg-card  font-mono text-xs text-foreground "
                     >
                       <option value="/api/public/invoices">
                         /api/public/invoices (Buat / Cek Invoice)
@@ -838,26 +856,26 @@ func main() {
 
                 {/* Request Headers Preview */}
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>Headers Terkirim Otomatis:</span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400">
+                    <span className="font-mono text-success ">
                       Auth Server-side
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 font-mono text-[11px] text-slate-600 dark:text-slate-400 border border-slate-100 dark:border-slate-800 space-y-0.5">
+                  <div className="p-2.5 rounded-lg bg-muted  font-mono text-[11px] text-muted-foreground  border border-border  space-y-0.5">
                     <p>
                       Content-Type:{" "}
-                      <span className="text-slate-900 dark:text-slate-200">application/json</span>
+                      <span className="text-foreground ">application/json</span>
                     </p>
                     <p>
                       X-License-Key:{" "}
-                      <span className="text-slate-900 dark:text-slate-200">
+                      <span className="text-foreground ">
                         {apiKey?.prefix || "csk_test"}••••••••••••••••••••
                       </span>
                     </p>
                     <p>
                       X-Environment:{" "}
-                      <span className="text-slate-900 dark:text-slate-200">{playgroundEnv}</span>
+                      <span className="text-foreground ">{playgroundEnv}</span>
                     </p>
                   </div>
                 </div>
@@ -878,7 +896,7 @@ func main() {
                             toast.error("Format JSON tidak valid.");
                           }
                         }}
-                        className="text-[10px] text-emerald-600 hover:underline"
+                        className="text-[10px] text-success hover:underline"
                       >
                         Format JSON
                       </button>
@@ -887,7 +905,7 @@ func main() {
                       rows={7}
                       value={playgroundBodyText}
                       onChange={(e) => setPlaygroundBodyText(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-emerald-500"
+                      className="w-full rounded-lg border border-border  bg-muted p-3 font-mono text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-success/30"
                     />
                   </div>
                 )}
@@ -897,7 +915,7 @@ func main() {
                 <Button
                   onClick={() => playgroundMutation.mutate()}
                   disabled={playgroundMutation.isPending}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs h-9 gap-1.5"
+                  className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9 gap-1.5"
                 >
                   {playgroundMutation.isPending ? (
                     <RefreshCw className="size-3.5 animate-spin" />
@@ -912,8 +930,8 @@ func main() {
             </Card>
 
             {/* Right: JSON Response Viewer */}
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-col justify-between">
-              <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-3">
+            <Card className="border-border  bg-card  shadow-xs flex flex-col justify-between">
+              <CardHeader className="border-b border-border  pb-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <CardTitle className="text-sm font-semibold">Response Viewer</CardTitle>
@@ -923,8 +941,8 @@ func main() {
                         className={cn(
                           "font-mono text-[10px] font-bold",
                           playgroundResponse.status >= 200 && playgroundResponse.status < 300
-                            ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
-                            : "border-rose-500/30 text-rose-600 bg-rose-500/10",
+                            ? "border-success/30 text-success bg-success/10"
+                            : "border-destructive/30 text-destructive bg-destructive/10",
                         )}
                       >
                         {playgroundResponse.status} {playgroundResponse.statusText}
@@ -934,8 +952,8 @@ func main() {
 
                   {playgroundResponse && (
                     <div className="flex items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
-                        <Zap className="size-3 text-amber-500" />
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
+                        <Zap className="size-3 text-warning" />
                         <span>{playgroundResponse.latencyMs} ms</span>
                       </span>
                       <Button
@@ -959,27 +977,27 @@ func main() {
 
               <CardContent className="pt-4 flex-1 flex flex-col">
                 {!playgroundResponse ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-400">
-                    <Terminal className="size-10 stroke-[1.5] mb-2 text-slate-300 dark:text-slate-700" />
-                    <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 text-muted-foreground">
+                    <Terminal className="size-10 stroke-[1.5] mb-2 text-muted-foreground " />
+                    <p className="text-xs font-medium text-muted-foreground ">
                       Belum ada permintaan dikirimkan
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5 max-w-xs">
+                    <p className="text-[11px] text-muted-foreground mt-0.5 max-w-xs">
                       Pilih endpoint dan klik &quot;Kirim Request&quot; untuk memeriksa status HTTP,
                       latensi, dan payload response.
                     </p>
                   </div>
                 ) : (
                   <div className="space-y-3 flex-1 flex flex-col">
-                    <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                    <div className="flex items-center gap-2 border-b border-border  pb-2">
                       <button
                         type="button"
                         onClick={() => setPlaygroundActiveSubTab("body")}
                         className={cn(
                           "text-xs font-medium px-2 py-1 rounded transition-colors",
                           playgroundActiveSubTab === "body"
-                            ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                            : "text-slate-500 hover:text-slate-900",
+                            ? "bg-muted  text-foreground  font-semibold"
+                            : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         Response Body
@@ -990,8 +1008,8 @@ func main() {
                         className={cn(
                           "text-xs font-medium px-2 py-1 rounded transition-colors",
                           playgroundActiveSubTab === "headers"
-                            ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-                            : "text-slate-500 hover:text-slate-900",
+                            ? "bg-muted  text-foreground  font-semibold"
+                            : "text-muted-foreground hover:text-foreground",
                         )}
                       >
                         Headers ({Object.keys(playgroundResponse.headers).length})
@@ -999,15 +1017,15 @@ func main() {
                     </div>
 
                     {playgroundActiveSubTab === "body" ? (
-                      <pre className="flex-1 p-3.5 rounded-lg bg-slate-950 text-emerald-400 font-mono text-xs overflow-auto max-h-80 leading-relaxed border border-slate-800">
+                      <pre className="flex-1 p-3.5 rounded-lg bg-muted text-foreground font-mono text-xs overflow-auto max-h-80 leading-relaxed border border-border">
                         {JSON.stringify(playgroundResponse.data, null, 2)}
                       </pre>
                     ) : (
-                      <div className="flex-1 p-3 rounded-lg bg-slate-50 dark:bg-slate-950 font-mono text-[11px] text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 space-y-1 overflow-auto max-h-80">
+                      <div className="flex-1 p-3 rounded-lg bg-muted  font-mono text-[11px] text-muted-foreground  border border-border  space-y-1 overflow-auto max-h-80">
                         {Object.entries(playgroundResponse.headers).map(([k, v]) => (
                           <div key={k} className="flex gap-2">
-                            <span className="text-slate-500 font-semibold">{k}:</span>
-                            <span className="text-slate-900 dark:text-slate-200">{v}</span>
+                            <span className="text-muted-foreground font-semibold">{k}:</span>
+                            <span className="text-foreground ">{v}</span>
                           </div>
                         ))}
                       </div>
@@ -1019,10 +1037,10 @@ func main() {
           </div>
 
           {/* Playground Request History */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
+          <Card className="border-border  bg-card  shadow-xs">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border  pb-3">
               <div className="flex items-center gap-2">
-                <History className="size-4 text-emerald-600 dark:text-emerald-400" />
+                <History className="size-4 text-success " />
                 <CardTitle className="text-sm font-semibold">Riwayat Request Playground</CardTitle>
               </div>
               {playgroundHistory.length > 0 && (
@@ -1037,7 +1055,7 @@ func main() {
                     } catch {}
                     toast.success("Riwayat playground dibersihkan.");
                   }}
-                  className="h-7 text-[11px] text-slate-500 hover:text-rose-600"
+                  className="h-7 text-[11px] text-muted-foreground hover:text-destructive"
                 >
                   Bersihkan Riwayat
                 </Button>
@@ -1046,15 +1064,15 @@ func main() {
 
             <CardContent className="p-0">
               {playgroundHistory.length === 0 ? (
-                <div className="p-6 text-center text-xs text-slate-500">
+                <div className="p-6 text-center text-xs text-muted-foreground">
                   Belum ada riwayat eksekusi pada sesi ini.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                <div className="divide-y divide-border ">
                   {playgroundHistory.map((item) => (
                     <div
                       key={item.id}
-                      className="p-3 px-4 flex items-center justify-between gap-4 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 text-xs transition-colors"
+                      className="p-3 px-4 flex items-center justify-between gap-4 hover:bg-muted/60  text-xs transition-colors"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 font-mono">
                         <Badge
@@ -1062,18 +1080,18 @@ func main() {
                           className={cn(
                             "text-[10px] font-bold px-1.5",
                             item.method === "POST"
-                              ? "text-blue-600 border-blue-500/30 bg-blue-500/5"
-                              : "text-emerald-600 border-emerald-500/30 bg-emerald-500/5",
+                              ? "text-primary-strong border-primary/30 bg-primary/5"
+                              : "text-success border-success/30 bg-success/5",
                           )}
                         >
                           {item.method}
                         </Badge>
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <span className="font-semibold text-foreground  truncate">
                           {item.endpoint}
                         </span>
                         <Badge
                           variant="outline"
-                          className="text-[9px] text-slate-500 hidden sm:inline"
+                          className="text-[9px] text-muted-foreground hidden sm:inline"
                         >
                           {item.environment}
                         </Badge>
@@ -1085,13 +1103,13 @@ func main() {
                           className={cn(
                             "font-mono text-[10px]",
                             item.status >= 200 && item.status < 300
-                              ? "text-emerald-600 border-emerald-500/30"
-                              : "text-rose-600 border-rose-500/30",
+                              ? "text-success border-success/30"
+                              : "text-destructive border-destructive/30",
                           )}
                         >
                           {item.status}
                         </Badge>
-                        <span className="font-mono text-slate-400 text-[11px] hidden sm:inline">
+                        <span className="font-mono text-muted-foreground text-[11px] hidden sm:inline">
                           {item.latencyMs} ms
                         </span>
                         <Button
@@ -1122,16 +1140,16 @@ func main() {
       {/* TAB 3: WEBHOOK MANAGEMENT & TESTING */}
       {activeTab === "webhooks" && (
         <div className="space-y-6">
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-4">
+          <Card className="border-border  bg-card  shadow-xs">
+            <CardHeader className="border-b border-border  pb-4">
               <div className="flex items-center gap-2">
-                <Webhook className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+                <Webhook className="size-4.5 text-success " />
                 <CardTitle className="text-base font-semibold">
                   Konfigurasi Webhook Callback
                 </CardTitle>
               </div>
-              <CardDescription className="text-xs text-slate-500">
-                Server FALYZX Gateway akan memicu HTTP POST ke endpoint toko Anda begitu pembayaran lunas
+              <CardDescription className="text-xs text-muted-foreground">
+                Server FALYZX Gateway akan memicu HTTP POST ke endpoint toko kamu begitu pembayaran lunas
                 terverifikasi.
               </CardDescription>
             </CardHeader>
@@ -1140,7 +1158,7 @@ func main() {
               <div className="space-y-1.5">
                 <Label
                   htmlFor="webhookUrl"
-                  className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="text-xs font-medium text-foreground "
                 >
                   Webhook Target URL (Wajib HTTPS)
                 </Label>
@@ -1155,7 +1173,7 @@ func main() {
                   <Button
                     onClick={() => saveWebhookMutation.mutate()}
                     disabled={saveWebhookMutation.isPending || !webhookUrl.trim()}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 shrink-0"
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-9 shrink-0"
                   >
                     {saveWebhookMutation.isPending ? "Menyimpan..." : "Simpan URL"}
                   </Button>
@@ -1164,9 +1182,9 @@ func main() {
 
               {/* Webhook Signature Secret (Dimuat secara eksplisit, tidak diekspos pada polling latar belakang) */}
               {hasWebhookSecret && (
-                <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="space-y-2 pt-3 border-t border-border ">
                   <div className="flex flex-wrap items-center justify-between gap-2 max-w-2xl">
-                    <Label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <Label className="text-xs font-medium text-foreground ">
                       Webhook Signature Secret (HMAC-SHA256)
                     </Label>
                     <div className="flex items-center gap-3">
@@ -1184,7 +1202,7 @@ func main() {
                             toast.error(err instanceof Error ? err.message : "Gagal memuat secret.");
                           }
                         }}
-                        className="text-[11px] text-slate-600 dark:text-slate-300 hover:underline"
+                        className="text-[11px] text-muted-foreground  hover:underline"
                       >
                         {revealedWebhookSecret ? "Sembunyikan" : "Tampilkan"}
                       </button>
@@ -1204,7 +1222,7 @@ func main() {
                             toast.error(err instanceof Error ? err.message : "Gagal menyalin secret.");
                           }
                         }}
-                        className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1"
+                        className="text-[11px] text-success  hover:underline flex items-center gap-1"
                       >
                         {copiedSignatureSecret ? (
                           <Check className="size-3" />
@@ -1218,7 +1236,7 @@ func main() {
                         onClick={async () => {
                           if (
                             !window.confirm(
-                              "Putar webhook secret baru? Sistem toko Anda harus segera diperbarui dengan secret baru.",
+                              "Putar webhook secret baru? Sistem toko kamu harus segera diperbarui dengan secret baru.",
                             )
                           ) {
                             return;
@@ -1232,7 +1250,7 @@ func main() {
                             toast.error(err instanceof Error ? err.message : "Gagal memutar secret.");
                           }
                         }}
-                        className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline"
+                        className="text-[11px] text-warning  hover:underline"
                       >
                         Putar Secret
                       </button>
@@ -1241,26 +1259,26 @@ func main() {
                   <Input
                     readOnly
                     value={revealedWebhookSecret || webhookSecretMasked || "••••••••••••••••"}
-                    className="text-xs font-mono h-9 max-w-2xl bg-slate-50 dark:bg-slate-950"
+                    className="text-xs font-mono h-9 max-w-2xl bg-muted "
                   />
-                  <p className="text-[11px] text-slate-500 max-w-2xl">
+                  <p className="text-[11px] text-muted-foreground max-w-2xl">
                     Gunakan secret ini untuk memverifikasi keabsahan header{" "}
-                    <code className="font-mono text-slate-700 dark:text-slate-300">X-Signature</code>{" "}
+                    <code className="font-mono text-foreground ">X-Signature</code>{" "}
                     pada setiap webhook yang diterima.
                   </p>
                 </div>
               )}
 
               {/* Webhook Event Dispatch Tester */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                <Label className="text-xs font-semibold text-slate-900 dark:text-white">
+              <div className="pt-4 border-t border-border  space-y-3">
+                <Label className="text-xs font-semibold text-foreground ">
                   Uji Coba Pengiriman Event (Webhook Ping)
                 </Label>
                 <div className="flex flex-col sm:flex-row items-center gap-2.5 max-w-2xl">
                   <select
                     value={webhookTestEvent}
                     onChange={(e) => setWebhookTestEvent(e.target.value as any)}
-                    className="h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-mono w-full sm:w-60"
+                    className="h-9 px-3 rounded-lg border border-border  bg-card  text-xs font-mono w-full sm:w-60"
                   >
                     <option value="invoice.paid">invoice.paid (Lunas)</option>
                     <option value="invoice.pending">invoice.pending (Tagihan Baru)</option>
@@ -1276,7 +1294,7 @@ func main() {
                     {pingWebhookMutation.isPending ? (
                       <RefreshCw className="size-3.5 animate-spin" />
                     ) : (
-                      <Play className="size-3.5 text-emerald-600" />
+                      <Play className="size-3.5 text-success" />
                     )}
                     <span>Tembak Webhook Uji</span>
                   </Button>
@@ -1287,16 +1305,16 @@ func main() {
                     className={cn(
                       "p-3 rounded-lg border text-xs space-y-1 max-w-2xl",
                       pingResult.ok
-                        ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
-                        : "bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300",
+                        ? "bg-success/10  border-success/30  text-success "
+                        : "bg-destructive/10  border-destructive/30  text-destructive ",
                     )}
                   >
                     <div className="flex items-center justify-between font-semibold">
                       <span className="flex items-center gap-1.5">
                         {pingResult.ok ? (
-                          <CheckCircle2 className="size-4 text-emerald-600" />
+                          <CheckCircle2 className="size-4 text-success" />
                         ) : (
-                          <XCircle className="size-4 text-rose-600" />
+                          <XCircle className="size-4 text-destructive" />
                         )}
                         <span>
                           {pingResult.ok
@@ -1316,21 +1334,21 @@ func main() {
           </Card>
 
           {/* Webhook Deliveries Table */}
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-4">
+          <Card className="border-border  bg-card  shadow-xs">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border  pb-4">
               <div>
-                <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
+                <CardTitle className="text-sm font-semibold text-foreground ">
                   Log Pengiriman Webhook Terakhir
                 </CardTitle>
-                <CardDescription className="text-xs text-slate-500">
-                  Riwayat percobaan HTTP callback ke server toko Anda.
+                <CardDescription className="text-xs text-muted-foreground">
+                  Riwayat kiriman webhook ke server toko kamu.
                 </CardDescription>
               </div>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => void deliveries.refetch()}
-                className="h-8 text-xs text-slate-500 hover:text-slate-900 gap-1"
+                className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1"
               >
                 <RefreshCw className="size-3" />
                 <span>Segarkan</span>
@@ -1339,19 +1357,44 @@ func main() {
 
             <CardContent className="p-0">
               {deliveries.isPending ? (
-                <div className="p-4 space-y-2">
+                <div className="p-4 space-y-2" role="status" aria-label="Memuat log webhook">
                   <Skeleton className="h-8 w-full" />
                   <Skeleton className="h-8 w-full" />
+                </div>
+              ) : deliveries.isError ? (
+                <div className="p-8 text-center" role="alert">
+                  <p className="text-sm font-semibold">Log webhook gagal dimuat</p>
+                  <Button size="sm" variant="outline" className="mt-3" onClick={() => void deliveries.refetch()}>
+                    Coba lagi
+                  </Button>
                 </div>
               ) : (deliveries.data ?? []).length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
-                  Belum ada log pengiriman webhook. Lakukan transaksi lunas untuk melihat log.
+                <div className="p-8 text-center text-xs text-muted-foreground">
+                  Belum ada kiriman webhook. Log muncul setelah ada transaksi lunas.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <>
+                <ul className="divide-y divide-border md:hidden">
+                  {(deliveries.data ?? []).map((d) => (
+                    <li key={d.id} className="px-4 py-3 text-xs">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className={cn("rounded-md border px-1.5 py-0.5 text-[10px] font-medium nums", d.succeeded ? "border-success/30 text-success bg-success/10" : "border-destructive/30 text-destructive bg-destructive/10")}>
+                          {d.responseStatus ? `${d.responseStatus}` : d.succeeded ? "200 OK" : "Gagal"}
+                        </span>
+                        <span className="text-muted-foreground">{formatDateTime(d.createdAt)}</span>
+                      </div>
+                      <p className="mt-1 truncate font-mono text-[11px]">{d.targetUrl}</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Percobaan ke-<span className="nums">{d.attempt}</span>
+                        {d.responseBody ? ` · ${d.responseBody.slice(0, 60)}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hidden overflow-x-auto md:block">
                   <Table>
-                    <TableHeader className="bg-slate-50/70 dark:bg-slate-800/40">
-                      <TableRow className="border-b border-slate-200/80 dark:border-slate-800">
+                    <TableHeader className="bg-muted/70 ">
+                      <TableRow className="border-b border-border ">
                         <TableHead className="text-xs font-semibold">Status HTTP</TableHead>
                         <TableHead className="text-xs font-semibold">Target URL</TableHead>
                         <TableHead className="text-xs font-semibold">Percobaan</TableHead>
@@ -1359,11 +1402,11 @@ func main() {
                         <TableHead className="text-xs font-semibold">Respon Server</TableHead>
                       </TableRow>
                     </TableHeader>
-                    <TableBody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
+                    <TableBody className="divide-y divide-border  text-xs">
                       {(deliveries.data ?? []).map((d) => (
                         <TableRow
                           key={d.id}
-                          className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30"
+                          className="hover:bg-muted/50 "
                         >
                           <TableCell>
                             <Badge
@@ -1371,8 +1414,8 @@ func main() {
                               className={cn(
                                 "text-[10px] font-mono",
                                 d.succeeded
-                                  ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
-                                  : "border-rose-500/30 text-rose-600 bg-rose-500/10",
+                                  ? "border-success/30 text-success bg-success/10"
+                                  : "border-destructive/30 text-destructive bg-destructive/10",
                               )}
                             >
                               {d.responseStatus
@@ -1382,14 +1425,14 @@ func main() {
                                 : "FAILED"}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-mono text-slate-700 dark:text-slate-300 max-w-xs truncate">
+                          <TableCell className="font-mono text-foreground  max-w-xs truncate">
                             {d.targetUrl}
                           </TableCell>
-                          <TableCell className="text-slate-500 font-mono">Ke-{d.attempt}</TableCell>
-                          <TableCell className="text-slate-500 whitespace-nowrap">
+                          <TableCell className="text-muted-foreground font-mono">Ke-{d.attempt}</TableCell>
+                          <TableCell className="text-muted-foreground whitespace-nowrap">
                             {formatDateTime(d.createdAt)}
                           </TableCell>
-                          <TableCell className="font-mono text-slate-400 max-w-xs truncate text-[11px]">
+                          <TableCell className="font-mono text-muted-foreground max-w-xs truncate text-[11px]">
                             {d.responseBody ? d.responseBody.slice(0, 60) : "—"}
                           </TableCell>
                         </TableRow>
@@ -1397,6 +1440,7 @@ func main() {
                     </TableBody>
                   </Table>
                 </div>
+                </>
               )}
             </CardContent>
           </Card>
@@ -1414,93 +1458,93 @@ func main() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card className="p-4 space-y-1 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <p className="text-xs text-slate-500 font-medium">Panggilan Hari Ini</p>
-                <p className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
+              <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
+                <p className="text-xs text-muted-foreground font-medium">Panggilan Hari Ini</p>
+                <p className="text-2xl font-bold font-mono text-foreground ">
                   {usageStats.data?.totalCallsToday ?? 0}
                 </p>
-                <p className="text-[11px] text-slate-400">Total API & Webhook events</p>
+                <p className="text-[11px] text-muted-foreground">Total API & Webhook events</p>
               </Card>
 
-              <Card className="p-4 space-y-1 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <p className="text-xs text-slate-500 font-medium">Panggilan 30 Hari</p>
-                <p className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
+              <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
+                <p className="text-xs text-muted-foreground font-medium">Panggilan 30 Hari</p>
+                <p className="text-2xl font-bold font-mono text-foreground ">
                   {usageStats.data?.totalCallsMonth ?? 0}
                 </p>
-                <p className="text-[11px] text-slate-400">Akumulasi sebulan</p>
+                <p className="text-[11px] text-muted-foreground">Akumulasi sebulan</p>
               </Card>
 
-              <Card className="p-4 space-y-1 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <p className="text-xs text-slate-500 font-medium">Tingkat Keberhasilan</p>
-                <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+              <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
+                <p className="text-xs text-muted-foreground font-medium">Tingkat Keberhasilan</p>
+                <p className="text-2xl font-bold font-mono text-success ">
                   {usageStats.data?.successRatePercent ?? 100}%
                 </p>
-                <p className="text-[11px] text-slate-400">HTTP 2xx Success Rate</p>
+                <p className="text-[11px] text-muted-foreground">HTTP 2xx Success Rate</p>
               </Card>
 
-              <Card className="p-4 space-y-1 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-                <p className="text-xs text-slate-500 font-medium">Rata-rata Latensi</p>
-                <p className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
+              <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
+                <p className="text-xs text-muted-foreground font-medium">Rata-rata Latensi</p>
+                <p className="text-2xl font-bold font-mono text-foreground ">
                   {usageStats.data?.averageLatencyMs ?? 42} ms
                 </p>
-                <p className="text-[11px] text-slate-400">Waktu respons server</p>
+                <p className="text-[11px] text-muted-foreground">Waktu respons server</p>
               </Card>
             </div>
           )}
 
           {/* Rate Limiting Policy Cards */}
           <div className="grid gap-6 md:grid-cols-2">
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <Card className="border-border  bg-card  shadow-xs p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-border  pb-3">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="size-4.5 text-emerald-600 dark:text-emerald-400" />
+                  <ShieldCheck className="size-4.5 text-success " />
                   <CardTitle className="text-sm font-semibold">
                     Kebijakan Rate Limit Production
                   </CardTitle>
                 </div>
                 <Badge
                   variant="outline"
-                  className="font-mono text-[10px] text-emerald-600 border-emerald-500/30"
+                  className="font-mono text-[10px] text-success border-success/30"
                 >
                   60 req / min
                 </Badge>
               </div>
 
-              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              <div className="space-y-2 text-xs text-muted-foreground ">
                 <p>
                   Setiap kunci API Live memiliki batas kuota pemanggilan sebanyak{" "}
                   <strong>60 permintaan per menit</strong> dengan mekanisme token bucket.
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-muted-foreground">
                   Jika melampaui batas, server mengembalikan status <code>429 Too Many Requests</code>{" "}
                   dengan header <code>Retry-After</code>.
                 </p>
               </div>
             </Card>
 
-            <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <Card className="border-border  bg-card  shadow-xs p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-border  pb-3">
                 <div className="flex items-center gap-2">
-                  <Activity className="size-4.5 text-amber-500" />
+                  <Activity className="size-4.5 text-warning" />
                   <CardTitle className="text-sm font-semibold">
                     Kebijakan Rate Limit Sandbox
                   </CardTitle>
                 </div>
                 <Badge
                   variant="outline"
-                  className="font-mono text-[10px] text-amber-600 border-amber-500/30"
+                  className="font-mono text-[10px] text-warning border-warning/30"
                 >
                   120 req / min
                 </Badge>
               </div>
 
-              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              <div className="space-y-2 text-xs text-muted-foreground ">
                 <p>
                   Lingkungan Sandbox (kunci <code>csk_test_</code>) diberikan batas kuota dua kali
                   lipat yaitu <strong>120 permintaan per menit</strong> untuk mendukung testing beban
                   dan integrasi bot.
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-muted-foreground">
                   Data yang dibuat di sandbox tidak mempengaruhi omset ataupun mutasi rekening
                   production.
                 </p>
@@ -1513,19 +1557,19 @@ func main() {
       {/* TAB 5: QUICKSTART & DOCUMENTATION */}
       {activeTab === "docs" && (
         <div className="space-y-6">
-          <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
-            <CardHeader className="border-b border-slate-100 dark:border-slate-800/80 pb-4">
+          <Card className="border-border  bg-card  shadow-xs">
+            <CardHeader className="border-b border-border  pb-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <CardTitle className="text-sm font-semibold text-foreground ">
                     Contoh Integrasi API Multi-Bahasa
                   </CardTitle>
-                  <CardDescription className="text-xs text-slate-500">
+                  <CardDescription className="text-xs text-muted-foreground">
                     Panggil endpoint REST JSON untuk otomatisasi pembuatan tagihan dan cek status
                     order.
                   </CardDescription>
                 </div>
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg self-start sm:self-auto font-mono text-[11px]">
+                <div className="flex items-center gap-1 bg-muted  p-0.5 rounded-lg self-start sm:self-auto font-mono text-[11px]">
                   {(["curl", "node", "python", "php", "go"] as const).map((lang) => (
                     <button
                       key={lang}
@@ -1534,8 +1578,8 @@ func main() {
                       className={cn(
                         "px-2.5 py-1 rounded-md transition-colors",
                         activeCodeSnippet === lang
-                          ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs font-semibold"
-                          : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200",
+                          ? "bg-card  text-foreground  shadow-xs font-semibold"
+                          : "text-muted-foreground hover:text-foreground ",
                       )}
                     >
                       {lang.toUpperCase()}
@@ -1553,25 +1597,25 @@ func main() {
                     void navigator.clipboard.writeText(codeSnippets[activeCodeSnippet]);
                     toast.success("Kode disalin ke clipboard!");
                   }}
-                  className="absolute right-3 top-3 p-1.5 rounded-md bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 text-xs flex items-center gap-1"
+                  className="absolute right-3 top-3 p-1.5 rounded-md bg-card text-muted-foreground hover:text-foreground hover:bg-muted text-xs flex items-center gap-1"
                 >
                   <Copy className="size-3.5" />
                   <span>Salin</span>
                 </button>
-                <pre className="p-4 bg-slate-950 text-slate-200 text-xs font-mono overflow-x-auto leading-relaxed rounded-b-xl">
+                <pre className="p-4 bg-muted text-foreground text-xs font-mono overflow-x-auto leading-relaxed rounded-b-xl">
                   {codeSnippets[activeCodeSnippet]}
                 </pre>
               </div>
 
-              <div className="p-3.5 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                <span className="text-slate-500">
-                  Lihat panduan lengkap endpoint saldo, pembatalan, dan webhook signature.
+              <div className="p-3.5 bg-muted  border-t border-border  flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">
+                  Lihat panduan endpoint saldo, pembatalan, dan webhook signature.
                 </span>
                 <Button
                   asChild
                   variant="ghost"
                   size="sm"
-                  className="text-xs gap-1 text-slate-700 dark:text-slate-300 hover:text-slate-900"
+                  className="text-xs gap-1 text-foreground  hover:text-foreground"
                 >
                   <Link to="/docs">
                     <span>Buka Dokumentasi Lengkap</span>
@@ -1586,10 +1630,10 @@ func main() {
 
       {/* Modal: Create API Key */}
       <Dialog open={isCreateKeyOpen} onOpenChange={setIsCreateKeyOpen}>
-        <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-md">
+        <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-semibold">Buat Kunci API Baru</DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
+            <DialogDescription className="text-xs text-muted-foreground">
               Pilih tipe lingkungan dan berikan label untuk identifikasi kunci.
             </DialogDescription>
           </DialogHeader>
@@ -1605,15 +1649,15 @@ func main() {
                   className={cn(
                     "p-3 rounded-lg border text-left transition-all",
                     newKeyEnv === "live"
-                      ? "border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 text-slate-900 dark:text-white"
-                      : "border-slate-200 dark:border-slate-800 text-slate-500 hover:border-slate-300",
+                      ? "border-success/30 bg-success/10  text-foreground "
+                      : "border-border  text-muted-foreground hover:border-border",
                   )}
                 >
                   <p className="font-semibold text-xs flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-emerald-500" />
+                    <span className="size-2 rounded-full bg-success" />
                     <span>Production (Live)</span>
                   </p>
-                  <p className="text-[10px] text-slate-500 mt-1">
+                  <p className="text-[10px] text-muted-foreground mt-1">
                     Transaksi riil dengan mutasi uang perbankan sah.
                   </p>
                 </button>
@@ -1624,15 +1668,15 @@ func main() {
                   className={cn(
                     "p-3 rounded-lg border text-left transition-all",
                     newKeyEnv === "test"
-                      ? "border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 text-slate-900 dark:text-white"
-                      : "border-slate-200 dark:border-slate-800 text-slate-500 hover:border-slate-300",
+                      ? "border-warning/30 bg-warning/10  text-foreground "
+                      : "border-border  text-muted-foreground hover:border-border",
                   )}
                 >
                   <p className="font-semibold text-xs flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-amber-500" />
+                    <span className="size-2 rounded-full bg-warning" />
                     <span>Sandbox (Testnet)</span>
                   </p>
-                  <p className="text-[10px] text-slate-500 mt-1">
+                  <p className="text-[10px] text-muted-foreground mt-1">
                     Uji coba terisolasi, aman tanpa mutasi bank sungguhan.
                   </p>
                 </button>
@@ -1673,7 +1717,7 @@ func main() {
                 })
               }
               disabled={createKeyMutation.isPending}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+              className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs"
             >
               {createKeyMutation.isPending ? "Membuat..." : "Buat Kunci"}
             </Button>
@@ -1684,25 +1728,25 @@ func main() {
       {/* Modal: Show Secret Key ONCE */}
       <Dialog open={Boolean(createdSecretKey)} onOpenChange={() => setCreatedSecretKey(null)}>
         {createdSecretKey && (
-          <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-md">
+          <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-md">
             <DialogHeader>
-              <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <div className="flex items-center gap-2 text-warning ">
                 <AlertTriangle className="size-5" />
-                <DialogTitle className="text-base font-semibold text-slate-900 dark:text-white">
-                  Simpan Kunci Rahasia Anda
+                <DialogTitle className="text-base font-semibold text-foreground ">
+                  Simpan Kunci Rahasia kamu
                 </DialogTitle>
               </div>
-              <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+              <DialogDescription className="text-xs text-muted-foreground  mt-1 leading-relaxed">
                 Kunci ini{" "}
-                <strong className="text-rose-600 dark:text-rose-400 font-semibold">
+                <strong className="text-destructive  font-semibold">
                   HANYA AKAN DITAMPILKAN SATU KALI INI
                 </strong>
-                . Simpan segera di file environment (<code>.env</code>) Anda secara aman.
+                . Simpan segera di file environment (<code>.env</code>) kamu secara aman.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 py-3 text-xs">
-              <div className="p-3 bg-slate-950 text-emerald-400 font-mono text-xs rounded-lg break-all flex items-center justify-between gap-2 border border-slate-800">
+              <div className="p-3 bg-muted text-foreground font-mono text-xs rounded-lg break-all flex items-center justify-between gap-2 border border-border">
                 <span>{createdSecretKey}</span>
                 <Button
                   size="sm"
@@ -1713,10 +1757,10 @@ func main() {
                     toast.success("Kunci disalin ke clipboard!");
                     setTimeout(() => setCopiedSecret(false), 2000);
                   }}
-                  className="text-white hover:bg-slate-800 h-7 px-2 shrink-0"
+                  className="text-primary-foreground hover:bg-primary/90 h-7 px-2 shrink-0"
                 >
                   {copiedSecret ? (
-                    <Check className="size-3.5 text-emerald-400" />
+                    <Check className="size-3.5 text-success" />
                   ) : (
                     <Copy className="size-3.5" />
                   )}
@@ -1728,7 +1772,7 @@ func main() {
               <Button
                 size="sm"
                 onClick={() => setCreatedSecretKey(null)}
-                className="w-full bg-slate-900 dark:bg-emerald-600 text-white text-xs h-9 font-medium"
+                className="w-full bg-primary text-primary-foreground text-xs h-9 font-medium"
               >
                 Saya Sudah Menyimpan Kunci Ini
               </Button>
@@ -1740,12 +1784,12 @@ func main() {
       {/* Modal: Confirm Revoke Key */}
       <Dialog open={Boolean(keyToRevoke)} onOpenChange={() => setKeyToRevoke(null)}>
         {keyToRevoke && (
-          <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-sm">
+          <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-sm">
             <DialogHeader>
-              <DialogTitle className="text-base font-semibold text-rose-600">
+              <DialogTitle className="text-base font-semibold text-destructive">
                 Cabut API Key?
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 mt-1">
+              <DialogDescription className="text-xs text-muted-foreground mt-1">
                 Aplikasi, bot, atau sistem yang menggunakan kunci ini tidak akan bisa membuat
                 invoice lagi secara instan.
               </DialogDescription>
@@ -1763,7 +1807,7 @@ func main() {
                 size="sm"
                 onClick={() => revokeKeyMutation.mutate(keyToRevoke)}
                 disabled={revokeKeyMutation.isPending}
-                className="bg-rose-600 hover:bg-rose-700 text-white text-xs"
+                className="bg-destructive hover:bg-destructive/10 text-destructive-foreground text-xs"
               >
                 {revokeKeyMutation.isPending ? "Mencabut..." : "Ya, Cabut Kunci"}
               </Button>
