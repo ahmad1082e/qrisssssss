@@ -100,10 +100,10 @@ function AndroidPage() {
             <Card key={s.title} className="rounded-2xl border border-border bg-card p-6 shadow-xs hover:border-primary/40 transition-all duration-200">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="grid size-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary border border-primary/20">
                     <s.icon className="size-5" />
                   </span>
-                  <span className="font-mono text-xs text-emerald-600 dark:text-emerald-400 font-semibold">LANGKAH 0{idx + 1}</span>
+                  <span className="font-mono text-xs text-primary font-semibold">LANGKAH 0{idx + 1}</span>
                 </div>
                 <h2 className="text-base font-semibold text-foreground">{s.title}</h2>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{s.body}</p>
@@ -114,7 +114,7 @@ function AndroidPage() {
 
         <div className="mt-10 rounded-2xl border border-border bg-card p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary border border-primary/20">
               <Zap className="size-5" />
             </span>
             <div>
@@ -122,7 +122,7 @@ function AndroidPage() {
               <p className="text-xs text-muted-foreground">Source code lengkap tersedia di folder <code className="font-mono bg-muted text-foreground px-1 py-0.5 rounded text-[11px]">android-app</code>.</p>
             </div>
           </div>
-          <Button asChild className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-5 py-2.5 shadow-xs transition-colors shrink-0">
+          <Button asChild className="rounded-xl bg-primary hover:bg-primary/90 text-white font-medium px-5 py-2.5 shadow-xs transition-colors shrink-0">
             <Link to="/auth">
               Buka Dashboard Merchant
             </Link>

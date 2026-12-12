@@ -87,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "FALYZX GATEWAY — Platform Pembayaran QRIS Dinamis Otomatis" },
       {
         property: "og:description",
-        content: "Terima QRIS tanpa potongan gateway. Verifikasi otomatis lewat aplikasi HP, status invoice instan.",
+        content: "QR dinamis dari QRIS toko kamu, dengan pemberitahuan saat pembayaran masuk. Tanpa biaya tambahan dari FALYZX. MDR dan jadwal pencairan mengikuti penyedia QRIS kamu.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

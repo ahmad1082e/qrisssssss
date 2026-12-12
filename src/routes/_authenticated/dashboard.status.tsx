@@ -438,10 +438,11 @@ function DashboardStatusPage() {
             <Clock className="size-4 text-sky-600" />
           </div>
           <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            {statusData?.systemMetrics.averageLatencyMs ?? 35}{" "}
-            <span className="text-xs font-normal text-slate-400">ms</span>
+            {statusData?.systemMetrics.averageLatencyMs == null
+              ? "Tidak diukur"
+              : `${statusData.systemMetrics.averageLatencyMs} ms`}
           </div>
-          <p className="mt-1 text-[11px] text-slate-400">Target SLA respon &lt; 250ms</p>
+          <p className="mt-1 text-[11px] text-slate-400">Dari komponen yang benar-benar diukur</p>
         </Card>
 
         <Card className="p-4 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-xs">
@@ -484,14 +485,6 @@ function DashboardStatusPage() {
                 koneksi forwarder.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-slate-400">
-                Uptime Global:{" "}
-                <strong className="text-emerald-600 font-semibold">
-                  {statusData?.systemMetrics.overallUptimePct ?? 99.98}%
-                </strong>
-              </span>
-            </div>
           </div>
         </CardHeader>
 
@@ -514,7 +507,9 @@ function DashboardStatusPage() {
                           {service.name}
                         </span>
                         <span className="font-mono text-[11px] text-slate-400">
-                          ({service.responseLatencyMs}ms)
+                          {service.responseLatencyMs === null
+                            ? "(tidak diukur)"
+                            : `(${service.responseLatencyMs}ms)`}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -524,12 +519,6 @@ function DashboardStatusPage() {
                   </div>
 
                   <div className="flex items-center gap-4 sm:self-center pl-11 sm:pl-0">
-                    <div className="text-right hidden md:block">
-                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {service.uptime90DaysPct}%
-                      </div>
-                      <div className="text-[10px] text-slate-400">Uptime 90 Hari</div>
-                    </div>
                     <div>{getStatusBadge(service.status)}</div>
                   </div>
                 </div>

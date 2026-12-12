@@ -36,7 +36,7 @@ const NAV = [
   { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
   { to: "/dashboard/reconciliation", label: "Rekonsiliasi", icon: FileCheck2 },
   { to: "/dashboard/qris", label: "QRIS Gateway", icon: QrCode },
-  { to: "/dashboard/intelligence", label: "FALYZX Intelligence", icon: Sparkles },
+  { to: "/dashboard/intelligence", label: "Laporan Penjualan", icon: Sparkles },
   { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
   { to: "/dashboard/integrations", label: "Developer & API", icon: Code2 },
   { to: "/dashboard/status", label: "Kelola Status", icon: Activity },
@@ -119,7 +119,7 @@ function DashboardLayout() {
                     className={cn(
                       "flex items-center gap-2 relative px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors border-b-2 -mb-px",
                       active
-                        ? "text-emerald-600 dark:text-emerald-400 border-emerald-600 dark:border-emerald-400 font-semibold"
+                        ? "text-primary border-primary font-semibold"
                         : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700",
                     )}
                   >
@@ -138,7 +138,7 @@ function DashboardLayout() {
                   className={cn(
                     "flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 transition-colors rounded-md hover:bg-slate-100 dark:hover:bg-slate-800/60",
                     pathname.startsWith(item.to) &&
-                      "text-emerald-600 dark:text-emerald-400 font-semibold",
+                      "text-primary font-semibold",
                   )}
                 >
                   <item.icon className="size-3.5" />

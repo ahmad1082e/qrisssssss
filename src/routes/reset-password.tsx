@@ -72,7 +72,7 @@ function ResetPasswordPage() {
       <Card className="w-full max-w-md rounded-2xl border border-border bg-card shadow-sm">
         <CardHeader className="border-b border-border/60 pb-5">
           <CardTitle className="flex items-center gap-2.5 text-xl font-bold text-foreground">
-            <span className="grid size-9 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary border border-primary/20">
               <KeyRound className="size-4.5" />
             </span>
             Password baru
@@ -113,7 +113,7 @@ function ResetPasswordPage() {
                 className="h-10 rounded-xl"
               />
             </div>
-            <Button type="submit" className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition-colors shadow-xs" disabled={loading || !ready}>
+            <Button type="submit" className="w-full h-10 rounded-xl bg-primary hover:bg-primary/90 text-white font-medium text-sm transition-colors shadow-xs" disabled={loading || !ready}>
               {loading ? "Menyimpan…" : "Simpan password baru"}
             </Button>
           </form>

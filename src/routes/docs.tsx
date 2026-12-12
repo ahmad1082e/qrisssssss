@@ -371,7 +371,7 @@ if data.get("success"):
           </p>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button asChild size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold px-4 shadow-sm">
+            <Button asChild size="sm" className="bg-primary hover:bg-primary/90 text-white rounded-lg text-xs font-semibold px-4 shadow-sm">
               <Link to="/dashboard/integrations">
                 Lihat API Key Saya <ArrowRight className="size-3.5 ml-1.5" />
               </Link>
@@ -390,13 +390,13 @@ if data.get("success"):
             <code className="font-mono text-xs text-foreground font-semibold">Authorization: Bearer &lt;API_KEY&gt;</code>{" "}
             atau{" "}
             <code className="font-mono text-xs text-foreground font-semibold">X-License-Key</code>{" "}
-            (<strong className="text-emerald-600 dark:text-emerald-400">Wajib via HTTP Header</strong> agar API key tidak tercatat pada URL access log/proxy). API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
+            (<strong className="text-primary">Wajib via HTTP Header</strong> agar API key tidak tercatat pada URL access log/proxy). API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
           </p>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 font-mono text-xs sm:text-sm">
             <div className="flex items-center gap-2 min-w-0">
               <span className="text-muted-foreground font-sans text-xs uppercase tracking-wider font-semibold">Base URL:</span>
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400 truncate">{origin}</span>
+              <span className="font-semibold text-primary truncate">{origin}</span>
             </div>
             <CopyButton text={origin} label="Salin URL" />
           </div>
@@ -413,7 +413,7 @@ if data.get("success"):
           <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
                   <Wallet className="size-5" />
                 </span>
                 <div>
@@ -421,7 +421,7 @@ if data.get("success"):
                     1. Cek Saldo
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                    <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary border border-primary/30">
                       GET
                     </span>
                     <code className="font-mono text-xs font-semibold text-foreground">
@@ -463,7 +463,7 @@ if data.get("success"):
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.balance[activeTab1]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-emerald-300">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
                   <code>{snippets.balance[activeTab1]}</code>
                 </pre>
               </div>
@@ -489,7 +489,7 @@ if data.get("success"):
           <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
                   <QrCode className="size-5" />
                 </span>
                 <div>
@@ -539,7 +539,7 @@ if data.get("success"):
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.create[activeTab2]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-emerald-300">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
                   <code>{snippets.create[activeTab2]}</code>
                 </pre>
               </div>
@@ -581,7 +581,7 @@ if data.get("success"):
           <article className="rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20">
                   <SearchCheck className="size-5" />
                 </span>
                 <div>
@@ -589,7 +589,7 @@ if data.get("success"):
                     3. Cek Status Deposit
                   </h3>
                   <div className="mt-1 flex items-center gap-2">
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                    <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-bold text-primary border border-primary/30">
                       GET
                     </span>
                     <code className="font-mono text-xs font-semibold text-foreground">
@@ -631,7 +631,7 @@ if data.get("success"):
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.status[activeTab3]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-emerald-300">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
                   <code>{snippets.status[activeTab3]}</code>
                 </pre>
               </div>
@@ -725,7 +725,7 @@ if data.get("success"):
                 <div className="absolute right-3 top-3 z-10">
                   <CopyButton text={snippets.cancel[activeTab4]} />
                 </div>
-                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-emerald-300">
+                <pre className="overflow-x-auto p-4 pr-24 font-mono text-xs leading-relaxed text-slate-200">
                   <code>{snippets.cancel[activeTab4]}</code>
                 </pre>
               </div>
@@ -775,22 +775,22 @@ if data.get("success"):
               <tbody className="divide-y divide-border/60">
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">Semua Endpoint</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">Authorization</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">Authorization</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">Header <code className="font-mono text-foreground font-semibold">Bearer &lt;API_KEY&gt;</code> (wajib)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">POST /api/public/invoices</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">amount</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">amount</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">Nominal deposit dalam Rupiah, bilangan bulat (wajib di body JSON)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">GET /api/public/invoices</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">invoice_id</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">invoice_id</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">ID invoice dari response membuat deposit (wajib untuk cek status)</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">POST /api/public/invoices</td>
-                  <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">action</td>
+                  <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">action</td>
                   <td className="px-4 py-3 text-xs sm:text-sm">Nilai <code className="font-mono text-foreground font-semibold">cancel</code> atau <code className="font-mono text-foreground font-semibold">batal</code> di body JSON bersama <code className="font-mono text-foreground font-semibold">invoice_id</code> untuk membatalkan invoice</td>
                 </tr>
               </tbody>
@@ -860,7 +860,7 @@ if data.get("success"):
         {/* ── WEBHOOK CALLBACK (ENTERPRISE GRADE) ── */}
         <section className="mt-12 rounded-2xl border border-border bg-card/60 p-5 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
-            <Radio className="size-5 text-emerald-600 dark:text-emerald-400" />
+            <Radio className="size-5 text-primary" />
             <h2 className="text-lg font-bold text-foreground">Webhook Callback Real-time (HMAC-SHA256)</h2>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -896,7 +896,7 @@ if data.get("success"):
   "timestamp": "2026-10-17T15:06:13Z"
 }`} />
             </div>
-            <pre className="overflow-x-auto rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-300">
+            <pre className="overflow-x-auto rounded-xl border border-border bg-slate-950 p-4 font-mono text-xs leading-relaxed text-slate-200">
 {`{
   "event": "invoice.paid",
   "invoice_ref": "INVMVCJ5AJEUB21",
@@ -939,7 +939,7 @@ function verifyWebhook(payloadRaw, signatureHeader, webhookSecret) {
           </div>
 
           <div className="pt-2 flex flex-wrap gap-3">
-            <Button asChild size="sm" variant="outline" className="border-border hover:border-emerald-500 text-xs">
+            <Button asChild size="sm" variant="outline" className="border-border hover:border-primary text-xs">
               <Link to="/dashboard/integrations">
                 Atur Webhook URL & Kunci di Dashboard <ExternalLink className="size-3.5 ml-1.5" />
               </Link>

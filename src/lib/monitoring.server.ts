@@ -48,9 +48,8 @@ export type ServiceHealthInfo = {
   name: string;
   description: string;
   status: ServiceStatus;
-  responseLatencyMs: number;
-  uptime90DaysPct: number;
-  dailyUptimePoints: Array<{ date: string; uptimePct: number; status: ServiceStatus }>;
+  /** Measured probe time, or null when this component is not timed. */
+  responseLatencyMs: number | null;
   lastCheckedAt: string;
 };
 
@@ -64,144 +63,66 @@ export type SystemStatusOverview = {
   scheduledMaintenances: ScheduledMaintenance[];
   resolvedIncidents: SystemIncident[];
   systemMetrics: {
-    averageLatencyMs: number;
-    overallUptimePct: number;
-    hourlyLatencies: Array<{ hour: string; apiMs: number; dbMs: number; webhookMs: number }>;
+    /** Average of the probes that were actually timed, or null if none were. */
+    averageLatencyMs: number | null;
   };
 };
 
 const SERVICE_METADATA: Record<
   MonitoredServiceId,
-  { name: string; description: string; baseLatency: number }
+  { name: string; description: string }
 > = {
   website: {
     name: "Website & Dashboard",
     description: "Antarmuka merchant, checkout gateway dinamis, dan SSR routing.",
-    baseLatency: 35,
   },
   api: {
     name: "Public REST API",
     description: "Endpoint pembuatan invoice, verifikasi license key, dan app API.",
-    baseLatency: 48,
   },
   database: {
     name: "Database PostgreSQL",
     description: "Penyimpanan data tagihan, mutasi transaksi, dan enkripsi license.",
-    baseLatency: 28,
   },
   webhook: {
     name: "Webhook Delivery Engine",
     description: "Pengiriman callback real-time dengan retry eksponensial 3x.",
-    baseLatency: 65,
   },
   telegram: {
     name: "Telegram Bot Integration",
     description: "Pengiriman notifikasi transaksi langsung ke chat merchant.",
-    baseLatency: 120,
   },
   forwarder: {
     name: "Android FALYZX Forwarder",
     description: "Konektivitas daemon notifikasi mutasi dari perangkat merchant.",
-    baseLatency: 55,
   },
   workers: {
     name: "Background Workers & Cron",
     description: "Pemrosesan otomatis pembatalan invoice kedaluwarsa & retry queue.",
-    baseLatency: 22,
   },
 };
 
-// In-memory persistent incident and maintenance store
-let incidentsStore: SystemIncident[] = [
-  {
-    id: "inc_sample_1",
-    title: "Latensi Singkat pada Verifikasi Mutasi Bank BCA",
-    serviceId: "forwarder",
-    serviceName: "Android FALYZX Forwarder",
-    severity: "MINOR",
-    status: "RESOLVED",
-    createdAt: new Date(Date.now() - 48 * 3600_000).toISOString(),
-    resolvedAt: new Date(Date.now() - 46 * 3600_000).toISOString(),
-    updates: [
-      {
-        id: "upd_1",
-        status: "RESOLVED",
-        message:
-          "Koneksi notifikasi aplikasi telah pulih normal. Seluruh mutasi tertunda berhasil disinkronkan.",
-        timestamp: new Date(Date.now() - 46 * 3600_000).toISOString(),
-      },
-      {
-        id: "upd_2",
-        status: "MONITORING",
-        message: "Perbaikan antrean mutasi telah diterapkan. Sistem memantau latensi masuk.",
-        timestamp: new Date(Date.now() - 47 * 3600_000).toISOString(),
-      },
-      {
-        id: "upd_3",
-        status: "INVESTIGATING",
-        message: "Tim mendeteksi penundaan forward notifikasi Android pada beberapa perangkat.",
-        timestamp: new Date(Date.now() - 48 * 3600_000).toISOString(),
-      },
-    ],
-  },
-];
+// In-memory incident and maintenance store. Starts empty: only incidents
+// recorded through the admin actions below are ever shown.
+let incidentsStore: SystemIncident[] = [];
 
-let maintenanceStore: ScheduledMaintenance[] = [
-  {
-    id: "maint_sample_1",
-    title: "Pembaruan Rutin Indeks Database PostgreSQL",
-    serviceId: "database",
-    serviceName: "Database PostgreSQL",
-    description:
-      "Optimalisasi indeks pencarian transaksi dan partisi tabel notifikasi mutasi. Tidak ada downtime yang diperkirakan.",
-    scheduledStart: new Date(Date.now() + 48 * 3600_000).toISOString(),
-    scheduledEnd: new Date(Date.now() + 50 * 3600_000).toISOString(),
-    status: "SCHEDULED",
-    createdAt: new Date().toISOString(),
-  },
-];
-
-/**
- * Generate 90-day realistic daily uptime bar data for a service
- */
-function generate90DayPoints(serviceId: MonitoredServiceId): Array<{
-  date: string;
-  uptimePct: number;
-  status: ServiceStatus;
-}> {
-  const points: Array<{ date: string; uptimePct: number; status: ServiceStatus }> = [];
-  const now = new Date();
-
-  for (let i = 89; i >= 0; i--) {
-    const d = new Date(now.getTime() - i * 86_400_000);
-    const dateStr = d.toISOString().slice(0, 10);
-
-    // Minor degraded occurrence 2 days ago for forwarder to match incident history
-    if (serviceId === "forwarder" && i === 2) {
-      points.push({ date: dateStr, uptimePct: 98.4, status: "DEGRADED" });
-    } else {
-      points.push({ date: dateStr, uptimePct: 100, status: "OPERATIONAL" });
-    }
-  }
-
-  return points;
-}
+let maintenanceStore: ScheduledMaintenance[] = [];
 
 /**
  * Probe actual live system health (Zero secrets exposed)
  */
 export async function probeSystemHealth(): Promise<{
-  latencies: Record<MonitoredServiceId, number>;
+  latencies: Record<MonitoredServiceId, number | null>;
   statuses: Record<MonitoredServiceId, ServiceStatus>;
 }> {
-  const latencies: Record<MonitoredServiceId, number> = {
-    website: 30,
-    api: 40,
-    database: 25,
-    webhook: 55,
-    telegram: 85,
-    forwarder: 50,
-    workers: 20,
+  const latencies: Record<MonitoredServiceId, number | null> = {
+    website: null,
+    api: null,
+    database: null,
+    webhook: null,
+    telegram: null,
+    forwarder: null,
+    workers: null,
   };
 
   const statuses: Record<MonitoredServiceId, ServiceStatus> = {
@@ -219,7 +140,7 @@ export async function probeSystemHealth(): Promise<{
   try {
     const { error } = await supabaseAdmin.from("invoices").select("id").limit(1);
     const elapsed = Math.round(performance.now() - dbStart);
-    latencies.database = Math.max(12, elapsed);
+    latencies.database = elapsed;
     if (error) {
       statuses.database = "DEGRADED";
     } else if (elapsed > 1200) {
@@ -230,6 +151,7 @@ export async function probeSystemHealth(): Promise<{
   }
 
   // 2. Live Webhook Delivery Check
+  const webhookStart = performance.now();
   try {
     const { data: deliveries } = await supabaseAdmin
       .from("webhook_deliveries")
@@ -237,6 +159,7 @@ export async function probeSystemHealth(): Promise<{
       .order("created_at", { ascending: false })
       .limit(30);
 
+    latencies.webhook = Math.round(performance.now() - webhookStart);
     if (deliveries && deliveries.length > 5) {
       const failed = deliveries.filter((d) => !d.succeeded).length;
       const failureRate = (failed / deliveries.length) * 100;
@@ -247,6 +170,7 @@ export async function probeSystemHealth(): Promise<{
   }
 
   // 3. Android Forwarder Probe (Check recent notification ingest activity)
+  const forwarderStart = performance.now();
   try {
     const { data: recentEvents } = await supabaseAdmin
       .from("notification_events")
@@ -254,9 +178,7 @@ export async function probeSystemHealth(): Promise<{
       .order("created_at", { ascending: false })
       .limit(1);
 
-    if (recentEvents && recentEvents.length > 0) {
-      latencies.forwarder = 38;
-    }
+    latencies.forwarder = Math.round(performance.now() - forwarderStart);
   } catch {
     // Ignore probe read error
   }
@@ -295,19 +217,12 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
   const services: ServiceHealthInfo[] = (Object.keys(SERVICE_METADATA) as MonitoredServiceId[]).map(
     (id) => {
       const meta = SERVICE_METADATA[id];
-      const points = generate90DayPoints(id);
-      const totalPoints = points.length;
-      const uptimePointsCount = points.filter((p) => p.status === "OPERATIONAL").length;
-      const uptimePct = Math.round((uptimePointsCount / totalPoints) * 10000) / 100;
-
       return {
         id,
         name: meta.name,
         description: meta.description,
         status: statuses[id] || "OPERATIONAL",
-        responseLatencyMs: latencies[id] || meta.baseLatency,
-        uptime90DaysPct: Math.min(100, Math.max(99.8, uptimePct)),
-        dailyUptimePoints: points,
+        responseLatencyMs: latencies[id],
         lastCheckedAt: new Date().toISOString(),
       };
     },
@@ -320,9 +235,9 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
   const anyMaint = services.some((s) => s.status === "MAINTENANCE");
 
   let overallStatus: ServiceStatus = "OPERATIONAL";
-  let statusHeadline = "Semua Sistem Beroperasi Normal";
+  let statusHeadline = "Komponen yang dicek merespons";
   let statusDescription =
-    "Seluruh layanan checkout QRIS, penerimaan mutasi, database, dan webhook beroperasi dengan performa optimal.";
+    "Hasil pengecekan saat halaman ini dibuka. Belum ada data riwayat, jadi tidak ada angka uptime yang ditampilkan.";
 
   if (anyMajor) {
     overallStatus = "MAJOR_OUTAGE";
@@ -349,28 +264,13 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
   const activeIncidents = incidentsStore.filter((i) => i.status !== "RESOLVED");
   const resolvedIncidents = incidentsStore.filter((i) => i.status === "RESOLVED").slice(0, 10);
 
-  // Hourly latency simulation for graph based on actual live probe
-  const hourlyLatencies: Array<{
-    hour: string;
-    apiMs: number;
-    dbMs: number;
-    webhookMs: number;
-  }> = [];
-
-  for (let h = 12; h >= 0; h--) {
-    const t = new Date(Date.now() - h * 2 * 3600_000);
-    const hourLabel = `${String(t.getHours()).padStart(2, "0")}.00`;
-    hourlyLatencies.push({
-      hour: hourLabel,
-      apiMs: Math.max(25, latencies.api + Math.sin(h) * 8),
-      dbMs: Math.max(15, latencies.database + Math.cos(h) * 5),
-      webhookMs: Math.max(35, latencies.webhook + Math.sin(h * 1.5) * 12),
-    });
-  }
-
-  const avgLatency = Math.round(
-    services.reduce((acc, s) => acc + s.responseLatencyMs, 0) / services.length,
-  );
+  const measuredLatencies = services
+    .map((service) => service.responseLatencyMs)
+    .filter((value): value is number => value !== null);
+  const avgLatency =
+    measuredLatencies.length > 0
+      ? Math.round(measuredLatencies.reduce((acc, value) => acc + value, 0) / measuredLatencies.length)
+      : null;
 
   return {
     overallStatus,
@@ -383,8 +283,6 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
     resolvedIncidents,
     systemMetrics: {
       averageLatencyMs: avgLatency,
-      overallUptimePct: 99.98,
-      hourlyLatencies,
     },
   };
 }
