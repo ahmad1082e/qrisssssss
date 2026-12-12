@@ -6,7 +6,6 @@ import {
   AlertCircle,
   ArrowDownToLine,
   Ban,
-  Check,
   CheckCircle2,
   Clock,
   Clock3,
@@ -14,9 +13,9 @@ import {
   Download,
   ExternalLink,
   Info,
-  Printer,
   QrCode,
   RefreshCw,
+  Share2,
   ShieldCheck,
   ShoppingCart,
   Store,
@@ -40,7 +39,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countdown, formatDateTime, formatIDR, statusLabel } from "@/lib/format";
-import { cancelPublicInvoice, getPublicInvoice } from "@/lib/pay.functions";
+import { cancelPublicInvoice, getPublicInvoice, type PublicInvoice } from "@/lib/pay.functions";
 import { extractNmid } from "@/lib/qris";
 import { cn } from "@/lib/utils";
 
@@ -77,6 +76,272 @@ const SUPPORTED_CHANNELS = [
   { name: "ShopeePay", type: "E-Wallet" },
   { name: "LinkAja", type: "E-Wallet" },
 ];
+
+type PaidBranding = {
+  logoUrl?: string;
+  brandColor?: string;
+  footerText?: string;
+  supportContact?: string;
+} | null | undefined;
+
+function parseHexColor(value: string | undefined): [number, number, number] | null {
+  if (!value) return null;
+  const match = /^#([0-9a-f]{6})$/i.exec(value.trim());
+  if (!match) return null;
+  const hex = match[1] ?? "";
+  return [
+    parseInt(hex.slice(0, 2), 16),
+    parseInt(hex.slice(2, 4), 16),
+    parseInt(hex.slice(4, 6), 16),
+  ];
+}
+
+function mixColor(rgb: [number, number, number], target: [number, number, number], amount: number) {
+  const mixed = rgb.map((channel, index) =>
+    Math.round(channel + ((target[index] ?? channel) - channel) * amount),
+  );
+  return `rgb(${mixed[0]}, ${mixed[1]}, ${mixed[2]})`;
+}
+
+function relativeLuminance([r, g, b]: [number, number, number]) {
+  const channel = (value: number) => {
+    const srgb = value / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function PaidReceipt({
+  data,
+  branding,
+  onCopy,
+  copiedField,
+}: {
+  data: PublicInvoice;
+  branding: PaidBranding;
+  onCopy: (text: string, label: string, fieldKey: string) => void;
+  copiedField: string | null;
+}) {
+  const [finished, setFinished] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  const brandRgb = parseHexColor(branding?.brandColor) ?? [0, 123, 255];
+  const brandColor = `rgb(${brandRgb[0]}, ${brandRgb[1]}, ${brandRgb[2]})`;
+  const luminance = relativeLuminance(brandRgb);
+  // Teks putih di atas warna merchant; warna terang diganti teks gelap supaya terbaca.
+  const onBrand = luminance > 0.4 ? "#17202A" : "#FFFFFF";
+  const curveColor =
+    luminance > 0.9
+      ? mixColor(brandRgb, [0, 0, 0], 0.05)
+      : mixColor(brandRgb, [255, 255, 255], onBrand === "#FFFFFF" ? 0.14 : 0.35);
+  const doneButton =
+    luminance < 0.03
+      ? { backgroundColor: "#FFFFFF", color: "#17202A" }
+      : { backgroundColor: "#101828", color: "#FFFFFF" };
+
+  const storeName = data.storeName || "Toko";
+  const initial = storeName.trim().charAt(0).toUpperCase() || "T";
+  const details = [
+    { label: "Toko", value: storeName },
+    { label: "Metode", value: data.paidVia },
+    { label: "Nama pembeli", value: data.customerName },
+    { label: "Keterangan", value: data.description },
+  ].filter((row) => row.value && row.value.trim() !== "");
+
+  async function handleShare() {
+    const shareData = {
+      title: `Pembayaran ${data.invoiceRef}`,
+      text: `Pembayaran ke ${storeName} sebesar ${formatIDR(data.amountFinal)} sudah berhasil.`,
+      url: window.location.href,
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch {
+        // Pengguna membatalkan bagikan; tidak perlu pesan apa pun.
+      }
+      return;
+    }
+    onCopy(window.location.href, "Tautan struk", "shareLink");
+  }
+
+  return (
+    <main
+      className="paid-screen relative min-h-dvh overflow-hidden"
+      style={{ backgroundColor: brandColor, color: onBrand }}
+    >
+      {/* Dua lengkungan besar yang sedikit lebih terang di bagian atas */}
+      <div aria-hidden className="paid-no-print pointer-events-none absolute inset-x-0 top-0">
+        <div
+          className="absolute -top-56 -left-32 size-[420px] rounded-full"
+          style={{ backgroundColor: curveColor }}
+        />
+        <div
+          className="absolute -top-64 right-[-140px] size-[380px] rounded-full"
+          style={{ backgroundColor: curveColor }}
+        />
+      </div>
+
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[420px] flex-col px-5 pt-4 pb-8">
+        <div className="paid-no-print flex justify-end">
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Bagikan struk"
+            className="grid size-9 place-items-center rounded-full transition-opacity hover:opacity-80"
+            style={{ backgroundColor: curveColor, color: onBrand }}
+          >
+            <Share2 className="size-4" />
+          </button>
+        </div>
+
+        {/* Bagian atas */}
+        <div className="paid-no-print pt-4 text-center">
+          <div className="mx-auto grid size-16 place-items-center rounded-full bg-white shadow-sm">
+            <svg viewBox="0 0 24 24" className="size-9" fill="none" aria-hidden>
+              <path
+                d="M4.5 12.5 L9.5 17.5 L19.5 6.5"
+                stroke="#16A34A"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="paid-check-path"
+              />
+            </svg>
+          </div>
+          <h1 className="mt-4 text-2xl font-bold">Pembayaran berhasil</h1>
+          <p className="mt-1.5 text-sm opacity-90">
+            {storeName} sudah menerima pembayaranmu.
+          </p>
+        </div>
+
+        {finished ? (
+          <p className="paid-no-print px-2 py-14 text-center text-lg font-semibold">
+            Kamu bisa tutup halaman ini.
+          </p>
+        ) : (
+          <>
+            {/* Struk */}
+            <section className="paid-receipt-card paid-receipt-rise relative mt-6 rounded-b-2xl bg-white text-slate-900 shadow-lg">
+              {/* Tepi atas bergerigi halus seperti sobekan struk */}
+              <div
+                aria-hidden
+                className="absolute inset-x-0 -top-[8px] h-[8px]"
+                style={{
+                  backgroundImage:
+                    "linear-gradient(-135deg, #FFFFFF 5px, transparent 0), linear-gradient(135deg, #FFFFFF 5px, transparent 0)",
+                  backgroundSize: "10px 10px",
+                  backgroundRepeat: "repeat-x",
+                }}
+              />
+              <div className="px-5 pt-5 pb-5">
+                <div className="flex items-start justify-between gap-3">
+                  {branding?.logoUrl && !logoFailed ? (
+                    <img
+                      src={branding.logoUrl}
+                      alt={`Logo ${storeName}`}
+                      className="size-10 shrink-0 rounded-lg border border-slate-200 object-contain"
+                      onError={() => setLogoFailed(true)}
+                    />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className="grid size-10 shrink-0 place-items-center rounded-lg text-base font-bold"
+                      style={{ backgroundColor: brandColor, color: onBrand }}
+                    >
+                      {initial}
+                    </div>
+                  )}
+                  <div className="min-w-0 text-right">
+                    {data.paidAt && (
+                      <p className="text-xs text-slate-500 tabular-nums">
+                        {formatDateTime(data.paidAt)}
+                      </p>
+                    )}
+                    <div className="mt-0.5 flex items-center justify-end gap-1.5">
+                      <span className="font-mono text-xs font-semibold break-all tabular-nums">
+                        {data.invoiceRef}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onCopy(data.invoiceRef, "Nomor referensi", "paidRef")}
+                        aria-label="Salin nomor referensi"
+                        className="paid-no-print shrink-0 text-slate-400 transition-colors hover:text-slate-700"
+                      >
+                        {copiedField === "paidRef" ? (
+                          <CheckCheck className="size-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="my-4 border-t border-slate-200" />
+
+                <p className="text-xs text-slate-500">Total dibayar</p>
+                <p className="mt-0.5 text-4xl font-extrabold tracking-tight tabular-nums">
+                  {formatIDR(data.amountFinal)}
+                </p>
+
+                <dl className="mt-5 space-y-3">
+                  {details.map((row) => (
+                    <div key={row.label}>
+                      <dt className="text-[11px] text-slate-500">{row.label}</dt>
+                      <dd className="mt-0.5 text-sm font-medium break-words">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <div className="my-5 border-t border-dashed border-slate-300" />
+
+                <div className="space-y-1.5 text-sm tabular-nums">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-slate-500">Nominal tagihan</span>
+                    <span className="font-medium">{formatIDR(data.amountBase)}</span>
+                  </div>
+                  {data.uniqueCode > 0 && (
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-slate-500">Kode unik</span>
+                      <span className="font-medium">+{formatIDR(data.uniqueCode)}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Tombol bawah */}
+            <div className="paid-no-print mt-5 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-sm transition-opacity hover:opacity-90"
+              >
+                Simpan struk
+              </button>
+              <button
+                type="button"
+                onClick={() => setFinished(true)}
+                className="rounded-xl px-4 py-3 text-sm font-semibold shadow-sm transition-opacity hover:opacity-90"
+                style={doneButton}
+              >
+                Selesai
+              </button>
+            </div>
+          </>
+        )}
+
+        {(branding?.footerText || branding?.supportContact) && (
+          <footer className="paid-no-print mt-auto space-y-1 pt-6 text-center text-xs opacity-85">
+            {branding?.footerText && <p>{branding.footerText}</p>}
+            {branding?.supportContact && <p>{branding.supportContact}</p>}
+          </footer>
+        )}
+      </div>
+    </main>
+  );
+}
 
 function PayPage() {
   const { invoiceRef } = Route.useParams();
@@ -242,6 +507,17 @@ function PayPage() {
   const isCancelled = data.status === "CANCELLED";
   const nmid = extractNmid(data.qrPayload);
 
+  if (isPaid) {
+    return (
+      <PaidReceipt
+        data={data}
+        branding={branding ?? data.branding}
+        onCopy={handleCopy}
+        copiedField={copiedField}
+      />
+    );
+  }
+
   return (
     <main className="min-h-screen bg-slate-50/60 dark:bg-slate-950 text-foreground py-6 px-4 sm:px-6 relative flex flex-col justify-between">
       {/* Ambient background glow */}
@@ -341,101 +617,8 @@ function PayPage() {
           )}
         </div>
 
-        {/* ── PAID STATE: OFFICIAL DIGITAL RECEIPT ALA DEALTECH ── */}
-        {isPaid ? (
-          <div className="space-y-5">
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6 sm:p-8 text-center text-foreground shadow-sm">
-              <div className="grid size-16 place-items-center mx-auto rounded-full bg-emerald-500 text-white shadow-md mb-3.5">
-                <Check className="size-9 stroke-[3]" />
-              </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                STATUS TRANSAKSI
-              </span>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-foreground mt-0.5">
-                Pembayaran Berhasil!
-              </h2>
-              <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-                Dana sebesar <strong className="text-foreground">{formatIDR(data.amountFinal)}</strong> telah berhasil diverifikasi secara otomatis ke rekening merchant.
-              </p>
-            </div>
+        {isPendingStatus ? (
 
-            {/* Struk Digital Resmi DealTech */}
-            <div className="rounded-2xl border border-border bg-card p-6 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-dashed border-border pb-3.5">
-                <div className="flex items-center gap-2">
-                  <Store className="size-4 text-emerald-600 dark:text-emerald-400" />
-                  <span className="font-display text-sm font-bold text-foreground">
-                    {data.storeName}
-                  </span>
-                </div>
-                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold text-[10px]">
-                  TERVERIFIKASI
-                </Badge>
-              </div>
-
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between py-1 border-b border-dashed border-border/70">
-                  <span className="text-muted-foreground">Nomor Referensi:</span>
-                  <span className="font-mono font-bold text-foreground">{data.invoiceRef}</span>
-                </div>
-                {data.paidAt && (
-                  <div className="flex justify-between py-1 border-b border-dashed border-border/70">
-                    <span className="text-muted-foreground">Waktu Lunas:</span>
-                    <span className="font-medium text-foreground">{formatDateTime(data.paidAt)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between py-1 border-b border-dashed border-border/70">
-                  <span className="text-muted-foreground">Metode Pembayaran:</span>
-                  <span className="font-semibold text-foreground">{data.paidVia || "QRIS Standar (BCA/DANA/E-Wallet)"}</span>
-                </div>
-                {data.customerName && (
-                  <div className="flex justify-between py-1 border-b border-dashed border-border/70">
-                    <span className="text-muted-foreground">Nama Pembeli:</span>
-                    <span className="font-semibold text-foreground">{data.customerName}</span>
-                  </div>
-                )}
-                {data.description && (
-                  <div className="flex justify-between py-1 border-b border-dashed border-border/70">
-                    <span className="text-muted-foreground">Keterangan:</span>
-                    <span className="font-semibold text-foreground">{data.description}</span>
-                  </div>
-                )}
-                <div className="flex justify-between py-1 border-b border-dashed border-border/70">
-                  <span className="text-muted-foreground">Nominal Tagihan:</span>
-                  <span className="font-mono text-foreground">{formatIDR(data.amountBase)}</span>
-                </div>
-                {data.uniqueCode > 0 && (
-                  <div className="flex justify-between py-1 border-b border-dashed border-border/70">
-                    <span className="text-muted-foreground">Kode Verifikasi:</span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">+{formatIDR(data.uniqueCode)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center pt-2.5 text-sm font-bold border-t border-border">
-                  <span className="uppercase text-muted-foreground text-xs">Total Pembayaran:</span>
-                  <span className="font-display text-xl text-emerald-600 dark:text-emerald-400 font-extrabold">
-                    {formatIDR(data.amountFinal)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
-                <Button
-                  onClick={() => window.print()}
-                  className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-5"
-                >
-                  <Printer className="size-4 mr-2" /> Cetak / Simpan Struk
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleCopy(data.invoiceRef, "Nomor Referensi", "ref")}
-                  className="rounded-xl border-border text-xs font-semibold py-5"
-                >
-                  <Copy className="size-4 mr-2" /> Salin Ref
-                </Button>
-              </div>
-            </div>
-          </div>
-        ) : isPendingStatus ? (
           /* ── PENDING STATE: 2-COLUMN DEALTECH CHEKOUTV1 GRID ── */
           <div className="grid grid-cols-1 md:grid-cols-5 gap-5 items-start">
             {/* ── LEFT COLUMN (2 Cols): ORDER SUMMARY ── */}

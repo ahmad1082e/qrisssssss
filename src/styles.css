@@ -684,3 +684,42 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Layar pembayaran lunas (pay.$invoiceRef) */
+@keyframes paid-check-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.paid-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: paid-check-draw 0.35s ease-out forwards;
+}
+@keyframes paid-receipt-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.paid-receipt-rise {
+  animation: paid-receipt-rise 0.45s ease-out 0.15s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paid-check-path,
+  .paid-receipt-rise {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+@media print {
+  .paid-screen {
+    background: #FFFFFF !important;
+    min-height: auto;
+  }
+  .paid-screen .paid-no-print {
+    display: none !important;
+  }
+  .paid-screen .paid-receipt-card {
+    animation: none;
+    box-shadow: none;
+    margin-top: 12px;
+  }
+}
