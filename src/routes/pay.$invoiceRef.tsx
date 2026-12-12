@@ -228,13 +228,16 @@ function PaidReceipt({
                 aria-hidden
                 className="absolute inset-x-0 -top-[8px] h-[8px]"
                 style={{
-                  backgroundImage:
-                    "linear-gradient(-135deg, #FFFFFF 5px, transparent 0), linear-gradient(135deg, #FFFFFF 5px, transparent 0)",
-                  backgroundSize: "10px 10px",
+                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 8L6 1L12 8Z' fill='white'/%3E%3C/svg%3E")`,
+                  backgroundSize: "12px 8px",
                   backgroundRepeat: "repeat-x",
                 }}
               />
               <div className="px-5 pt-5 pb-5">
+                {/* Hanya muncul di hasil cetak, karena judul di latar ikut disembunyikan */}
+                <p className="mb-4 hidden text-center text-lg font-bold print:block">
+                  Pembayaran berhasil
+                </p>
                 <div className="flex items-start justify-between gap-3">
                   {branding?.logoUrl && !logoFailed ? (
                     <img

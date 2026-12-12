@@ -12,7 +12,7 @@ export type CheckoutBranding = {
 
 export const DEFAULT_BRANDING: CheckoutBranding = {
   logoUrl: "",
-  brandColor: "#10B981",
+  brandColor: "#007BFF",
   checkoutHeadline: "Selesaikan Pembayaran Anda",
   paymentDescription: "Transfer nominal tepat sesuai total tagihan agar pembayaran terverifikasi otomatis.",
   footerText: "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY",
