@@ -1,10 +1,10 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
+# Aturan repo FALYZX Gateway
+
+- Jangan menulis ulang riwayat git yang sudah terbit: tidak ada force push,
+  rebase, amend, atau squash atas commit yang sudah ter-push.
+- Branch `main` harus selalu dalam keadaan build hijau. Produksi auto-deploy
+  dari `main`, jadi sebelum push pastikan `npm run build` sukses dan tes
+  lulus (`node --test tests/payment-sync.test.mjs tests/security-audit.test.mjs`).
+- Jangan ubah identifier yang sudah terikat data/payload pengguna: header
+  webhook `x-factqris-*`, `applicationId` `id.qrisku.forwarder`, nama
+  database Android `factqris_forwarder.db`, dan alias keystore.

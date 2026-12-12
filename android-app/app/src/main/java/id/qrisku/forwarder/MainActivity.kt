@@ -1359,7 +1359,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
 
         btnQuickTest.isEnabled = false
-        val dummyText = "Pembayaran QRIS sebesar Rp 2.500 berhasil diterima dari TEST MERCHANT JOY"
+        val dummyText = "Pembayaran QRIS sebesar Rp 2.500 berhasil diterima dari TEST MERCHANT FALYZX"
         val idempotency = "test_idemp_" + UUID.randomUUID().toString()
         val correlationId = "test_corr_" + UUID.randomUUID().toString()
 

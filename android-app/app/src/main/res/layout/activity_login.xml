@@ -32,7 +32,7 @@
         </LinearLayout>
 
         <TextView
-            style="@style/Factqris.Text.ScreenTitle"
+            style="@style/Falyzx.Text.ScreenTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
@@ -40,7 +40,7 @@
             android:textSize="22sp" />
 
         <TextView
-            style="@style/Factqris.Text.RowSubtitle"
+            style="@style/Falyzx.Text.RowSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
@@ -106,7 +106,7 @@
 
             <Button
                 android:id="@+id/tabKeyButton"
-                style="@style/Factqris.Button.Secondary"
+                style="@style/Falyzx.Button.Secondary"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="4dp"
@@ -140,7 +140,7 @@
             android:padding="18dp">
 
             <TextView
-                style="@style/Factqris.Text.SectionLabel"
+                style="@style/Falyzx.Text.SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/login_alamat_server" />
@@ -169,7 +169,7 @@
                 android:orientation="vertical">
 
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/login_api_key" />
@@ -191,7 +191,7 @@
                     android:textSize="13sp" />
 
                 <TextView
-                    style="@style/Factqris.Text.RowSubtitle"
+                    style="@style/Falyzx.Text.RowSubtitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -199,7 +199,7 @@
 
                 <Button
                     android:id="@+id/connectKeyButton"
-                    style="@style/Factqris.Button.Primary"
+                    style="@style/Falyzx.Button.Primary"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="18dp"
@@ -216,7 +216,7 @@
                 android:visibility="gone">
 
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/login_email" />
@@ -244,7 +244,7 @@
                     android:orientation="horizontal">
 
                     <TextView
-                        style="@style/Factqris.Text.SectionLabel"
+                        style="@style/Falyzx.Text.SectionLabel"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -301,7 +301,7 @@
 
                 <Button
                     android:id="@+id/loginEmailButton"
-                    style="@style/Factqris.Button.Secondary"
+                    style="@style/Falyzx.Button.Secondary"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="18dp"

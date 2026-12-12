@@ -11,5 +11,4 @@
         <item name="android:navigationBarColor">@color/color_surface</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>
-    <style name="Theme.Factqris" parent="Theme.Falyzx" />
 </resources>

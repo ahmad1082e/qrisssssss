@@ -1,26 +1,71 @@
-// Ensure default Nitro preset is node-server for Node.js / VPS / PM2 deployments
-// (unless overridden by environment, e.g. Vercel or Cloudflare)
-if (!process.env.NITRO_PRESET) {
-  process.env.NITRO_PRESET = "node-server";
-}
+import { fileURLToPath } from "node:url";
 
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { nitro } from "nitro/vite";
+import { defineConfig, loadEnv } from "vite";
+import tsConfigPaths from "vite-tsconfig-paths";
 
-export default defineConfig({
-  vite: {
+// Konfigurasi Vite biasa untuk TanStack Start.
+// Nitro hanya dipasang saat build: preset bawaan node-server untuk
+// VPS/PM2, bisa diganti lewat NITRO_PRESET (mis. vercel di vercel.json).
+export default defineConfig(({ command, mode }) => {
+  // Sematkan variabel VITE_* dari lingkungan build ke import.meta.env,
+  // sama seperti perilaku konfigurasi sebelumnya.
+  const loadedEnv = loadEnv(mode, process.cwd(), "VITE_");
+  const envDefine: Record<string, string> = {};
+  for (const [key, value] of Object.entries(loadedEnv)) {
+    envDefine[`import.meta.env.${key}`] = JSON.stringify(value);
+  }
+
+  return {
+    define: envDefine,
+    css: { transformer: "lightningcss" },
+    resolve: {
+      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+      dedupe: [
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
+    },
+    optimizeDeps: {
+      include: [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+      ],
+      ignoreOutdatedRequests: true,
+    },
     server: {
+      host: "::",
+      port: 8080,
       allowedHosts: true,
     },
-  },
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
+    plugins: [
+      tailwindcss(),
+      tsConfigPaths({ projects: ["./tsconfig.json"] }),
+      tanstackStart({
+        importProtection: {
+          behavior: "error",
+          client: {
+            files: ["**/server/**"],
+            specifiers: ["server-only"],
+          },
+        },
+        // Entry server diarahkan ke src/server.ts (pembungkus error SSR kita).
+        server: { entry: "server" },
+      }),
+      ...(command === "build"
+        ? [nitro({ preset: process.env["NITRO_PRESET"] || "node-server" })]
+        : []),
+      viteReact(),
+    ],
+  };
 });

@@ -1,5 +1,5 @@
 /**
- * Factqris Joy - Automated Test Cases for Android Payment Synchronization
+ * FALYZX Gateway - Automated Test Cases for Android Payment Synchronization
  * Tests all 12 critical scenarios specified in Section H of the synchronization audit.
  */
 

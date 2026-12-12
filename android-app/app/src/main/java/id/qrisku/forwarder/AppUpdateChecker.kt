@@ -6,7 +6,7 @@ import org.json.JSONObject
 import kotlin.concurrent.thread
 
 /**
- * Pengecek versi pembaruan aplikasi Factqris Forwarder APK.
+ * Pengecek versi pembaruan aplikasi FALYZX Forwarder APK.
  */
 data class UpdateInfo(
     val hasUpdate: Boolean,

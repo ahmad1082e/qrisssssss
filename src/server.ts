@@ -53,7 +53,7 @@ function applySecurityHeaders(response: Response, request: Request): Response {
           "object-src 'none'",
           "base-uri 'self'",
           "form-action 'self'",
-          "frame-ancestors 'self' https://*.lovable.dev https://*.lovableproject.com https://lovable.app https://gptengineer.app http://localhost:3000",
+          "frame-ancestors 'self'",
         ].join("; "),
       );
     }

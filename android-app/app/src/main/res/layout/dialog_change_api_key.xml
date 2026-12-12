@@ -8,14 +8,14 @@
     android:padding="20dp">
 
     <TextView
-        style="@style/Factqris.Text.RowTitle"
+        style="@style/Falyzx.Text.RowTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/dialog_ganti_api_key_gateway"
         android:textSize="17sp" />
 
     <TextView
-        style="@style/Factqris.Text.RowSubtitle"
+        style="@style/Falyzx.Text.RowSubtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -30,7 +30,7 @@
         android:padding="12dp">
 
         <TextView
-            style="@style/Factqris.Text.SectionLabel"
+            style="@style/Falyzx.Text.SectionLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/dialog_kunci_saat_ini"
@@ -77,7 +77,7 @@
     </LinearLayout>
 
     <TextView
-        style="@style/Factqris.Text.SectionLabel"
+        style="@style/Falyzx.Text.SectionLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
@@ -151,7 +151,7 @@
 
         <Button
             android:id="@+id/btnCancelChangeKey"
-            style="@style/Factqris.Button.Outline"
+            style="@style/Falyzx.Button.Outline"
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_marginEnd="8dp"
@@ -160,7 +160,7 @@
 
         <Button
             android:id="@+id/btnVerifySaveApiKey"
-            style="@style/Factqris.Button.Primary"
+            style="@style/Falyzx.Button.Primary"
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1.3"

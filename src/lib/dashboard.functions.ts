@@ -1844,7 +1844,7 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
       .maybeSingle();
 
     const isConnected = Boolean(data?.telegram_chat_id);
-    const linkToken = data?.telegram_link_token || "factqris";
+    const linkToken = data?.telegram_link_token || "falyzx";
     const botToken = getBotToken(merchant.id);
     const botUsername = (process.env["TELEGRAM_BOT_USERNAME"] || "lyxegatewaybot").replace(/^@/, "");
 
@@ -2058,7 +2058,7 @@ export const sendDailySummaryNotification = createServerFn({ method: "POST" })
     return { ok: true, latencyMs: result.latencyMs };
   });
 
-export const getJoyIntelligenceOverview = createServerFn({ method: "GET" })
+export const getSalesReportOverview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: { timeframe?: "DAILY" | "WEEKLY" | "MONTHLY" } | undefined) =>
     z
@@ -2069,14 +2069,14 @@ export const getJoyIntelligenceOverview = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
-    const { computeJoyIntelligence } = await import("@/lib/intelligence.server");
+    const { computeSalesReport } = await import("@/lib/intelligence.server");
     const merchant = await ensureMerchant(context.userId);
 
-    const overview = await computeJoyIntelligence(merchant.id, data.timeframe ?? "WEEKLY");
+    const overview = await computeSalesReport(merchant.id, data.timeframe ?? "WEEKLY");
     return overview;
   });
 
-export const askJoyIntelligence = createServerFn({ method: "POST" })
+export const askSalesReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { question: string; timeframe?: "DAILY" | "WEEKLY" | "MONTHLY" }) =>
     z
@@ -2088,10 +2088,10 @@ export const askJoyIntelligence = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
-    const { askJoyIntelligenceChat } = await import("@/lib/intelligence.server");
+    const { askSalesReportChat } = await import("@/lib/intelligence.server");
     const merchant = await ensureMerchant(context.userId);
 
-    const answer = await askJoyIntelligenceChat(
+    const answer = await askSalesReportChat(
       merchant.id,
       data.question,
       data.timeframe ?? "WEEKLY",

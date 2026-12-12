@@ -97,7 +97,7 @@ object ConnectionMonitor {
     }
 
     /**
-     * Mengukur latensi jaringan ke server Factqris Gateway menggunakan POST JSON & Bearer Auth.
+     * Mengukur latensi jaringan ke server FALYZX Gateway menggunakan POST JSON & Bearer Auth.
      */
     fun pingServer(context: Context, callback: ((Long, Boolean) -> Unit)? = null) {
         val base = NotificationDeliveryManager.normalizeBaseUrl(Prefs.getBaseUrl(context))

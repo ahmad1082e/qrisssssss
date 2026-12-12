@@ -1,5 +1,5 @@
 /**
- * Security Audit Verification Suite for QRIS Gateway Joy
+ * Security Audit Verification Suite for FALYZX Gateway
  * Tests real production security helpers (transpiled directly from src/lib/security-helpers.server.ts)
  * and verifies critical security controls across Website, API, Database/RLS, and Android APK.
  */

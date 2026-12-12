@@ -312,7 +312,7 @@ class PaymentNotificationListener : NotificationListenerService() {
         var wakeLock: PowerManager.WakeLock? = null
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Factqris::NotificationWakeLock")
+            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Falyzx::NotificationWakeLock")
             wakeLock?.acquire(30_000L)
         } catch (_: Exception) {}
 

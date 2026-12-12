@@ -4,7 +4,7 @@ Website ini memakai TanStack Start (SSR + server function). Bisa jalan di Vercel
 
 ## 1. Siapkan kode
 
-- Connect project ke GitHub dari Lovable (menu GitHub), lalu import repo di Vercel.
+- Pastikan repo GitHub project ini bisa diakses akun Vercel kamu, lalu import repo di Vercel.
 
 ## 2. Import di Vercel
 
@@ -35,5 +35,5 @@ Tanpa variabel server (`SUPABASE_*`) fitur invoice/ingest notifikasi tidak jalan
 
 ## Catatan
 
-- Deploy dari Lovable (`domain produksi`) tetap jalan tanpa perubahan; `vercel.json` hanya dipakai Vercel.
+- Produksi utama jalan di VPS (preset Nitro `node-server`); `vercel.json` hanya dipakai Vercel.
 - Kalau build gagal karena Node, set Node.js Version = 22 di Vercel Settings.

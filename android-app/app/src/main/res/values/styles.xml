@@ -7,7 +7,6 @@
         <item name="android:textStyle">bold</item>
         <item name="android:letterSpacing">-0.01</item>
     </style>
-    <style name="Factqris.Text.ScreenTitle" parent="Falyzx.Text.ScreenTitle" />
 
     <style name="Falyzx.Text.SectionLabel" parent="TextAppearance.Material3.LabelMedium">
         <item name="android:textColor">@color/color_text_muted</item>
@@ -16,28 +15,24 @@
         <item name="android:textAllCaps">true</item>
         <item name="android:letterSpacing">0.06</item>
     </style>
-    <style name="Factqris.Text.SectionLabel" parent="Falyzx.Text.SectionLabel" />
 
     <style name="Falyzx.Text.RowTitle" parent="TextAppearance.Material3.BodyLarge">
         <item name="android:textColor">@color/color_text_primary</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
     </style>
-    <style name="Factqris.Text.RowTitle" parent="Falyzx.Text.RowTitle" />
 
     <style name="Falyzx.Text.RowSubtitle" parent="TextAppearance.Material3.BodySmall">
         <item name="android:textColor">@color/color_text_secondary</item>
         <item name="android:textSize">12sp</item>
         <item name="android:lineSpacingExtra">2dp</item>
     </style>
-    <style name="Factqris.Text.RowSubtitle" parent="Falyzx.Text.RowSubtitle" />
 
     <style name="Falyzx.Text.MetricValue" parent="TextAppearance.Material3.HeadlineSmall">
         <item name="android:textColor">@color/color_text_primary</item>
         <item name="android:textSize">22sp</item>
         <item name="android:textStyle">bold</item>
     </style>
-    <style name="Factqris.Text.MetricValue" parent="Falyzx.Text.MetricValue" />
 
     <!-- Consistent Buttons (Native Android Button / AppCompatButton with background drawable) -->
     <style name="Falyzx.Button.Primary" parent="Widget.AppCompat.Button.Borderless">
@@ -50,7 +45,6 @@
         <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">16dp</item>
     </style>
-    <style name="Factqris.Button.Primary" parent="Falyzx.Button.Primary" />
 
     <style name="Falyzx.Button.Secondary" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:background">@drawable/bg_button_primary</item>
@@ -62,7 +56,6 @@
         <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">16dp</item>
     </style>
-    <style name="Factqris.Button.Secondary" parent="Falyzx.Button.Secondary" />
 
     <style name="Falyzx.Button.Outline" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:background">@drawable/bg_button_outline</item>
@@ -74,7 +67,6 @@
         <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">16dp</item>
     </style>
-    <style name="Factqris.Button.Outline" parent="Falyzx.Button.Outline" />
 
     <style name="Falyzx.Button.CompactOutline" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:background">@drawable/bg_button_outline</item>
@@ -87,7 +79,6 @@
         <item name="android:paddingStart">12dp</item>
         <item name="android:paddingEnd">12dp</item>
     </style>
-    <style name="Factqris.Button.CompactOutline" parent="Falyzx.Button.CompactOutline" />
 
     <style name="Falyzx.Button.DangerOutline" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:background">@drawable/bg_button_danger_outline</item>
@@ -99,10 +90,8 @@
         <item name="android:paddingStart">16dp</item>
         <item name="android:paddingEnd">16dp</item>
     </style>
-    <style name="Factqris.Button.DangerOutline" parent="Falyzx.Button.DangerOutline" />
 
     <style name="Falyzx.BottomNavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
         <item name="android:color">@color/color_nav_indicator</item>
     </style>
-    <style name="Factqris.BottomNavIndicator" parent="Falyzx.BottomNavIndicator" />
 </resources>

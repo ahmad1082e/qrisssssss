@@ -36,14 +36,14 @@
             android:orientation="vertical">
 
             <TextView
-                style="@style/Factqris.Text.ScreenTitle"
+                style="@style/Falyzx.Text.ScreenTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/diag_pusat_diagnostik"
                 android:textSize="18sp" />
 
             <TextView
-                style="@style/Factqris.Text.RowSubtitle"
+                style="@style/Falyzx.Text.RowSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/diag_status_os_listener_konektivitas_dan_pengujian_sistem" />
@@ -82,7 +82,7 @@
             <!-- Primary Diagnostic Actions -->
             <Button
                 android:id="@+id/btnDiagTestListener"
-                style="@style/Factqris.Button.Primary"
+                style="@style/Falyzx.Button.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:text="@string/diag_uji_notification_listener_sekarang" />
@@ -95,7 +95,7 @@
 
                 <Button
                     android:id="@+id/btnDiagRefresh"
-                    style="@style/Factqris.Button.Secondary"
+                    style="@style/Falyzx.Button.Secondary"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_marginEnd="6dp"
@@ -104,7 +104,7 @@
 
                 <Button
                     android:id="@+id/btnDiagOpenSettings"
-                    style="@style/Factqris.Button.Outline"
+                    style="@style/Falyzx.Button.Outline"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_marginStart="6dp"
@@ -127,7 +127,7 @@
 
             <!-- Section 1: Telemetri Real-time -->
             <TextView
-                style="@style/Factqris.Text.SectionLabel"
+                style="@style/Falyzx.Text.SectionLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
@@ -431,7 +431,7 @@
                     android:background="@color/color_stroke" />
 
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
@@ -448,7 +448,7 @@
                     android:textSize="12sp" />
 
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -476,7 +476,7 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -484,7 +484,7 @@
 
                 <Button
                     android:id="@+id/btnDiagToggleHistory"
-                    style="@style/Factqris.Button.CompactOutline"
+                    style="@style/Falyzx.Button.CompactOutline"
                     android:layout_width="wrap_content"
                     android:layout_height="48dp"
                     android:layout_marginEnd="6dp"
@@ -492,7 +492,7 @@
 
                 <Button
                     android:id="@+id/btnDiagClearHistory"
-                    style="@style/Factqris.Button.CompactOutline"
+                    style="@style/Falyzx.Button.CompactOutline"
                     android:layout_width="wrap_content"
                     android:layout_height="48dp"
                     android:text="@string/action_clear"
@@ -509,7 +509,7 @@
 
                 <TextView
                     android:id="@+id/diagHistoryEmptyText"
-                    style="@style/Factqris.Text.RowSubtitle"
+                    style="@style/Falyzx.Text.RowSubtitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"

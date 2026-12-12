@@ -49,7 +49,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { askJoyIntelligence, getJoyIntelligenceOverview } from "@/lib/dashboard.functions";
+import { askSalesReport, getSalesReportOverview } from "@/lib/dashboard.functions";
 import { formatDateTime, formatIDR } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +64,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/intelligence")({
       },
     ],
   }),
-  component: JoyIntelligencePage,
+  component: SalesReportPage,
 });
 
 type Timeframe = "DAILY" | "WEEKLY" | "MONTHLY";
@@ -77,10 +77,10 @@ type ChatMessage = {
   suggestedFollowUps?: string[];
 };
 
-function JoyIntelligencePage() {
+function SalesReportPage() {
   const queryClient = useQueryClient();
-  const fetchOverview = useServerFn(getJoyIntelligenceOverview);
-  const askChat = useServerFn(askJoyIntelligence);
+  const fetchOverview = useServerFn(getSalesReportOverview);
+  const askChat = useServerFn(askSalesReport);
 
   const [timeframe, setTimeframe] = useState<Timeframe>("WEEKLY");
   const [chatInput, setChatInput] = useState("");
@@ -108,7 +108,7 @@ function JoyIntelligencePage() {
     isRefetching,
     refetch,
   } = useQuery({
-    queryKey: ["joy-intelligence", timeframe],
+    queryKey: ["sales-report", timeframe],
     queryFn: () => fetchOverview({ data: { timeframe } }),
     staleTime: 60_000,
   });
@@ -134,7 +134,7 @@ function JoyIntelligencePage() {
       ]);
 
       // Invalidate overview to update quota display
-      void queryClient.invalidateQueries({ queryKey: ["joy-intelligence", timeframe] });
+      void queryClient.invalidateQueries({ queryKey: ["sales-report", timeframe] });
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal memproses pertanyaan Laporan Penjualan.");
@@ -830,7 +830,7 @@ function JoyIntelligencePage() {
         </Card>
       </div>
 
-      {/* Interactive Joy AI Chat Assistant Interface */}
+      {/* Interactive Sales Report AI Chat Assistant Interface */}
       <Card className="border border-border  shadow-sm overflow-hidden">
         <CardHeader className="bg-muted  border-b border-border  pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

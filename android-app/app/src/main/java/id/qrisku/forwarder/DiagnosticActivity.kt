@@ -436,7 +436,7 @@ class DiagnosticActivity : AppCompatActivity() {
             row.addView(detailTv)
 
             if (ev.reasonCode == NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED && ev.packageName.isNotBlank()) {
-                val actionBtn = Button(this, null, 0, R.style.Factqris_Button_Outline).apply {
+                val actionBtn = Button(this, null, 0, R.style.Falyzx_Button_Outline).apply {
 text = getString(R.string.diag_allow_package, ev.packageName, ev.appName)
                     textSize = 11f
                     setTypeface(null, Typeface.BOLD)

@@ -183,7 +183,7 @@ function SettingsPage() {
       setBranding(result.branding);
       // Also cache locally for instant offline preview
       try {
-        localStorage.setItem("qris_joy_checkout_branding", JSON.stringify(result.branding));
+        localStorage.setItem("falyzx_checkout_branding", JSON.stringify(result.branding));
       } catch {
         // ignore
       }
@@ -257,7 +257,7 @@ function SettingsPage() {
     setCustomColorInput(DEFAULT_BRANDING.brandColor);
     saveBrandingMutation.mutate(DEFAULT_BRANDING);
     try {
-      localStorage.removeItem("qris_joy_checkout_branding");
+      localStorage.removeItem("falyzx_checkout_branding");
     } catch {
       // ignore
     }

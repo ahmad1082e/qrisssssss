@@ -8,14 +8,14 @@
     android:padding="20dp">
 
     <TextView
-        style="@style/Factqris.Text.RowTitle"
+        style="@style/Falyzx.Text.RowTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/picker_pilih_aplikasi_pembayaran"
         android:textSize="17sp" />
 
     <TextView
-        style="@style/Factqris.Text.RowSubtitle"
+        style="@style/Falyzx.Text.RowSubtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -63,7 +63,7 @@
 
     <Button
         android:id="@+id/btnClosePicker"
-        style="@style/Factqris.Button.Secondary"
+        style="@style/Falyzx.Button.Secondary"
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginTop="14dp"

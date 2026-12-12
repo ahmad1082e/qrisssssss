@@ -19,7 +19,7 @@ class ApiKeyAndDeliveryTest {
               "status": "EVENT_RECEIVED",
               "action": "heartbeat",
               "merchant_id": "merch_9988",
-              "store_name": "Kopi Joy Nusantara"
+              "store_name": "Kopi Falyzx Nusantara"
             }
         """.trimIndent()
 
@@ -27,7 +27,7 @@ class ApiKeyAndDeliveryTest {
         assertTrue(result.isValid)
         assertFalse(result.isNetworkError)
         assertEquals("merch_9988", result.merchantId)
-        assertEquals("Kopi Joy Nusantara", result.storeName)
+        assertEquals("Kopi Falyzx Nusantara", result.storeName)
     }
 
     @Test

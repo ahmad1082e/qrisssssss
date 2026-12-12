@@ -1,9 +1,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTime, formatIDR } from "@/lib/format";
 
-export type JoyTimeframe = "DAILY" | "WEEKLY" | "MONTHLY";
+export type SalesReportTimeframe = "DAILY" | "WEEKLY" | "MONTHLY";
 
-export type JoyMetricSummary = {
+export type SalesReportMetricSummary = {
   currentRevenue: number;
   previousRevenue: number;
   revenueDeltaPct: number;
@@ -51,7 +51,7 @@ export type RecommendationItem = {
   expectedImpact: string;
 };
 
-export type JoyAiQuota = {
+export type SalesReportAiQuota = {
   used: number;
   limit: number;
   remaining: number;
@@ -59,13 +59,13 @@ export type JoyAiQuota = {
   resetsAt: string;
 };
 
-export type JoyIntelligenceOverview = {
-  timeframe: JoyTimeframe;
+export type SalesReportOverview = {
+  timeframe: SalesReportTimeframe;
   periodLabel: string;
   comparisonLabel: string;
   generatedAt: string;
   executiveSummary: string;
-  metrics: JoyMetricSummary;
+  metrics: SalesReportMetricSummary;
   revenueTrendAnalysis: {
     title: string;
     description: string;
@@ -87,13 +87,13 @@ export type JoyIntelligenceOverview = {
   };
   anomalyDetection: AnomalyItem[];
   businessRecommendations: RecommendationItem[];
-  quota: JoyAiQuota;
+  quota: SalesReportAiQuota;
 };
 
-export type JoyChatResponse = {
+export type SalesReportChatResponse = {
   reply: string;
   suggestedFollowUps: string[];
-  quota: JoyAiQuota;
+  quota: SalesReportAiQuota;
   referencedMetrics?: {
     revenue?: number;
     paidCount?: number;
@@ -121,7 +121,7 @@ function toWibHour(d: Date): number {
   );
 }
 
-export function getMerchantAiQuota(merchantId: string): JoyAiQuota {
+export function getMerchantAiQuota(merchantId: string): SalesReportAiQuota {
   const todayStr = getWibDateString();
   const entry = dailyQuotaStore.get(merchantId);
 
@@ -144,7 +144,7 @@ export function getMerchantAiQuota(merchantId: string): JoyAiQuota {
 
 export function consumeMerchantAiQuota(merchantId: string): {
   allowed: boolean;
-  quota: JoyAiQuota;
+  quota: SalesReportAiQuota;
 } {
   const todayStr = getWibDateString();
   let entry = dailyQuotaStore.get(merchantId);
@@ -171,12 +171,12 @@ export function consumeMerchantAiQuota(merchantId: string): {
 }
 
 /**
- * Fetch and calculate factual Joy Intelligence statistics for a merchant
+ * Fetch and calculate factual Laporan Penjualan statistics for a merchant
  */
-export async function computeJoyIntelligence(
+export async function computeSalesReport(
   merchantId: string,
-  timeframe: JoyTimeframe = "WEEKLY",
-): Promise<JoyIntelligenceOverview> {
+  timeframe: SalesReportTimeframe = "WEEKLY",
+): Promise<SalesReportOverview> {
   const now = new Date();
   const todayStr = getWibDateString(now);
 
@@ -225,7 +225,7 @@ export async function computeJoyIntelligence(
     .limit(3000);
 
   if (error) {
-    console.error("Error querying invoices for Joy Intelligence:", error);
+    console.error("Error querying invoices for Laporan Penjualan:", error);
   }
 
   const invoices = rawInvoices ?? [];
@@ -556,14 +556,14 @@ export async function computeJoyIntelligence(
 }
 
 /**
- * Interactive Conversational Joy Intelligence Assistant
+ * Interactive Conversational Laporan Penjualan Assistant
  * Answers merchant questions strictly grounded in their factual transaction data.
  */
-export async function askJoyIntelligenceChat(
+export async function askSalesReportChat(
   merchantId: string,
   question: string,
-  timeframe: JoyTimeframe = "WEEKLY",
-): Promise<JoyChatResponse> {
+  timeframe: SalesReportTimeframe = "WEEKLY",
+): Promise<SalesReportChatResponse> {
   // Enforce authorized AI usage quota
   const quotaCheck = consumeMerchantAiQuota(merchantId);
   if (!quotaCheck.allowed) {
@@ -576,7 +576,7 @@ export async function askJoyIntelligenceChat(
   }
 
   // Compute live factual statistics
-  const data = await computeJoyIntelligence(merchantId, timeframe);
+  const data = await computeSalesReport(merchantId, timeframe);
   const qLower = question.toLowerCase();
 
   // If Gemini API Key is configured in environment, invoke Gemini with verified factual context

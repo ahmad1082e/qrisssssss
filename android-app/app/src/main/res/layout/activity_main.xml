@@ -49,13 +49,13 @@
 
                             <TextView
                                 android:id="@+id/homeGreetingText"
-                                style="@style/Factqris.Text.ScreenTitle"
+                                style="@style/Falyzx.Text.ScreenTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_halo_merchant" />
 
                             <TextView
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -107,7 +107,7 @@
 
                         <TextView
                             android:id="@+id/homeStatusDesc"
-                            style="@style/Factqris.Text.RowSubtitle"
+                            style="@style/Falyzx.Text.RowSubtitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -116,7 +116,7 @@
 
                         <Button
                             android:id="@+id/btnHomeFix"
-                            style="@style/Factqris.Button.Primary"
+                            style="@style/Falyzx.Button.Primary"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:layout_marginTop="14dp"
@@ -135,7 +135,7 @@
                         android:padding="18dp">
 
                         <TextView
-                            style="@style/Factqris.Text.SectionLabel"
+                            style="@style/Falyzx.Text.SectionLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/home_today_title" />
@@ -152,7 +152,7 @@
 
                         <TextView
                             android:id="@+id/homeTodayDetail"
-                            style="@style/Factqris.Text.RowSubtitle"
+                            style="@style/Falyzx.Text.RowSubtitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
@@ -169,7 +169,7 @@
                         android:orientation="horizontal">
 
                         <TextView
-                            style="@style/Factqris.Text.SectionLabel"
+                            style="@style/Falyzx.Text.SectionLabel"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -198,7 +198,7 @@
 
                         <TextView
                             android:id="@+id/homeEmptyActivityText"
-                            style="@style/Factqris.Text.RowSubtitle"
+                            style="@style/Falyzx.Text.RowSubtitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_card_surface"
@@ -223,13 +223,13 @@
             android:visibility="gone">
 
             <TextView
-                style="@style/Factqris.Text.ScreenTitle"
+                style="@style/Falyzx.Text.ScreenTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/main_riwayat_transaksi" />
 
             <TextView
-                style="@style/Factqris.Text.RowSubtitle"
+                style="@style/Falyzx.Text.RowSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -281,7 +281,7 @@
 
                     <Button
                         android:id="@+id/chipFilterAll"
-                        style="@style/Factqris.Button.Secondary"
+                        style="@style/Falyzx.Button.Secondary"
                         android:layout_width="wrap_content"
                         android:layout_height="48dp"
                         android:layout_marginEnd="8dp"
@@ -294,7 +294,7 @@
 
                     <Button
                         android:id="@+id/chipFilterSuccess"
-                        style="@style/Factqris.Button.CompactOutline"
+                        style="@style/Falyzx.Button.CompactOutline"
                         android:layout_width="wrap_content"
                         android:layout_height="48dp"
                         android:layout_marginEnd="8dp"
@@ -305,7 +305,7 @@
 
                     <Button
                         android:id="@+id/chipFilterPending"
-                        style="@style/Factqris.Button.CompactOutline"
+                        style="@style/Falyzx.Button.CompactOutline"
                         android:layout_width="wrap_content"
                         android:layout_height="48dp"
                         android:layout_marginEnd="8dp"
@@ -316,7 +316,7 @@
 
                     <Button
                         android:id="@+id/chipFilterIgnored"
-                        style="@style/Factqris.Button.CompactOutline"
+                        style="@style/Falyzx.Button.CompactOutline"
                         android:layout_width="wrap_content"
                         android:layout_height="48dp"
                         android:minWidth="0dp"
@@ -367,14 +367,14 @@
                         </LinearLayout>
 
                         <TextView
-                            style="@style/Factqris.Text.RowTitle"
+                            style="@style/Falyzx.Text.RowTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/main_belum_ada_transaksi" />
 
                         <TextView
-                            style="@style/Factqris.Text.RowSubtitle"
+                            style="@style/Falyzx.Text.RowSubtitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -403,13 +403,13 @@
                 android:orientation="vertical">
 
                 <TextView
-                    style="@style/Factqris.Text.ScreenTitle"
+                    style="@style/Falyzx.Text.ScreenTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/main_aplikasi_pembayaran" />
 
                 <TextView
-                    style="@style/Factqris.Text.RowSubtitle"
+                    style="@style/Falyzx.Text.RowSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
@@ -417,7 +417,7 @@
 
                 <!-- Filter Mode Card -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
@@ -445,14 +445,14 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_batasi_ke_whitelist" />
 
                             <TextView
                                 android:id="@+id/whitelistModeSubtext"
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -467,7 +467,7 @@
 
                     <Button
                         android:id="@+id/btnPickInstalledApp"
-                        style="@style/Factqris.Button.Primary"
+                        style="@style/Falyzx.Button.Primary"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="16dp"
@@ -481,7 +481,7 @@
 
                         <Button
                             android:id="@+id/btnAddManualPackage"
-                            style="@style/Factqris.Button.Outline"
+                            style="@style/Falyzx.Button.Outline"
                             android:layout_width="0dp"
                             android:layout_height="48dp"
                             android:layout_marginEnd="6dp"
@@ -491,7 +491,7 @@
 
                         <Button
                             android:id="@+id/btnResetDefaultPackages"
-                            style="@style/Factqris.Button.Outline"
+                            style="@style/Falyzx.Button.Outline"
                             android:layout_width="0dp"
                             android:layout_height="48dp"
                             android:layout_marginStart="6dp"
@@ -503,7 +503,7 @@
 
                 <!-- Whitelisted Apps List -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
@@ -541,13 +541,13 @@
                 android:orientation="vertical">
 
                 <TextView
-                    style="@style/Factqris.Text.ScreenTitle"
+                    style="@style/Falyzx.Text.ScreenTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/main_diagnostik_sistem" />
 
                 <TextView
-                    style="@style/Factqris.Text.RowSubtitle"
+                    style="@style/Falyzx.Text.RowSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
@@ -555,7 +555,7 @@
 
                 <!-- Health & Permissions Card -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
@@ -589,14 +589,14 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_izin_akses_notifikasi" />
 
                             <TextView
                                 android:id="@+id/notifPermSubtext"
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -605,7 +605,7 @@
 
                         <Button
                             android:id="@+id/btnOpenNotifPerm"
-                            style="@style/Factqris.Button.CompactOutline"
+                            style="@style/Falyzx.Button.CompactOutline"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
                             android:text="@string/main_buka_izin" />
@@ -633,14 +633,14 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_binding_service_listener" />
 
                             <TextView
                                 android:id="@+id/notifListenerConnSubtext"
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -649,7 +649,7 @@
 
                         <Button
                             android:id="@+id/btnRebindService"
-                            style="@style/Factqris.Button.CompactOutline"
+                            style="@style/Falyzx.Button.CompactOutline"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
                             android:text="@string/main_sambung_ulang" />
@@ -677,14 +677,14 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_optimasi_baterai" />
 
                             <TextView
                                 android:id="@+id/notifBatterySubtext"
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -693,7 +693,7 @@
 
                         <Button
                             android:id="@+id/btnOpenBatteryPerm"
-                            style="@style/Factqris.Button.CompactOutline"
+                            style="@style/Falyzx.Button.CompactOutline"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
                             android:text="@string/main_atur_baterai" />
@@ -722,7 +722,7 @@
                 <!-- Launch Interactive Diagnostic Center -->
                 <Button
                     android:id="@+id/btnOpenDiagnosticCenterMain"
-                    style="@style/Factqris.Button.Primary"
+                    style="@style/Falyzx.Button.Primary"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="14dp"
@@ -730,7 +730,7 @@
 
                 <!-- Aksi teknis (pindahan dari beranda) -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
@@ -746,7 +746,7 @@
 
                     <Button
                         android:id="@+id/btnQuickFlush"
-                        style="@style/Factqris.Button.Primary"
+                        style="@style/Falyzx.Button.Primary"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:text="@string/main_sinkronkan_antrean_offline" />
@@ -759,7 +759,7 @@
 
                         <Button
                             android:id="@+id/btnQuickTest"
-                            style="@style/Factqris.Button.Outline"
+                            style="@style/Falyzx.Button.Outline"
                             android:layout_width="0dp"
                             android:layout_height="48dp"
                             android:layout_marginEnd="6dp"
@@ -769,7 +769,7 @@
 
                         <Button
                             android:id="@+id/btnQuickPing"
-                            style="@style/Factqris.Button.Outline"
+                            style="@style/Falyzx.Button.Outline"
                             android:layout_width="0dp"
                             android:layout_height="48dp"
                             android:layout_marginStart="6dp"
@@ -853,7 +853,7 @@
 
                 <!-- Device Telemetry Card -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
@@ -881,7 +881,7 @@
 
                             <TextView
                                 android:id="@+id/deviceModelText"
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_perangkat_android"
@@ -889,7 +889,7 @@
 
                             <TextView
                                 android:id="@+id/deviceOsText"
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -950,7 +950,7 @@
 
                         <Button
                             android:id="@+id/btnCopyDeviceId"
-                            style="@style/Factqris.Button.CompactOutline"
+                            style="@style/Falyzx.Button.CompactOutline"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
                             android:text="@string/main_salin_id" />
@@ -1038,13 +1038,13 @@
                 android:orientation="vertical">
 
                 <TextView
-                    style="@style/Factqris.Text.ScreenTitle"
+                    style="@style/Falyzx.Text.ScreenTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/main_pengaturan" />
 
                 <TextView
-                    style="@style/Factqris.Text.RowSubtitle"
+                    style="@style/Falyzx.Text.RowSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
@@ -1052,7 +1052,7 @@
 
                 <!-- ════════════════ KELOMPOK 1: KONEKSI ════════════════ -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
@@ -1067,13 +1067,13 @@
                     android:padding="16dp">
 
                     <TextView
-                        style="@style/Factqris.Text.RowTitle"
+                        style="@style/Falyzx.Text.RowTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/main_server_url" />
 
                     <TextView
-                        style="@style/Factqris.Text.RowSubtitle"
+                        style="@style/Falyzx.Text.RowSubtitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -1096,7 +1096,7 @@
 
                     <Button
                         android:id="@+id/btnSaveServerUrl"
-                        style="@style/Factqris.Button.Secondary"
+                        style="@style/Falyzx.Button.Secondary"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="10dp"
@@ -1106,7 +1106,7 @@
 
                 <!-- ════════════════ KELOMPOK 2: API ════════════════ -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
@@ -1135,7 +1135,7 @@
 
                             <TextView
                                 android:id="@+id/settingsStoreName"
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_nama_merchant"
@@ -1143,7 +1143,7 @@
 
                             <TextView
                                 android:id="@+id/settingsEmail"
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -1174,13 +1174,13 @@
 
                     <!-- API Key Masked Box -->
                     <TextView
-                        style="@style/Factqris.Text.RowTitle"
+                        style="@style/Falyzx.Text.RowTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/main_api_key_gateway" />
 
                     <TextView
-                        style="@style/Factqris.Text.RowSubtitle"
+                        style="@style/Falyzx.Text.RowSubtitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -1213,7 +1213,7 @@
 
                         <Button
                             android:id="@+id/btnToggleRevealLicenseKey"
-                            style="@style/Factqris.Button.CompactOutline"
+                            style="@style/Falyzx.Button.CompactOutline"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
                             android:layout_marginStart="8dp"
@@ -1222,7 +1222,7 @@
 
                         <Button
                             android:id="@+id/btnCopyLicenseKey"
-                            style="@style/Factqris.Button.CompactOutline"
+                            style="@style/Falyzx.Button.CompactOutline"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
                             android:layout_marginStart="6dp"
@@ -1232,7 +1232,7 @@
 
                     <Button
                         android:id="@+id/btnChangeApiKey"
-                        style="@style/Factqris.Button.Primary"
+                        style="@style/Falyzx.Button.Primary"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="12dp"
@@ -1241,7 +1241,7 @@
 
                 <!-- ════════════════ KELOMPOK 3: MONITORING ════════════════ -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
@@ -1277,13 +1277,13 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_akses_notifikasi_os" />
 
                             <TextView
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -1325,13 +1325,13 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_aplikasi_pembayaran_dipantau" />
 
                             <TextView
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -1369,13 +1369,13 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_layar_kasir_tetap_menyala" />
 
                             <TextView
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -1416,13 +1416,13 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_pusat_diagnostik_telemetri" />
 
                             <TextView
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -1439,7 +1439,7 @@
 
                 <!-- ════════════════ KELOMPOK 4: APLIKASI ════════════════ -->
                 <TextView
-                    style="@style/Factqris.Text.SectionLabel"
+                    style="@style/Falyzx.Text.SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
@@ -1466,14 +1466,14 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_versi_aplikasi" />
 
                             <TextView
                                 android:id="@+id/settingsAppVersionText"
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -1482,7 +1482,7 @@
 
                         <Button
                             android:id="@+id/btnCheckAppUpdate"
-                            style="@style/Factqris.Button.CompactOutline"
+                            style="@style/Falyzx.Button.CompactOutline"
                             android:layout_width="wrap_content"
                             android:layout_height="48dp"
                             android:text="@string/main_cek_update" />
@@ -1515,13 +1515,13 @@
                             android:orientation="vertical">
 
                             <TextView
-                                style="@style/Factqris.Text.RowTitle"
+                                style="@style/Falyzx.Text.RowTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/main_tentang_falyzx_gateway" />
 
                             <TextView
-                                style="@style/Factqris.Text.RowSubtitle"
+                                style="@style/Falyzx.Text.RowSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -1544,7 +1544,7 @@
 
                     <Button
                         android:id="@+id/btnRevokeDevice"
-                        style="@style/Factqris.Button.Outline"
+                        style="@style/Falyzx.Button.Outline"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:minHeight="48dp"
@@ -1553,7 +1553,7 @@
 
                     <Button
                         android:id="@+id/btnLogout"
-                        style="@style/Factqris.Button.DangerOutline"
+                        style="@style/Falyzx.Button.DangerOutline"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="10dp"
@@ -1576,7 +1576,7 @@
         android:layout_height="wrap_content"
         android:background="@color/color_surface"
         app:elevation="0dp"
-        app:itemActiveIndicatorStyle="@style/Factqris.BottomNavIndicator"
+        app:itemActiveIndicatorStyle="@style/Falyzx.BottomNavIndicator"
         app:itemIconSize="22dp"
         app:itemIconTint="@color/bottom_nav_color_selector"
         app:itemTextColor="@color/bottom_nav_color_selector"
