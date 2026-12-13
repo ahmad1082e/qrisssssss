@@ -6,6 +6,9 @@ import {
   summarizeStatusHistory,
   type StatusHistorySummary,
 } from "@/lib/status-history";
+import { deriveHealthIndicator, type HealthIndicator } from "@/lib/analytics-shared";
+
+export type { HealthIndicator };
 
 export type { StatusHistorySummary };
 
@@ -13,7 +16,15 @@ export type MonitoredServiceId =
   "website" | "api" | "database" | "webhook" | "telegram" | "forwarder" | "workers";
 
 export type ServiceStatus =
-  "OPERATIONAL" | "DEGRADED" | "PARTIAL_OUTAGE" | "MAJOR_OUTAGE" | "MAINTENANCE";
+  | "OPERATIONAL"
+  | "DEGRADED"
+  | "PARTIAL_OUTAGE"
+  | "MAJOR_OUTAGE"
+  | "MAINTENANCE"
+  /** Komponen tidak dicek pada probe ini; bukan berarti sehat. */
+  | "UNKNOWN"
+  /** Probe gagal dijalankan, jadi keadaan komponen tidak diketahui. */
+  | "ERROR";
 
 export type IncidentSeverity = "MINOR" | "MAJOR" | "CRITICAL";
 
@@ -57,10 +68,29 @@ export type ServiceHealthInfo = {
   name: string;
   description: string;
   status: ServiceStatus;
+  /** Indikator ringkas dari pemeriksaan nyata saja. */
+  indicator: HealthIndicator;
+  /** Dasar penilaian status, ditampilkan apa adanya di UI. */
+  checkNote: string;
   /** Measured probe time, or null when this component is not timed. */
   responseLatencyMs: number | null;
   lastCheckedAt: string;
 };
+
+export type OutboxHealth =
+  | {
+      available: true;
+      pending: number;
+      processing: number;
+      failed: number;
+      dead: number;
+      oldestPendingAt: string | null;
+    }
+  | {
+      available: false;
+      /** Alasan jujur kenapa kesehatan antrean belum bisa dibaca. */
+      note: string;
+    };
 
 export type SystemStatusOverview = {
   overallStatus: ServiceStatus;
@@ -80,12 +110,11 @@ export type SystemStatusOverview = {
    * (cron 5 menit). Null bila belum ada data tercatat sama sekali.
    */
   history: StatusHistorySummary | null;
+  /** Kesehatan antrean webhook keluar; degrade jujur bila tabel belum ada. */
+  outbox: OutboxHealth;
 };
 
-const SERVICE_METADATA: Record<
-  MonitoredServiceId,
-  { name: string; description: string }
-> = {
+const SERVICE_METADATA: Record<MonitoredServiceId, { name: string; description: string }> = {
   website: {
     name: "Website & Dashboard",
     description: "Antarmuka merchant, checkout gateway dinamis, dan SSR routing.",
@@ -122,13 +151,68 @@ let incidentsStore: SystemIncident[] = [];
 
 let maintenanceStore: ScheduledMaintenance[] = [];
 
-/**
- * Probe actual live system health (Zero secrets exposed)
- */
-export async function probeSystemHealth(): Promise<{
+export type ProbeResult = {
   latencies: Record<MonitoredServiceId, number | null>;
   statuses: Record<MonitoredServiceId, ServiceStatus>;
-}> {
+  indicators: Record<MonitoredServiceId, HealthIndicator>;
+  checkNotes: Record<MonitoredServiceId, string>;
+  outbox: OutboxHealth;
+};
+
+/**
+ * Kesehatan antrean webhook keluar dari tabel webhook_outbox. Tabel hanya
+ * ada setelah migration 20261213000000 dijalankan; sebelum itu hasilnya
+ * available:false dengan alasan jujur, bukan angka nol palsu.
+ */
+export async function readOutboxHealth(): Promise<OutboxHealth> {
+  try {
+    const countByStatus = async (status: string) => {
+      const { count, error } = await supabaseAdmin
+        .from("webhook_outbox")
+        .select("id", { count: "exact", head: true })
+        .eq("status", status);
+      if (error) throw error;
+      return count ?? 0;
+    };
+    const [pending, processing, failed, dead, oldest] = await Promise.all([
+      countByStatus("PENDING"),
+      countByStatus("PROCESSING"),
+      countByStatus("FAILED"),
+      countByStatus("DEAD"),
+      supabaseAdmin
+        .from("webhook_outbox")
+        .select("created_at")
+        .eq("status", "PENDING")
+        .order("created_at", { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    if (oldest.error) throw oldest.error;
+    return {
+      available: true,
+      pending,
+      processing,
+      failed,
+      dead,
+      oldestPendingAt: oldest.data?.created_at ?? null,
+    };
+  } catch {
+    return {
+      available: false,
+      note: "Tabel antrean webhook belum bisa dibaca. Bila migration antrean webhook belum dijalankan di Supabase, kesehatan antrean belum terukur.",
+    };
+  }
+}
+
+/**
+ * Probe kesehatan nyata. Komponen yang tidak dicek pada probe ini
+ * berstatus UNKNOWN (bukan OPERATIONAL), probe yang gagal berstatus
+ * ERROR, dan latensi hanya untuk query yang benar-benar diukur.
+ * Riwayat probe berkala (cron) tetap jadi sumber angka masa lalu.
+ */
+export async function probeSystemHealth(
+  history: StatusHistorySummary | null = null,
+): Promise<ProbeResult> {
   const latencies: Record<MonitoredServiceId, number | null> = {
     website: null,
     api: null,
@@ -138,66 +222,135 @@ export async function probeSystemHealth(): Promise<{
     forwarder: null,
     workers: null,
   };
-
   const statuses: Record<MonitoredServiceId, ServiceStatus> = {
+    // Server ini menjawab permintaan status: website merespons saat ini.
     website: "OPERATIONAL",
-    api: "OPERATIONAL",
-    database: "OPERATIONAL",
-    webhook: "OPERATIONAL",
-    telegram: "OPERATIONAL",
-    forwarder: "OPERATIONAL",
-    workers: "OPERATIONAL",
+    api: "UNKNOWN",
+    database: "UNKNOWN",
+    webhook: "UNKNOWN",
+    telegram: "UNKNOWN",
+    forwarder: "UNKNOWN",
+    workers: "UNKNOWN",
+  };
+  const checkNotes: Record<MonitoredServiceId, string> = {
+    website: "Server menjawab permintaan halaman status ini.",
+    api: "Tidak dicek dari dalam server; pengecekan berkala di riwayat yang mengukurnya.",
+    database: "Belum dicek.",
+    webhook: "Belum dicek.",
+    telegram: "Tidak dicek dari dalam server; pengecekan berkala di riwayat yang mengukurnya.",
+    forwarder: "Status HP forwarder per toko ada di dashboard masing-masing.",
+    workers: "Belum ada riwayat pengecekan berkala yang tercatat.",
   };
 
-  // 1. Live Database Probe
+  // 1. Database: query ringan yang diukur waktunya.
   const dbStart = performance.now();
   try {
     const { error } = await supabaseAdmin.from("invoices").select("id").limit(1);
     const elapsed = Math.round(performance.now() - dbStart);
     latencies.database = elapsed;
     if (error) {
-      statuses.database = "DEGRADED";
+      statuses.database = "ERROR";
+      checkNotes.database = "Query pengecekan database gagal dijalankan.";
     } else if (elapsed > 1200) {
       statuses.database = "DEGRADED";
+      checkNotes.database = `Query pengecekan merespons lambat (${elapsed} ms).`;
+    } else {
+      statuses.database = "OPERATIONAL";
+      checkNotes.database = `Query pengecekan merespons dalam ${elapsed} ms.`;
     }
   } catch {
-    statuses.database = "PARTIAL_OUTAGE";
+    statuses.database = "ERROR";
+    checkNotes.database = "Query pengecekan database gagal dijalankan.";
   }
 
-  // 2. Live Webhook Delivery Check
+  // 2. Webhook: kegagalan pengiriman terakhir + kesehatan antrean keluar.
+  const outbox = await readOutboxHealth();
   const webhookStart = performance.now();
   try {
-    const { data: deliveries } = await supabaseAdmin
+    const { data: deliveries, error } = await supabaseAdmin
       .from("webhook_deliveries")
       .select("succeeded, created_at")
       .order("created_at", { ascending: false })
       .limit(30);
-
     latencies.webhook = Math.round(performance.now() - webhookStart);
-    if (deliveries && deliveries.length > 5) {
-      const failed = deliveries.filter((d) => !d.succeeded).length;
-      const failureRate = (failed / deliveries.length) * 100;
-      if (failureRate > 40) statuses.webhook = "DEGRADED";
+    if (error) {
+      statuses.webhook = "ERROR";
+      checkNotes.webhook = "Riwayat pengiriman webhook gagal dibaca.";
+    } else {
+      const rows = deliveries ?? [];
+      const failed = rows.filter((d) => !d.succeeded).length;
+      const failureRate = rows.length > 0 ? (failed / rows.length) * 100 : 0;
+      const oldestPendingAgeMs =
+        outbox.available && outbox.oldestPendingAt
+          ? Date.now() - new Date(outbox.oldestPendingAt).getTime()
+          : 0;
+      if (rows.length > 5 && failureRate > 40) {
+        statuses.webhook = "DEGRADED";
+        checkNotes.webhook = `${failed} dari ${rows.length} pengiriman terakhir gagal.`;
+      } else if (outbox.available && outbox.dead > 0) {
+        statuses.webhook = "DEGRADED";
+        checkNotes.webhook = `${outbox.dead} pengiriman di antrean berhenti setelah percobaan ulang habis.`;
+      } else if (outbox.available && oldestPendingAgeMs > 3_600_000) {
+        statuses.webhook = "DEGRADED";
+        checkNotes.webhook = "Ada pengiriman webhook menunggu di antrean lebih dari 1 jam.";
+      } else if (rows.length === 0 && !outbox.available) {
+        statuses.webhook = "UNKNOWN";
+        checkNotes.webhook = "Belum ada pengiriman webhook tercatat dan antrean belum bisa dibaca.";
+      } else {
+        statuses.webhook = "OPERATIONAL";
+        checkNotes.webhook = outbox.available
+          ? `Pengiriman terakhir tercatat; antrean menunggu ${outbox.pending}, gagal ${outbox.failed}.`
+          : "Pengiriman terakhir tercatat; antrean belum bisa dibaca.";
+      }
     }
   } catch {
-    // Ignore probe read error
+    statuses.webhook = "ERROR";
+    checkNotes.webhook = "Riwayat pengiriman webhook gagal dibaca.";
   }
 
-  // 3. Android Forwarder Probe (Check recent notification ingest activity)
+  // 3. Forwarder: hanya sinyal aktivitas ingest terakhir secara umum.
+  // Sepi bukan berarti mati (bisa memang tidak ada pembayaran), jadi
+  // tanpa aktivitas baru statusnya UNKNOWN, bukan gangguan.
   const forwarderStart = performance.now();
   try {
-    const { data: recentEvents } = await supabaseAdmin
+    const { data: recentEvents, error } = await supabaseAdmin
       .from("notification_events")
       .select("created_at")
       .order("created_at", { ascending: false })
       .limit(1);
-
     latencies.forwarder = Math.round(performance.now() - forwarderStart);
+    if (error) {
+      statuses.forwarder = "ERROR";
+      checkNotes.forwarder = "Aktivitas notifikasi terakhir gagal dibaca.";
+    } else if (recentEvents && recentEvents.length > 0) {
+      const ageMs = Date.now() - new Date(recentEvents[0]!.created_at).getTime();
+      if (ageMs <= 15 * 60_000) {
+        statuses.forwarder = "OPERATIONAL";
+        checkNotes.forwarder = "Ada notifikasi forwarder masuk dalam 15 menit terakhir.";
+      } else {
+        statuses.forwarder = "UNKNOWN";
+        checkNotes.forwarder =
+          "Tidak ada notifikasi masuk dalam 15 menit terakhir; itu bisa berarti memang belum ada pembayaran. Status HP per toko ada di dashboard.";
+      }
+    }
   } catch {
-    // Ignore probe read error
+    statuses.forwarder = "ERROR";
+    checkNotes.forwarder = "Aktivitas notifikasi terakhir gagal dibaca.";
   }
 
-  // Check active incidents overrides
+  // 4. Workers/cron: kesegaran riwayat probe berkala yang tercatat.
+  if (history) {
+    const ageMs = Date.now() - new Date(history.until).getTime();
+    if (ageMs <= 15 * 60_000) {
+      statuses.workers = "OPERATIONAL";
+      checkNotes.workers = "Pengecekan berkala terakhir tercatat dalam 15 menit terakhir.";
+    } else {
+      statuses.workers = "DEGRADED";
+      checkNotes.workers = "Pengecekan berkala terakhir tercatat lebih dari 15 menit lalu.";
+    }
+  }
+
+  // Insiden/pemeliharaan tercatat menimpa hasil probe.
   const activeIncidents = incidentsStore.filter((inc) => inc.status !== "RESOLVED");
   for (const inc of activeIncidents) {
     if (inc.severity === "CRITICAL") {
@@ -207,18 +360,31 @@ export async function probeSystemHealth(): Promise<{
     } else {
       statuses[inc.serviceId] = "DEGRADED";
     }
+    checkNotes[inc.serviceId] = `Insiden tercatat: ${inc.title}`;
   }
-
-  // Check active maintenance overrides
   const nowIso = new Date().toISOString();
   const activeMaint = maintenanceStore.filter(
     (m) => m.status === "IN_PROGRESS" || (m.scheduledStart <= nowIso && m.scheduledEnd >= nowIso),
   );
   for (const m of activeMaint) {
     statuses[m.serviceId] = "MAINTENANCE";
+    checkNotes[m.serviceId] = `Pemeliharaan tercatat: ${m.title}`;
   }
 
-  return { latencies, statuses };
+  const indicators = Object.fromEntries(
+    (Object.keys(statuses) as MonitoredServiceId[]).map((id) => {
+      const status = statuses[id];
+      const indicator = deriveHealthIndicator({
+        responding:
+          status === "UNKNOWN" ? null : status !== "MAJOR_OUTAGE" && status !== "PARTIAL_OUTAGE",
+        probeError: status === "ERROR",
+        degradedSignal: status === "DEGRADED" || status === "MAINTENANCE",
+      });
+      return [id, indicator];
+    }),
+  ) as Record<MonitoredServiceId, HealthIndicator>;
+
+  return { latencies, statuses, indicators, checkNotes, outbox };
 }
 
 /**
@@ -245,10 +411,8 @@ export async function readStatusHistorySummary(): Promise<StatusHistorySummary |
  * Safe for anonymous public viewing: NO database credentials, internal IPs, or secrets.
  */
 export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
-  const [{ latencies, statuses }, history] = await Promise.all([
-    probeSystemHealth(),
-    readStatusHistorySummary(),
-  ]);
+  const history = await readStatusHistorySummary();
+  const { latencies, statuses, indicators, checkNotes, outbox } = await probeSystemHealth(history);
 
   const services: ServiceHealthInfo[] = (Object.keys(SERVICE_METADATA) as MonitoredServiceId[]).map(
     (id) => {
@@ -257,7 +421,9 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
         id,
         name: meta.name,
         description: meta.description,
-        status: statuses[id] || "OPERATIONAL",
+        status: statuses[id] || "UNKNOWN",
+        indicator: indicators[id],
+        checkNote: checkNotes[id],
         responseLatencyMs: latencies[id],
         lastCheckedAt: new Date().toISOString(),
       };
@@ -269,6 +435,8 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
   const anyPartial = services.some((s) => s.status === "PARTIAL_OUTAGE");
   const anyDegraded = services.some((s) => s.status === "DEGRADED");
   const anyMaint = services.some((s) => s.status === "MAINTENANCE");
+  const anyError = services.some((s) => s.status === "ERROR");
+  const anyUnknown = services.some((s) => s.status === "UNKNOWN");
 
   let overallStatus: ServiceStatus = "OPERATIONAL";
   let statusHeadline = "Komponen yang dicek merespons";
@@ -296,6 +464,16 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
     statusHeadline = "Pemeliharaan Sistem Terjadwal Sedang Berlangsung";
     statusDescription =
       "Sistem sedang menjalankan pembaruan rutin. Layanan esensial tetap dijaga ketersediaannya.";
+  } else if (anyError) {
+    overallStatus = "ERROR";
+    statusHeadline = "Sebagian pengecekan gagal dijalankan";
+    statusDescription =
+      "Komponen yang dicek dan merespons ditandai apa adanya di bawah. Komponen yang pengecekannya gagal tidak dianggap sehat.";
+  } else if (anyUnknown) {
+    overallStatus = "UNKNOWN";
+    statusHeadline = "Komponen yang dicek merespons, sebagian belum dicek";
+    statusDescription =
+      "Status di bawah hanya dari pemeriksaan nyata saat halaman ini dibuka. Komponen bertanda belum dicek tidak dianggap sehat; riwayat pengecekan berkala ada di bagian Riwayat.";
   }
 
   const activeIncidents = incidentsStore.filter((i) => i.status !== "RESOLVED");
@@ -306,7 +484,9 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
     .filter((value): value is number => value !== null);
   const avgLatency =
     measuredLatencies.length > 0
-      ? Math.round(measuredLatencies.reduce((acc, value) => acc + value, 0) / measuredLatencies.length)
+      ? Math.round(
+          measuredLatencies.reduce((acc, value) => acc + value, 0) / measuredLatencies.length,
+        )
       : null;
 
   return {
@@ -322,6 +502,7 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
       averageLatencyMs: avgLatency,
     },
     history,
+    outbox,
   };
 }
 
