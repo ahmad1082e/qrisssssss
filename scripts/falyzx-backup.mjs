@@ -30,6 +30,10 @@ export const BACKUP_TABLES = [
 // Included when present; absence (migration not run yet) is not an error.
 export const OPTIONAL_BACKUP_TABLES = ["webhook_outbox"];
 export const RETENTION_DAYS = 14;
+// Indeks aman untuk halaman Backup web: metadata saja (nama file,
+// ukuran, jumlah baris, hasil verifikasi). Isi backup tidak pernah
+// masuk indeks. File 0600 di folder backup yang sama (0700).
+export const BACKUP_INDEX_FILE = "backup-index.jsonl";
 const PAGE_SIZE = 1000;
 
 async function fetchAllRows(table) {
@@ -95,7 +99,58 @@ export async function createBackup(backupDir) {
   const counts = Object.fromEntries(
     Object.entries(tables).map(([table, rows]) => [table, rows.length]),
   );
-  return { file: finalPath, counts, skipped };
+
+  // Verifikasi integritas nyata: baca ulang file yang baru ditulis.
+  let verified = false;
+  try {
+    const check = verifyBackup(finalPath);
+    verified =
+      check.exportedAt === payload.exported_at &&
+      Object.entries(counts).every(([table, count]) => check.counts[table] === count);
+  } catch {
+    verified = false;
+  }
+  const sizeBytes = fs.statSync(finalPath).size;
+  const indexEntry = {
+    exported_at: payload.exported_at,
+    file: path.basename(finalPath),
+    size_bytes: sizeBytes,
+    counts,
+    skipped_tables: skipped,
+    verified,
+  };
+  const indexPath = path.join(backupDir, BACKUP_INDEX_FILE);
+  fs.appendFileSync(indexPath, JSON.stringify(indexEntry) + "\n", { mode: 0o600 });
+  fs.chmodSync(indexPath, 0o600);
+
+  // Metadata yang sama ke tabel backup_runs bila migration Batch C
+  // sudah dijalankan; belum ada = dilewati, backup tetap berhasil.
+  try {
+    const res = await supabaseRest("backup_runs?on_conflict=exported_at", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify({
+        exported_at: payload.exported_at,
+        file_name: path.basename(finalPath),
+        size_bytes: sizeBytes,
+        table_counts: counts,
+        skipped_tables: skipped,
+        verified,
+      }),
+    });
+    if (!res.ok && res.status !== 404) {
+      console.warn(`catatan backup_runs gagal: HTTP ${res.status} (backup file tetap aman)`);
+    }
+  } catch (error) {
+    console.warn(
+      `catatan backup_runs gagal: ${error instanceof Error ? error.message : "unknown"} (backup file tetap aman)`,
+    );
+  }
+
+  return { file: finalPath, counts, skipped, verified, sizeBytes };
 }
 
 /** Parse a backup file and return per-table row counts (restore rehearsal). */
@@ -128,7 +183,10 @@ if (isMainModule(import.meta.url)) {
     } else {
       const backupDir = process.env.FALYZX_BACKUP_DIR || "/var/backups/falyzx";
       const result = await createBackup(backupDir);
-      console.log(`backup selesai: ${result.file}`);
+      console.log(
+        `backup selesai: ${result.file} (verifikasi: ${result.verified ? "ok" : "GAGAL"})`,
+      );
+      if (!result.verified) process.exitCode = 1;
       for (const [table, count] of Object.entries(result.counts)) {
         console.log(`${table}: ${count} baris`);
       }

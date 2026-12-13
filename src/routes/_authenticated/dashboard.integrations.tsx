@@ -73,6 +73,7 @@ import {
   type PlaygroundResponseOutput,
 } from "@/lib/dashboard.functions";
 import { auditActionLabel, stripSecretsFromBodyText } from "@/lib/developer-shared";
+import { getPlaygroundHistory } from "@/lib/ops.functions";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -167,6 +168,7 @@ function DeveloperPortalPage() {
   const rotateWhSecretFn = useServerFn(rotateWebhookSecret);
   const pingWebhookFn = useServerFn(testWebhook);
   const runPlayground = useServerFn(executePlaygroundRequest);
+  const fetchPlaygroundHistory = useServerFn(getPlaygroundHistory);
 
   const [activeTab, setActiveTab] = useState<PortalTab>("keys");
   const [origin, setOrigin] = useState("");
@@ -273,6 +275,12 @@ function DeveloperPortalPage() {
   }, [workspace.data?.apiKey?.webhookUrl]);
 
   // Save history to localStorage
+  const serverHistory = useQuery({
+    queryKey: ["playground-history"],
+    queryFn: () => fetchPlaygroundHistory({}),
+    enabled: activeTab === "playground",
+  });
+
   function saveToHistory(item: PlaygroundHistoryItem) {
     const safeItem = { ...item, bodyText: stripSecretsFromBodyText(item.bodyText) };
     const updated = [safeItem, ...playgroundHistory.slice(0, 14)];
@@ -391,6 +399,7 @@ function DeveloperPortalPage() {
       });
       toast.success(`Request selesai: HTTP ${result.status} (${result.latencyMs} ms)`);
       void queryClient.invalidateQueries({ queryKey: ["api-usage-stats"] });
+      void queryClient.invalidateQueries({ queryKey: ["playground-history"] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "Gagal mengeksekusi request playground.");
@@ -904,8 +913,21 @@ func main() {
                       rows={7}
                       value={playgroundBodyText}
                       onChange={(e) => setPlaygroundBodyText(e.target.value)}
+                      aria-label="Request body JSON"
                       className="w-full rounded-lg border border-border  bg-muted p-3 font-mono text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-success/30"
                     />
+                    {(() => {
+                      try {
+                        JSON.parse(playgroundBodyText);
+                        return <p className="text-[11px] text-success">JSON valid.</p>;
+                      } catch {
+                        return (
+                          <p className="text-[11px] text-destructive" role="alert">
+                            JSON belum valid. Perbaiki dulu sebelum mengirim.
+                          </p>
+                        );
+                      }
+                    })()}
                   </div>
                 )}
               </CardContent>
@@ -1035,12 +1057,105 @@ func main() {
             </Card>
           </div>
 
+          {/* Riwayat persisten server (sandbox) */}
+          <Card className="border-border  bg-card  shadow-xs">
+            <CardHeader className="border-b border-border  pb-3">
+              <CardTitle className="text-sm font-semibold">
+                Riwayat tersimpan di server
+              </CardTitle>
+              <p className="text-[11px] text-muted-foreground">
+                Request sandbox toko kamu, dengan status HTTP dan latensi terukur. Field yang
+                tampak seperti secret tidak disimpan.
+              </p>
+            </CardHeader>
+            <CardContent className="p-0">
+              {serverHistory.isPending ? (
+                <div className="space-y-2 p-4" role="status" aria-label="Memuat riwayat server">
+                  <Skeleton className="h-8 w-full" />
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              ) : serverHistory.isError ? (
+                <div className="p-4 text-xs text-muted-foreground" role="alert">
+                  Riwayat server gagal dimuat.{" "}
+                  <button
+                    type="button"
+                    className="font-medium text-primary-strong underline"
+                    onClick={() => void serverHistory.refetch()}
+                  >
+                    Coba lagi
+                  </button>
+                </div>
+              ) : !serverHistory.data?.available ? (
+                <p className="p-4 text-xs text-muted-foreground">
+                  Riwayat persisten belum aktif: migration 20261213090000_ops_batch_c.sql belum
+                  dijalankan di Supabase. Sementara ini riwayat sesi di browser di bawah yang
+                  tampil; request sandbox tetap jalan.
+                </p>
+              ) : serverHistory.data.items.length === 0 ? (
+                <p className="p-4 text-xs text-muted-foreground">
+                  Belum ada request sandbox tercatat di server untuk toko kamu.
+                </p>
+              ) : (
+                <div className="divide-y divide-border">
+                  {serverHistory.data.items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5 font-mono">
+                        <Badge variant="outline" className="text-[10px] font-bold">
+                          {item.method}
+                        </Badge>
+                        <span className="truncate font-semibold">{item.endpoint}</span>
+                        <span className="hidden text-[11px] text-muted-foreground sm:inline">
+                          {formatDateTime(item.createdAt)}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "font-mono text-[10px]",
+                            item.status >= 200 && item.status < 300
+                              ? "text-success border-success/30"
+                              : "text-destructive border-destructive/30",
+                          )}
+                        >
+                          {item.status}
+                        </Badge>
+                        <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+                          {item.latencyMs === null ? "Belum diukur" : `${item.latencyMs} ms`}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[10px] gap-1"
+                          onClick={() => {
+                            setPlaygroundEndpoint(item.endpoint);
+                            setPlaygroundMethod(item.method === "GET" ? "GET" : "POST");
+                            if (item.body) {
+                              setPlaygroundBodyText(JSON.stringify(item.body, null, 2));
+                            }
+                            toast.success("Request dimuat ke Request Builder.");
+                          }}
+                        >
+                          <RotateCcw className="size-3" />
+                          <span>Muat</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Playground Request History */}
           <Card className="border-border  bg-card  shadow-xs">
             <CardHeader className="flex flex-row items-center justify-between border-b border-border  pb-3">
               <div className="flex items-center gap-2">
                 <History className="size-4 text-success " />
-                <CardTitle className="text-sm font-semibold">Riwayat Request Playground</CardTitle>
+                <CardTitle className="text-sm font-semibold">Riwayat sesi di browser ini</CardTitle>
               </div>
               {playgroundHistory.length > 0 && (
                 <Button

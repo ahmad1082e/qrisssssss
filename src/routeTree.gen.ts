@@ -20,6 +20,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as PayInvoiceRefRouteImport } from './routes/pay.$invoiceRef'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
+import { Route as AuthenticatedDashboardBackupRouteImport } from './routes/_authenticated/dashboard.backup'
 import { Route as AuthenticatedDashboardDevicesRouteImport } from './routes/_authenticated/dashboard.devices'
 import { Route as AuthenticatedDashboardIntegrationsRouteImport } from './routes/_authenticated/dashboard.integrations'
 import { Route as AuthenticatedDashboardIntelligenceRouteImport } from './routes/_authenticated/dashboard.intelligence'
@@ -33,6 +34,7 @@ import { Route as AuthenticatedDashboardSupportRouteImport } from './routes/_aut
 import { Route as AuthenticatedDashboardTeamRouteImport } from './routes/_authenticated/dashboard.team'
 import { Route as AuthenticatedDashboardTelegramRouteImport } from './routes/_authenticated/dashboard.telegram'
 import { Route as AuthenticatedDashboardTransactionsRouteImport } from './routes/_authenticated/dashboard.transactions'
+import { Route as AuthenticatedDashboardUpdatesRouteImport } from './routes/_authenticated/dashboard.updates'
 import { Route as ApiPublicAppVersionRouteImport } from './routes/api/public/app-version'
 import { Route as ApiPublicInvoicesRouteImport } from './routes/api/public/invoices'
 import { Route as ApiPublicAppLoginRouteImport } from './routes/api/public/app/login'
@@ -92,6 +94,12 @@ const AuthenticatedDashboardIndexRoute =
   AuthenticatedDashboardIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardBackupRoute =
+  AuthenticatedDashboardBackupRouteImport.update({
+    id: '/backup',
+    path: '/backup',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardDevicesRoute =
@@ -172,6 +180,12 @@ const AuthenticatedDashboardTransactionsRoute =
     path: '/transactions',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const AuthenticatedDashboardUpdatesRoute =
+  AuthenticatedDashboardUpdatesRouteImport.update({
+    id: '/updates',
+    path: '/updates',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
 const ApiPublicAppVersionRoute = ApiPublicAppVersionRouteImport.update({
   id: '/api/public/app-version',
   path: '/api/public/app-version',
@@ -210,6 +224,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
+  '/dashboard/backup': typeof AuthenticatedDashboardBackupRoute
   '/dashboard/devices': typeof AuthenticatedDashboardDevicesRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
@@ -223,6 +238,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/team': typeof AuthenticatedDashboardTeamRoute
   '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
+  '/dashboard/updates': typeof AuthenticatedDashboardUpdatesRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -239,6 +255,7 @@ export interface FileRoutesByTo {
   '/status': typeof StatusRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
+  '/dashboard/backup': typeof AuthenticatedDashboardBackupRoute
   '/dashboard/devices': typeof AuthenticatedDashboardDevicesRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
@@ -252,6 +269,7 @@ export interface FileRoutesByTo {
   '/dashboard/team': typeof AuthenticatedDashboardTeamRoute
   '/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
+  '/dashboard/updates': typeof AuthenticatedDashboardUpdatesRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
@@ -271,6 +289,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
+  '/_authenticated/dashboard/backup': typeof AuthenticatedDashboardBackupRoute
   '/_authenticated/dashboard/devices': typeof AuthenticatedDashboardDevicesRoute
   '/_authenticated/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/_authenticated/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
@@ -284,6 +303,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/team': typeof AuthenticatedDashboardTeamRoute
   '/_authenticated/dashboard/telegram': typeof AuthenticatedDashboardTelegramRoute
   '/_authenticated/dashboard/transactions': typeof AuthenticatedDashboardTransactionsRoute
+  '/_authenticated/dashboard/updates': typeof AuthenticatedDashboardUpdatesRoute
   '/api/public/app-version': typeof ApiPublicAppVersionRoute
   '/api/public/invoices': typeof ApiPublicInvoicesRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -303,6 +323,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/auth/callback'
     | '/pay/$invoiceRef'
+    | '/dashboard/backup'
     | '/dashboard/devices'
     | '/dashboard/integrations'
     | '/dashboard/intelligence'
@@ -316,6 +337,7 @@ export interface FileRouteTypes {
     | '/dashboard/team'
     | '/dashboard/telegram'
     | '/dashboard/transactions'
+    | '/dashboard/updates'
     | '/api/public/app-version'
     | '/api/public/invoices'
     | '/dashboard/'
@@ -332,6 +354,7 @@ export interface FileRouteTypes {
     | '/status'
     | '/auth/callback'
     | '/pay/$invoiceRef'
+    | '/dashboard/backup'
     | '/dashboard/devices'
     | '/dashboard/integrations'
     | '/dashboard/intelligence'
@@ -345,6 +368,7 @@ export interface FileRouteTypes {
     | '/dashboard/team'
     | '/dashboard/telegram'
     | '/dashboard/transactions'
+    | '/dashboard/updates'
     | '/api/public/app-version'
     | '/api/public/invoices'
     | '/dashboard'
@@ -363,6 +387,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/auth/callback'
     | '/pay/$invoiceRef'
+    | '/_authenticated/dashboard/backup'
     | '/_authenticated/dashboard/devices'
     | '/_authenticated/dashboard/integrations'
     | '/_authenticated/dashboard/intelligence'
@@ -376,6 +401,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/team'
     | '/_authenticated/dashboard/telegram'
     | '/_authenticated/dashboard/transactions'
+    | '/_authenticated/dashboard/updates'
     | '/api/public/app-version'
     | '/api/public/invoices'
     | '/_authenticated/dashboard/'
@@ -479,6 +505,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardIndexRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/backup': {
+      id: '/_authenticated/dashboard/backup'
+      path: '/backup'
+      fullPath: '/dashboard/backup'
+      preLoaderRoute: typeof AuthenticatedDashboardBackupRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/_authenticated/dashboard/devices': {
       id: '/_authenticated/dashboard/devices'
       path: '/devices'
@@ -570,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardTransactionsRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/dashboard/updates': {
+      id: '/_authenticated/dashboard/updates'
+      path: '/updates'
+      fullPath: '/dashboard/updates'
+      preLoaderRoute: typeof AuthenticatedDashboardUpdatesRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
     '/api/public/app-version': {
       id: '/api/public/app-version'
       path: '/api/public/app-version'
@@ -609,6 +649,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedDashboardRouteChildren {
+  AuthenticatedDashboardBackupRoute: typeof AuthenticatedDashboardBackupRoute
   AuthenticatedDashboardDevicesRoute: typeof AuthenticatedDashboardDevicesRoute
   AuthenticatedDashboardIntegrationsRoute: typeof AuthenticatedDashboardIntegrationsRoute
   AuthenticatedDashboardIntelligenceRoute: typeof AuthenticatedDashboardIntelligenceRoute
@@ -622,11 +663,13 @@ interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardTeamRoute: typeof AuthenticatedDashboardTeamRoute
   AuthenticatedDashboardTelegramRoute: typeof AuthenticatedDashboardTelegramRoute
   AuthenticatedDashboardTransactionsRoute: typeof AuthenticatedDashboardTransactionsRoute
+  AuthenticatedDashboardUpdatesRoute: typeof AuthenticatedDashboardUpdatesRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
 }
 
 const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
+    AuthenticatedDashboardBackupRoute: AuthenticatedDashboardBackupRoute,
     AuthenticatedDashboardDevicesRoute: AuthenticatedDashboardDevicesRoute,
     AuthenticatedDashboardIntegrationsRoute:
       AuthenticatedDashboardIntegrationsRoute,
@@ -645,6 +688,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
     AuthenticatedDashboardTelegramRoute: AuthenticatedDashboardTelegramRoute,
     AuthenticatedDashboardTransactionsRoute:
       AuthenticatedDashboardTransactionsRoute,
+    AuthenticatedDashboardUpdatesRoute: AuthenticatedDashboardUpdatesRoute,
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   }
 

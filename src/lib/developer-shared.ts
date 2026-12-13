@@ -84,6 +84,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   support_ticket_replied: "Membalas tiket bantuan",
   support_admin_replied: "Admin membalas tiket bantuan",
   support_ticket_state_changed: "Mengubah status tiket bantuan",
+  maintenance_saved: "Mengubah pengumuman/pemeliharaan sistem",
+  maintenance_cleared: "Menonaktifkan pengumuman/pemeliharaan sistem",
 };
 
 export function auditActionLabel(action: string): string {

@@ -1710,9 +1710,9 @@ export type PlaygroundRequestInput = {
   endpoint: string;
   method: "GET" | "POST";
   environment: "live" | "test";
-  queryParams?: Record<string, string>;
+  queryParams?: Record<string, string> | undefined;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  body?: Record<string, any>;
+  body?: Record<string, any> | undefined;
 };
 
 export type PlaygroundResponseOutput = {
@@ -1733,24 +1733,17 @@ export type PlaygroundResponseOutput = {
   };
 };
 
-export const executePlaygroundRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((input: PlaygroundRequestInput) =>
-    z
-      .object({
-        endpoint: z.string(),
-        method: z.enum(["GET", "POST"]),
-        environment: z.enum(["live", "test"]),
-        queryParams: z.record(z.string()).optional(),
-        body: z.record(z.any()).optional(),
-      })
-      .parse(input),
-  )
-  .handler(async ({ data, context }): Promise<PlaygroundResponseOutput> => {
+async function runPlaygroundRequest(
+  data: PlaygroundRequestInput,
+  userId: string,
+): Promise<{ result: PlaygroundResponseOutput; merchantId: string }> {
+  let merchantId = "";
+  const run = async (): Promise<PlaygroundResponseOutput> => {
     const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const access = await resolveEffectiveMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(userId);
     const merchant = access.merchant;
+    merchantId = merchant.id;
     requirePermission(access.role, "playground.use");
 
     const { data: keys } = await supabaseAdmin
@@ -1786,7 +1779,7 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
     const isTest = true;
     const { API_RATE_LIMITS } = await import("@/lib/developer-shared");
     const { checkRateLimit } = await import("@/lib/ratelimit.server");
-    const playgroundLimit = checkRateLimit(`playground:${context.userId}`, {
+    const playgroundLimit = checkRateLimit(`playground:${userId}`, {
       max: API_RATE_LIMITS.sandboxPerMinute,
       windowMs: API_RATE_LIMITS.windowSeconds * 1000,
     });
@@ -2184,6 +2177,39 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
         timestamp: new Date().toISOString(),
       },
     };
+  };
+  const result = await run();
+  return { result, merchantId };
+}
+
+export const executePlaygroundRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: PlaygroundRequestInput) =>
+    z
+      .object({
+        endpoint: z.string(),
+        method: z.enum(["GET", "POST"]),
+        environment: z.enum(["live", "test"]),
+        queryParams: z.record(z.string()).optional(),
+        body: z.record(z.any()).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<PlaygroundResponseOutput> => {
+    const { result, merchantId } = await runPlaygroundRequest(data, context.userId);
+    // Riwayat persisten sandbox (degrade: tabel belum ada = tidak tercatat,
+    // request tetap jalan). Body dibersihkan dari field secret di server.
+    const { recordPlaygroundRequest } = await import("@/lib/ops.server");
+    await recordPlaygroundRequest({
+      merchantId,
+      userId: context.userId,
+      method: data.method,
+      endpoint: data.endpoint,
+      status: result.status,
+      latencyMs: result.latencyMs,
+      body: data.body,
+    });
+    return result;
   });
 
 export type ApiUsageStatsData = {

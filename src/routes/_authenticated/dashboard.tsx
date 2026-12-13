@@ -8,6 +8,8 @@ import {
   BookOpen,
   Code2,
   CreditCard,
+  DatabaseBackup,
+  Download,
   FileCheck2,
   FileText,
   Globe,
@@ -49,6 +51,8 @@ const NAV = [
   { to: "/dashboard/team", label: "Tim", icon: Users },
   { to: "/dashboard/subscription", label: "Paket", icon: CreditCard },
   { to: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
+  { to: "/dashboard/backup", label: "Backup", icon: DatabaseBackup },
+  { to: "/dashboard/updates", label: "Pembaruan", icon: Download },
   { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },
 ] as const;
 

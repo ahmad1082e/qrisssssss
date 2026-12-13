@@ -37,6 +37,7 @@ export const PERMISSIONS = [
   "subscription.manage",
   "devices.manage",
   "support.write",
+  "backup.view",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
