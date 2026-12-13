@@ -43,7 +43,7 @@ const NAV = [
   { to: "/dashboard/reconciliation", label: "Rekonsiliasi", icon: FileCheck2 },
   { to: "/dashboard/qris", label: "QRIS Gateway", icon: QrCode },
   { to: "/dashboard/devices", label: "Perangkat", icon: Smartphone },
-  { to: "/dashboard/intelligence", label: "Laporan Penjualan", icon: Sparkles },
+  { to: "/dashboard/intelligence", label: "Joy Intelligence AI", icon: Sparkles },
   { to: "/dashboard/reports", label: "Pusat Laporan", icon: FileText },
   { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
   { to: "/dashboard/integrations", label: "Developer & API", icon: Code2 },

@@ -3272,6 +3272,51 @@ export const askSalesReport = createServerFn({ method: "POST" })
     return answer;
   });
 
+export const getJoyStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { getJoyStatus: status } = await import("@/lib/joy.server");
+    const access = await resolveEffectiveMerchant(context.userId);
+    return status(access.merchant.id);
+  });
+
+export const askJoy = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (input: {
+      mode:
+        | "TRANSACTION_ANALYSIS"
+        | "ACTIVITY_SUMMARY"
+        | "ERROR_ANALYSIS"
+        | "OPTIMIZATION"
+        | "STATISTICS"
+        | "QUESTION";
+      question?: string;
+      timeframe?: "DAILY" | "WEEKLY" | "MONTHLY";
+    }) =>
+      z
+        .object({
+          mode: z.enum([
+            "TRANSACTION_ANALYSIS",
+            "ACTIVITY_SUMMARY",
+            "ERROR_ANALYSIS",
+            "OPTIMIZATION",
+            "STATISTICS",
+            "QUESTION",
+          ]),
+          question: z.string().min(2).max(500).optional(),
+          timeframe: z.enum(["DAILY", "WEEKLY", "MONTHLY"]).optional(),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { askJoy: ask } = await import("@/lib/joy.server");
+    const access = await resolveEffectiveMerchant(context.userId);
+    return ask(access.merchant.id, data.mode, data.timeframe ?? "WEEKLY", data.question);
+  });
+
 export const getSmartReconciliationData = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(

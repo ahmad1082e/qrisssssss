@@ -677,7 +677,7 @@ export async function askSalesReportChat(
   if (!quotaCheck.allowed) {
     return {
       reply:
-        "Batas kuota harian analisis FALYZX Intelligence Anda untuk hari ini telah tercapai (50/50 request). Kuota akan otomatis di-reset pada pukul 00.00 WIB. Hubungi administrator untuk peningkatan tier kuota enterprise.",
+        "Batas kuota harian tanya-jawab untuk hari ini sudah tercapai. Kuota kembali besok pukul 00.00 WIB.",
       suggestedFollowUps: [],
       quota: quotaCheck.quota,
     };
@@ -687,77 +687,8 @@ export async function askSalesReportChat(
   const data = await computeSalesReport(merchantId, timeframe);
   const qLower = question.toLowerCase();
 
-  // If Gemini API Key is configured in environment, invoke Gemini with verified factual context
-  const geminiApiKey = process.env["GEMINI_API_KEY"];
-  if (geminiApiKey) {
-    try {
-      const prompt = `Anda adalah FALYZX Intelligence, asisten AI analisis bisnis fintech untuk FALYZX GATEWAY.
-Tugas Anda adalah menjawab pertanyaan merchant berdasarkan data faktual transaksi berikut.
-
-DATA TRANSAKSI TEROTORISASI:
-- Periode: ${data.periodLabel} (vs ${data.comparisonLabel})
-- Omset Terverifikasi: ${formatIDR(data.metrics.currentRevenue)} (Omset Sebelumnya: ${formatIDR(data.metrics.previousRevenue)}, Delta: ${data.metrics.revenueDeltaPct}%)
-- Total Tagihan: ${data.metrics.totalInvoices} (Lunas: ${data.metrics.paidCount}, Pending: ${data.metrics.pendingCount}, Expired: ${data.metrics.expiredCount})
-- Tingkat Keberhasilan: ${data.metrics.successRate}%
-- Nilai Rata-rata Transaksi (AOV): ${formatIDR(data.metrics.averageOrderValue)}
-- Jam Paling Aktif: ${data.transactionPatternAnalysis.peakHourWindow} (${data.transactionPatternAnalysis.peakHourSharePct}% volume)
-- Hari Paling Sibuk: ${data.transactionPatternAnalysis.busiestDayName}
-- Outstanding Pending: ${data.metrics.pendingCount} invoice senilai ${formatIDR(data.metrics.pendingExposure)}
-- Temuan transaksi: ${data.findings.length > 0 ? data.findings.map((f) => `${f.title} (${f.reason})`).join("; ") : "tidak ada temuan pada periode ini"}
-- Rekomendasi Utama: ${data.businessRecommendations.map((r) => r.title).join("; ")}
-
-INSTRUKSI KHUSUS:
-1. Jawab secara ringkas, profesional, dan to the point.
-2. Gunakan angka riil di atas. JANGAN MENGARANG ANGKA ATAU PERSENTASE.
-3. JANGAN MENGGUNAKAN EMOJI SAMA SEKALI.
-4. Format jawaban dalam Markdown yang rapi (gunakan bold untuk angka penting).
-5. Berikan rekomendasi yang dapat ditindaklanjuti.
-
-PERTANYAAN MERCHANT:
-"${question}"`;
-
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.2,
-              maxOutputTokens: 600,
-            },
-          }),
-        },
-      );
-
-      if (res.ok) {
-        const json = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text && text.trim().length > 10) {
-          return {
-            reply: text.trim(),
-            suggestedFollowUps: [
-              "Kapan jam transaksi paling aktif?",
-              "Apakah ada invoice yang berisiko expired?",
-              "Apa rekomendasi untuk meningkatkan omset?",
-            ],
-            quota: quotaCheck.quota,
-            referencedMetrics: {
-              revenue: data.metrics.currentRevenue,
-              paidCount: data.metrics.paidCount,
-              peakHours: data.transactionPatternAnalysis.peakHourWindow,
-              successRate: data.metrics.successRate,
-            },
-          };
-        }
-      }
-    } catch {
-      // Fallback seamlessly to local deterministic engine if external API fails
-    }
-  }
+  // Jawaban AI ditangani Joy Intelligence AI (joy.server.ts) dengan
+  // agregat anonim dan rotasi model gratis. Di sini deterministik saja.
 
   // Built-in Deterministic Financial Intelligence Engine
   let reply = "";
@@ -865,7 +796,7 @@ PERTANYAAN MERCHANT:
   } else {
     // Default executive summary response
     reply = [
-      `Berikut ikhtisar analisis **FALYZX Intelligence** untuk periode **${data.periodLabel}**:`,
+      `Berikut ringkasan otomatis untuk periode **${data.periodLabel}**:`,
       `- **Pendapatan Terverifikasi**: ${formatIDR(data.metrics.currentRevenue)} (${data.metrics.revenueDeltaPct >= 0 ? "+" : ""}${data.metrics.revenueDeltaPct}% vs ${data.comparisonLabel}).`,
       `- **Rasio Keberhasilan Pembayaran**: ${data.metrics.successRate}%.`,
       `- **Jam Transaksi Paling Aktif**: ${data.transactionPatternAnalysis.peakHourWindow}.`,

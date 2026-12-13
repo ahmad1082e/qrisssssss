@@ -49,18 +49,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { askSalesReport, getSalesReportOverview } from "@/lib/dashboard.functions";
+import { askJoy, getJoyStatus, getSalesReportOverview } from "@/lib/dashboard.functions";
+import { JOY_MODE_LABELS, type JoyMode } from "@/lib/joy-ai";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/intelligence")({
   head: () => ({
     meta: [
-      { title: "Laporan Penjualan — FALYZX GATEWAY" },
+      { title: "Joy Intelligence AI — FALYZX GATEWAY" },
       {
         name: "description",
         content:
-          "Pola transaksi, temuan yang bisa kamu periksa, dan ringkasan otomatis dari data transaksi toko kamu.",
+          "Analisis transaksi, ringkasan aktivitas, dan rekomendasi dari data agregat toko kamu.",
       },
     ],
   }),
@@ -77,10 +78,103 @@ type ChatMessage = {
   suggestedFollowUps?: string[];
 };
 
+
+const JOY_MODES: JoyMode[] = [
+  "TRANSACTION_ANALYSIS",
+  "ACTIVITY_SUMMARY",
+  "ERROR_ANALYSIS",
+  "OPTIMIZATION",
+  "STATISTICS",
+];
+
+function JoyPanel({
+  timeframe,
+  fetchStatus,
+  ask,
+}: {
+  timeframe: Timeframe;
+  fetchStatus: ReturnType<typeof useServerFn<typeof getJoyStatus>>;
+  ask: ReturnType<typeof useServerFn<typeof askJoy>>;
+}) {
+  const status = useQuery({ queryKey: ["joy-status"], queryFn: () => fetchStatus() });
+  const [mode, setMode] = useState<JoyMode>("TRANSACTION_ANALYSIS");
+  const mutation = useMutation({
+    mutationFn: (m: JoyMode) => ask({ data: { mode: m, timeframe } }),
+    onError: (err: Error) => toast.error(err.message || "Joy gagal menjawab."),
+  });
+  const result = mutation.data;
+  return (
+    <Card className="border border-border shadow-xs">
+      <CardHeader className="pb-3 border-b border-border">
+        <CardTitle className="text-base font-semibold">Joy Intelligence AI</CardTitle>
+        <CardDescription className="text-xs text-muted-foreground">
+          Analisis dari data agregat anonim toko kamu. Nama, nomor, dan isi notifikasi pembeli
+          tidak dikirim ke AI.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="pt-4 space-y-4">
+        {status.isLoading ? (
+          <Skeleton className="h-5 w-64" />
+        ) : status.data && !status.data.active ? (
+          <p role="note" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed">
+            Joy AI belum aktif di server ini. Tombol di bawah menampilkan ringkasan otomatis dari
+            aturan tetap, bukan jawaban AI.
+          </p>
+        ) : status.data ? (
+          <p className="text-xs text-muted-foreground">
+            Joy aktif. Sisa analisis AI hari ini:{" "}
+            <strong className="text-foreground nums">{status.data.remainingToday}</strong> dari{" "}
+            {status.data.dailyLimitPerMerchant}. Hasil yang sama disimpan sementara supaya hemat
+            kuota.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {JOY_MODES.map((m) => (
+            <Button
+              key={m}
+              size="sm"
+              variant={mode === m ? "default" : "outline"}
+              disabled={mutation.isPending}
+              onClick={() => {
+                setMode(m);
+                mutation.mutate(m);
+              }}
+            >
+              {JOY_MODE_LABELS[m]}
+            </Button>
+          ))}
+        </div>
+        {mutation.isPending ? (
+          <div className="space-y-2" aria-label="Joy sedang menganalisis">
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-3/5" />
+          </div>
+        ) : result ? (
+          <div className="space-y-2">
+            <p className="text-[11px] font-medium text-muted-foreground">
+              {result.source === "ai"
+                ? `Jawaban AI · ${result.model} · ${formatDateTime(result.generatedAt)}${result.cached ? " · dari simpanan sementara" : ""}`
+                : `Ringkasan otomatis · ${formatDateTime(result.generatedAt)}`}
+            </p>
+            {result.notice && <p className="text-xs text-muted-foreground">{result.notice}</p>}
+            <div className="whitespace-pre-line text-sm leading-relaxed">{result.text}</div>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Pilih jenis analisis di atas. Belum ada hasil untuk periode ini.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function SalesReportPage() {
   const queryClient = useQueryClient();
   const fetchOverview = useServerFn(getSalesReportOverview);
-  const askChat = useServerFn(askSalesReport);
+  const askChat = useServerFn(askJoy);
+  const fetchJoyStatus = useServerFn(getJoyStatus);
 
   const [timeframe, setTimeframe] = useState<Timeframe>("WEEKLY");
   const [chatInput, setChatInput] = useState("");
@@ -88,7 +182,7 @@ function SalesReportPage() {
     {
       id: "welcome-1",
       sender: "ai",
-      text: "Halo, saya asisten Laporan Penjualan. Saya menganalisis performa pembayaran dan mutasi QRIS kamu secara riil. Silakan pilih pertanyaan cepat di bawah atau ketik pertanyaan spesifik mengenai pendapatan, jam aktif, dan anomali transaksi.",
+      text: "Halo, saya Joy. Tanya soal pemasukan, jam teraktif, atau tagihan yang belum selesai. Jawaban AI diberi label modelnya; bila Joy belum aktif, yang tampil ringkasan otomatis.",
       timestamp: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }),
       suggestedFollowUps: [
         "Ringkas performa transaksi periode ini",
@@ -115,7 +209,7 @@ function SalesReportPage() {
 
   // Chat mutation
   const chatMutation = useMutation({
-    mutationFn: (question: string) => askChat({ data: { question, timeframe } }),
+    mutationFn: (question: string) => askChat({ data: { mode: "QUESTION", question, timeframe } }),
     onSuccess: (data, question) => {
       const now = new Date().toLocaleTimeString("id-ID", {
         hour: "2-digit",
@@ -127,9 +221,9 @@ function SalesReportPage() {
         {
           id: `ai-${Date.now()}`,
           sender: "ai",
-          text: data.reply,
+          text: data.notice ? `${data.notice}\n\n${data.text}` : data.text,
           timestamp: now,
-          suggestedFollowUps: data.suggestedFollowUps,
+          suggestedFollowUps: [],
         },
       ]);
 
@@ -137,7 +231,7 @@ function SalesReportPage() {
       void queryClient.invalidateQueries({ queryKey: ["sales-report", timeframe] });
     },
     onError: (err: Error) => {
-      toast.error(err.message || "Gagal memproses pertanyaan Laporan Penjualan.");
+      toast.error(err.message || "Joy gagal menjawab. Coba lagi sebentar lagi.");
     },
   });
 
@@ -177,7 +271,7 @@ function SalesReportPage() {
               <Sparkles className="size-4.5" />
             </div>
             <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground ">
-              Laporan Penjualan
+              Joy Intelligence AI
             </h1>
             <Badge
               variant="outline"
@@ -185,7 +279,7 @@ function SalesReportPage() {
             ></Badge>
           </div>
           <p className="text-xs md:text-sm text-muted-foreground ">
-            Ringkasan penjualan toko kamu dari transaksi QRIS yang masuk.
+            Analisis toko kamu dari data agregat transaksi QRIS. Joy hanya membaca dan menyarankan, tidak mengubah status atau nominal.
           </p>
         </div>
 
@@ -220,7 +314,7 @@ function SalesReportPage() {
           className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center"
           role="alert"
         >
-          <p className="text-sm font-semibold">Laporan penjualan gagal dimuat</p>
+          <p className="text-sm font-semibold">Joy Intelligence AI gagal dimuat</p>
           <p className="mt-1 text-xs text-muted-foreground">
             {error instanceof Error ? error.message : "Coba lagi sebentar lagi."}
           </p>
@@ -990,6 +1084,9 @@ function SalesReportPage() {
         </Card>
       </div>
 
+
+      <JoyPanel timeframe={timeframe} fetchStatus={fetchJoyStatus} ask={askChat} />
+
       {/* Interactive Sales Report AI Chat Assistant Interface */}
       <Card className="border border-border  shadow-sm overflow-hidden">
         <CardHeader className="bg-muted  border-b border-border  pb-3">
@@ -1000,7 +1097,7 @@ function SalesReportPage() {
               </div>
               <div>
                 <CardTitle className="text-sm md:text-base font-semibold text-foreground ">
-                  Tanya asisten Laporan Penjualan
+                  Tanya Joy
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground ">
                   Eksplorasi data transaksi spesifik melalui antarmuka tanya-jawab
@@ -1115,7 +1212,7 @@ function SalesReportPage() {
                 </div>
                 <div className="p-3.5 rounded-2xl bg-muted  border border-border  text-xs text-muted-foreground flex items-center gap-2">
                   <span className="size-1.5 rounded-full bg-success " />
-                  Asisten Laporan Penjualan sedang menganalisis mutasi transaksi kamu...
+                  Joy sedang membaca data agregat toko kamu...
                 </div>
               </div>
             )}
@@ -1150,7 +1247,7 @@ function SalesReportPage() {
             <span>
               Analisis bersifat <em>read-only</em> dan menggunakan otorisasi data akun kamu sendiri.
             </span>
-            <span>Laporan Penjualan</span>
+            <span>Joy Intelligence AI</span>
           </div>
         </CardContent>
       </Card>
