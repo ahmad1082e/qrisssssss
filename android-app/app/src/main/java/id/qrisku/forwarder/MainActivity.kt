@@ -51,7 +51,7 @@ import kotlin.concurrent.thread
 /**
  * Main Dashboard FALYZX Gateway.
  * Mengelola navigasi 5 tab (Dashboard, Riwayat, Aplikasi, Diagnostik, Pengaturan),
- * pemantauan status layanan real-time, whitelist aplikasi pembayaran, serta manajemen API Key aman.
+ * pemantauan status layanan real-time, daftar aplikasi dipantau pilihan manual, serta manajemen API Key aman.
  */
 class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
@@ -101,11 +101,8 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private var currentSearchQuery = ""
 
     // Tab 3: Aplikasi Pembayaran Views
-    private lateinit var switchWhitelistEnabled: SwitchCompat
     private lateinit var whitelistModeSubtext: TextView
     private lateinit var btnPickInstalledApp: Button
-    private lateinit var btnAddManualPackage: Button
-    private lateinit var btnResetDefaultPackages: Button
     private lateinit var whitelistPackagesContainer: LinearLayout
 
     // Tab 4: Diagnostik & Perangkat Views
@@ -146,7 +143,6 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
     private var isLicenseRevealed = false
     private var isHomeLogExpanded = false
-    private var suppressWhitelistToggleCallback = false
 
     private val dbExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -240,11 +236,8 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         chipFilterIgnored = findViewById(R.id.chipFilterIgnored)
 
         // Aplikasi Pembayaran
-        switchWhitelistEnabled = findViewById(R.id.switchWhitelistEnabled)
         whitelistModeSubtext = findViewById(R.id.whitelistModeSubtext)
         btnPickInstalledApp = findViewById(R.id.btnPickInstalledApp)
-        btnAddManualPackage = findViewById(R.id.btnAddManualPackage)
-        btnResetDefaultPackages = findViewById(R.id.btnResetDefaultPackages)
         whitelistPackagesContainer = findViewById(R.id.whitelistPackagesContainer)
 
         // Diagnostik & Perangkat
@@ -466,7 +459,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 R.string.home_issue_listener_desc,
                 R.string.home_fix_listener
             ) { startActivity(Intent(this, DiagnosticActivity::class.java)) }
-            snap.whitelistEnabled && snap.whitelistedCount == 0 -> Triple(
+            snap.monitoredCount == 0 -> Triple(
                 R.string.home_issue_apps_desc,
                 R.string.home_fix_apps
             ) { bottomNavigation.selectedItemId = R.id.nav_notifications }
@@ -655,53 +648,24 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     // ──────────────── TAB 3: APLIKASI PEMBAYARAN CONTROLLER ────────────────
 
     private fun setupAppsTab() {
-        switchWhitelistEnabled.setOnCheckedChangeListener { _, isChecked ->
-            if (suppressWhitelistToggleCallback) return@setOnCheckedChangeListener
-            Prefs.setWhitelistEnabled(this, isChecked)
-            updateWhitelistModeText(isChecked)
-            toast(
-                if (isChecked) getString(R.string.apps_filter_on, Prefs.getPackages(this).size)
-                else getString(R.string.apps_filter_off)
-            )
-        }
-
         btnPickInstalledApp.setOnClickListener { showInstalledAppsPickerDialog() }
-
-        btnAddManualPackage.setOnClickListener { showAddManualPackageDialog() }
-
-        btnResetDefaultPackages.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_reset_apps_title)
-                .setMessage(R.string.dialog_reset_apps_message)
-                .setPositiveButton(R.string.action_reset) { _, _ ->
-                    Prefs.resetPackagesToDefault(this)
-                    renderWhitelistPackages()
-                    toast(getString(R.string.toast_apps_reset))
-                }
-                .setNegativeButton(R.string.action_cancel, null)
-                .show()
-        }
     }
 
     private fun loadAppsTab() {
-        val whitelistOn = Prefs.isWhitelistEnabled(this)
-        suppressWhitelistToggleCallback = true
-        switchWhitelistEnabled.isChecked = whitelistOn
-        suppressWhitelistToggleCallback = false
-        updateWhitelistModeText(whitelistOn)
+        updateWhitelistModeText()
         renderWhitelistPackages()
     }
 
-    @SuppressLint("SetTextI18n")
-    private fun updateWhitelistModeText(enabled: Boolean) {
-        if (enabled) {
-            whitelistModeSubtext.text =
-                getString(R.string.apps_mode_on, Prefs.getPackages(this).size)
-            whitelistModeSubtext.setTextColor(getColor(R.color.color_text_secondary))
+    private fun updateWhitelistModeText() {
+        val count = Prefs.getPackages(this).size
+        whitelistModeSubtext.text = if (count == 0) {
+            getString(R.string.apps_empty)
         } else {
-            whitelistModeSubtext.text = getString(R.string.apps_mode_off)
-            whitelistModeSubtext.setTextColor(getColor(R.color.color_amber_text))
+            getString(R.string.apps_mode_on, count)
         }
+        whitelistModeSubtext.setTextColor(
+            getColor(if (count == 0) R.color.color_amber_text else R.color.color_text_secondary)
+        )
     }
 
     @SuppressLint("SetTextI18n")
@@ -769,7 +733,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 setOnClickListener {
                     Prefs.removePackage(this@MainActivity, entry.packageName)
                     renderWhitelistPackages()
-                    updateWhitelistModeText(Prefs.isWhitelistEnabled(this@MainActivity))
+                    updateWhitelistModeText()
                     toast(getString(R.string.toast_app_removed, entry.appName))
                 }
             }
@@ -892,57 +856,15 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnClose.setOnClickListener {
             dialog.dismiss()
             renderWhitelistPackages()
-            updateWhitelistModeText(Prefs.isWhitelistEnabled(this))
+            updateWhitelistModeText()
         }
 
         dialog.setOnDismissListener {
             renderWhitelistPackages()
-            updateWhitelistModeText(Prefs.isWhitelistEnabled(this))
+            updateWhitelistModeText()
         }
 
         dialog.show()
-    }
-
-    private fun showAddManualPackageDialog() {
-        if (dbExecutor.isShutdown) return
-        dbExecutor.execute {
-            val blocked = OfflineQueue.getRecentBlockedPackages(applicationContext, limit = 5)
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-
-                val input = EditText(this).apply {
-                    hint = getString(R.string.dialog_add_package_hint)
-                    setPadding(40, 24, 40, 24)
-                }
-
-                val hintMsg = if (blocked.isNotEmpty()) {
-                    getString(
-                        R.string.dialog_add_package_message_blocked,
-                        blocked.joinToString("\n• ")
-                    )
-                } else {
-                    getString(R.string.dialog_add_package_message)
-                }
-
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.dialog_add_package_title)
-                    .setMessage(hintMsg)
-                    .setView(input)
-                    .setPositiveButton(R.string.action_add) { _, _ ->
-                        val pkg = input.text.toString().trim()
-                        if (pkg.length < 3 || !pkg.contains(".")) {
-                            toast(getString(R.string.toast_package_invalid))
-                            return@setPositiveButton
-                        }
-                        val added = Prefs.addPackage(this, pkg)
-                        renderWhitelistPackages()
-                        updateWhitelistModeText(Prefs.isWhitelistEnabled(this))
-                        toast(getString(if (added) R.string.toast_package_added else R.string.toast_package_exists, pkg))
-                    }
-                    .setNegativeButton(R.string.action_cancel, null)
-                    .show()
-            }
-        }
     }
 
     // ──────────────── TAB 4: DIAGNOSTIK & PERANGKAT CONTROLLER ────────────────

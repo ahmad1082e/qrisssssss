@@ -28,16 +28,24 @@ class NotificationParserAndWhitelistTest {
     }
 
     @Test
-    fun `2_whitelist_blocks_disallowed_when_enabled_and_allows_when_disabled`() {
+    fun `2_only_manually_selected_apps_are_allowed`() {
         val allowed = listOf("id.dana", "com.bca")
 
-        assertTrue(WhitelistMatcher.isPackageAllowed("id.dana", "id.qrisku.forwarder", true, allowed))
-        assertFalse(WhitelistMatcher.isPackageAllowed("com.whatsapp", "id.qrisku.forwarder", true, allowed))
-        assertFalse(WhitelistMatcher.isPackageAllowed("id.qrisku.forwarder", "id.qrisku.forwarder", true, allowed))
+        assertTrue(WhitelistMatcher.isPackageAllowed("id.dana", "id.qrisku.forwarder", allowed))
+        assertFalse(WhitelistMatcher.isPackageAllowed("com.whatsapp", "id.qrisku.forwarder", allowed))
+        assertFalse(WhitelistMatcher.isPackageAllowed("id.qrisku.forwarder", "id.qrisku.forwarder", allowed))
 
-        assertTrue(WhitelistMatcher.isPackageAllowed("com.newbank.qris", "id.qrisku.forwarder", false, allowed))
-        assertFalse(WhitelistMatcher.isPackageAllowed("android", "id.qrisku.forwarder", false, allowed))
-        assertFalse(WhitelistMatcher.isPackageAllowed("id.qrisku.forwarder", "id.qrisku.forwarder", false, allowed))
+        // Daftar kosong = tidak ada yang dipantau, tanpa pengecualian apa pun
+        assertFalse(WhitelistMatcher.isPackageAllowed("id.dana", "id.qrisku.forwarder", emptyList()))
+        assertFalse(WhitelistMatcher.isPackageAllowed("com.whatsapp", "id.qrisku.forwarder", emptyList()))
+        assertFalse(WhitelistMatcher.isPackageAllowed("com.shopee.id", "id.qrisku.forwarder", emptyList()))
+        assertFalse(WhitelistMatcher.isPackageAllowed("com.auralyst.app", "id.qrisku.forwarder", emptyList()))
+        assertFalse(WhitelistMatcher.isPackageAllowed("android", "id.qrisku.forwarder", emptyList()))
+
+        // Aplikasi yang dihapus dari daftar langsung nonaktif
+        val afterRemove = WhitelistMatcher.removePackagePreservingOthers(allowed, "id.dana")
+        assertFalse(WhitelistMatcher.isPackageAllowed("id.dana", "id.qrisku.forwarder", afterRemove))
+        assertTrue(WhitelistMatcher.isPackageAllowed("com.bca", "id.qrisku.forwarder", afterRemove))
     }
 
     @Test
@@ -153,7 +161,7 @@ class NotificationParserAndWhitelistTest {
     }
 
     @Test
-    fun `8_auralys_notification_parses_payment_and_whitelisted`() {
+    fun `8_auralys_notification_parses_payment`() {
         val auralysFields = RawNotificationFields(
             title = "Auralys",
             bigText = "Pembayaran QRIS berhasil diterima Rp 50.000 dari pelanggan INV998822"

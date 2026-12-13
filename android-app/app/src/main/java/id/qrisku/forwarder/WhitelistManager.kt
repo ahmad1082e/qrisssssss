@@ -11,35 +11,20 @@ import android.os.Build
  */
 object WhitelistMatcher {
 
-    private val IGNORED_SYSTEM_PACKAGES_WHEN_OPEN = setOf(
-        "android",
-        "com.android.systemui",
-        "com.android.settings",
-        "com.android.providers.downloads"
-    )
-
+    /**
+     * Hanya package yang dipilih manual oleh pengguna yang boleh diproses.
+     * Daftar kosong berarti tidak ada aplikasi yang dipantau; tidak ada
+     * pengecualian/default untuk aplikasi apa pun.
+     */
     fun isPackageAllowed(
         packageName: String,
         selfPackageName: String,
-        whitelistEnabled: Boolean,
         allowedPackages: List<String>
     ): Boolean {
         val pkg = packageName.trim()
         if (pkg.isEmpty()) return false
         if (pkg.equals(selfPackageName, ignoreCase = true)) return false
-
-        if (!whitelistEnabled) {
-            return !IGNORED_SYSTEM_PACKAGES_WHEN_OPEN.contains(pkg.lowercase())
-        }
-
-        // Prioritas utama: pencocokan daftar tersimpan pengguna
-        if (allowedPackages.any { it.equals(pkg, ignoreCase = true) }) {
-            return true
-        }
-
-        // Fallback protektif: Auralys Payment App selalu diizinkan agar merchant tidak terblokir
-        val lower = pkg.lowercase()
-        return lower == "com.auralyst.app" || lower == "com.auralys.app"
+        return allowedPackages.any { it.equals(pkg, ignoreCase = true) }
     }
 
     fun addPackagePreservingExisting(current: List<String>, packageToAdd: String): List<String> {
@@ -64,9 +49,9 @@ data class InstalledAppEntry(
 )
 
 /**
- * Pengelola Application Whitelist dinamis berbasis Android PackageManager.
- * Mendeteksi nama aplikasi dan package name sebenarnya pada perangkat pengguna,
- * mempertahankan seluruh package yang sudah tersimpan, serta mengizinkan penambahan/penghapusan individual.
+ * Pengelola daftar aplikasi dipantau berbasis pilihan manual pengguna.
+ * Picker hanya menampilkan aplikasi yang benar-benar terpasang; tidak ada
+ * aplikasi yang terpilih otomatis.
  */
 object WhitelistManager {
 
@@ -88,7 +73,6 @@ object WhitelistManager {
         return WhitelistMatcher.isPackageAllowed(
             packageName = packageName,
             selfPackageName = context.packageName,
-            whitelistEnabled = Prefs.isWhitelistEnabled(context),
             allowedPackages = Prefs.getPackages(context)
         )
     }
@@ -162,24 +146,6 @@ object WhitelistManager {
             }
         } catch (_: Exception) {}
 
-        // 3. Pastikan semua package tersimpan di Prefs juga muncul meski belum terpasang
-        for (savedPkg in savedPackages) {
-            if (!discovered.containsKey(savedPkg)) {
-                val installed = isPackageInstalled(context, savedPkg)
-                val name = if (installed) resolveAppName(context, savedPkg) else fallbackAppName(savedPkg)
-                discovered[savedPkg] = name to installed
-            }
-        }
-
-        // 4. Pastikan package terblokir terbaru dari diagnostik ikut disorot agar mudah ditambahkan
-        for (blockedPkg in OfflineQueue.getRecentBlockedPackages(context, limit = 10)) {
-            if (!discovered.containsKey(blockedPkg)) {
-                val installed = isPackageInstalled(context, blockedPkg)
-                val name = if (installed) resolveAppName(context, blockedPkg) else fallbackAppName(blockedPkg)
-                discovered[blockedPkg] = name to installed
-            }
-        }
-
         return discovered.map { (pkg, pair) ->
             val (appName, installed) = pair
             val whitelisted = savedPackages.any { it.equals(pkg, ignoreCase = true) }
@@ -200,7 +166,7 @@ object WhitelistManager {
     }
 
     /**
-     * Daftar ringkas hanya package yang saat ini masuk whitelist (dengan nama aplikasi hasil PackageManager).
+     * Daftar ringkas hanya package yang dipilih manual pengguna (dengan nama aplikasi hasil PackageManager).
      */
     fun getWhitelistedEntries(context: Context): List<InstalledAppEntry> {
         val savedPackages = Prefs.getPackages(context)

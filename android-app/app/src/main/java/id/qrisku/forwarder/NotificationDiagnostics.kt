@@ -42,8 +42,7 @@ object NotificationDiagnostics {
         val serverConnected: Boolean,
         val lastPingMs: Long,
         val batteryOptimizedIgnored: Boolean,
-        val whitelistEnabled: Boolean,
-        val whitelistedCount: Int,
+        val monitoredCount: Int,
         val apiKeyConfigured: Boolean,
         val maskedApiKey: String,
         val sessionValid: Boolean,
@@ -332,8 +331,7 @@ object NotificationDiagnostics {
             serverConnected = p.getBoolean(K_SERVER_REACHABLE, Prefs.getLastPingMs(context) >= 0L),
             lastPingMs = Prefs.getLastPingMs(context),
             batteryOptimizedIgnored = isBatteryOptimizationIgnored(context),
-            whitelistEnabled = Prefs.isWhitelistEnabled(context),
-            whitelistedCount = Prefs.getPackages(context).size,
+            monitoredCount = Prefs.getPackages(context).size,
             apiKeyConfigured = license.isNotBlank(),
             maskedApiKey = Prefs.maskLicenseKey(license),
             sessionValid = Prefs.isSessionValid(context),
@@ -405,7 +403,7 @@ object NotificationDiagnostics {
             )
         }
 
-        if (snap.whitelistEnabled && snap.whitelistedCount == 0) {
+        if (snap.monitoredCount == 0) {
             issues.add(
                 RootCauseIssue(
                     severity = "CRITICAL",

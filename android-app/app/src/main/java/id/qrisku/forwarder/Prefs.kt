@@ -9,7 +9,7 @@ import java.util.Locale
 
 /**
  * Pengelola preferensi aplikasi yang diperkuat dengan enkripsi Android Keystore (AES-256 GCM).
- * Mengelola kredensial API Key, identitas merchant, konfigurasi whitelist persisten,
+ * Mengelola kredensial API Key, identitas merchant, pilihan manual aplikasi yang dipantau,
  * serta status sesi secara aman.
  */
 object Prefs {
@@ -17,7 +17,6 @@ object Prefs {
     private const val KEY_LICENSE = "license_key"
     private const val KEY_BASE_URL = "base_url"
     private const val KEY_PACKAGES = "packages"
-    private const val KEY_WHITELIST_ENABLED = "whitelist_enabled"
     private const val KEY_LOG = "last_log"
     private const val KEY_EMAIL = "account_email"
     private const val KEY_STORE = "store_name"
@@ -32,18 +31,6 @@ object Prefs {
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
 
     const val DEFAULT_BASE_URL = "https://falyzxgateway.foxcloud.my.id"
-    const val DEFAULT_PACKAGES =
-        "id.dana,com.dana.id,id.dana.bisnis," +
-            "com.gojek.app,com.gojek.gopaymerchant,com.gojek.partner,com.gopay.app," +
-            "ovo.id,com.ovo.merchant,id.co.visionet.ovo," +
-            "com.shopee.id,com.shopeepay.merchant.id,com.shopeepay.id," +
-            "com.bca,com.bca.msb,com.bca.mybca.omni.android,id.co.bca.bcabusiness," +
-            "id.co.bankmandiri.livin,com.bankmandiri.mandiriglobal,id.co.bankmandiri.livinmerchant," +
-            "id.co.bri.brimo,id.co.bri.merchant," +
-            "com.jago.digitalBanking," +
-            "src.com.bni,id.co.bni.wondr,id.co.bni.merchant," +
-            "id.co.bankbkeb.seabank,com.bsm.activity2,com.telkom.tracencare," +
-            "com.auralyst.app,com.auralys.app"
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -129,37 +116,19 @@ object Prefs {
         sp(c).edit().putString(KEY_BASE_URL, clean).commit()
     }
 
-    // ──────────────── APPLICATION WHITELIST (PERSISTEN) ────────────────
-
-    fun isWhitelistEnabled(c: Context): Boolean = sp(c).getBoolean(KEY_WHITELIST_ENABLED, true)
-
-    @SuppressLint("ApplySharedPref")
-    fun setWhitelistEnabled(c: Context, enabled: Boolean) {
-        sp(c).edit().putBoolean(KEY_WHITELIST_ENABLED, enabled).commit()
-    }
+    // ──────────────── APLIKASI DIPANTAU (PILIHAN MANUAL, PERSISTEN) ────────────────
+    // Tidak ada daftar default. Instalasi baru / pengguna yang belum pernah memilih
+    // menghasilkan daftar kosong. Pilihan tersimpan pengguna lama dipertahankan apa adanya
+    // (migrasi), dan penghapusan tidak pernah ditambah ulang secara otomatis.
 
     fun getPackages(c: Context): List<String> {
         val prefs = sp(c)
-        val defaultList = DEFAULT_PACKAGES.split(",")
+        if (!prefs.contains(KEY_PACKAGES)) return emptyList()
+        val raw = prefs.getString(KEY_PACKAGES, "") ?: ""
+        return raw.split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-
-        val raw = if (!prefs.contains(KEY_PACKAGES)) {
-            DEFAULT_PACKAGES
-        } else {
-            prefs.getString(KEY_PACKAGES, "") ?: ""
-        }
-        val storedList = raw.split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-
-        // Migrasi & auto-merge otomatis: jika ada package default resmi (Auralys dsb.) yang belum tersimpan
-        // pada instalasi sebelumnya, otomatis gabungkan agar pengguna tidak mengalami PACKAGE_NOT_ALLOWED
-        val merged = (storedList + defaultList).distinct()
-        if (merged.size > storedList.size) {
-            sp(c).edit().putString(KEY_PACKAGES, merged.joinToString(",")).apply()
-        }
-        return merged
+            .distinctBy { it.lowercase() }
     }
 
     @SuppressLint("ApplySharedPref")
@@ -167,7 +136,7 @@ object Prefs {
         val normalized = v.split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .distinct()
+            .distinctBy { it.lowercase() }
             .joinToString(",")
         sp(c).edit().putString(KEY_PACKAGES, normalized).commit()
     }
@@ -194,10 +163,6 @@ object Prefs {
             setPackagesList(c, current)
         }
         return removed
-    }
-
-    fun resetPackagesToDefault(c: Context) {
-        setPackages(c, DEFAULT_PACKAGES)
     }
 
     // ──────────────── IDENTITAS AKUN & PERANGKAT ────────────────

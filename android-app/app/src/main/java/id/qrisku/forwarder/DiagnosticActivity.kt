@@ -435,27 +435,6 @@ class DiagnosticActivity : AppCompatActivity() {
             row.addView(pkgTv)
             row.addView(detailTv)
 
-            if (ev.reasonCode == NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED && ev.packageName.isNotBlank()) {
-                val actionBtn = Button(this, null, 0, R.style.Falyzx_Button_Outline).apply {
-text = getString(R.string.diag_allow_package, ev.packageName, ev.appName)
-                    textSize = 11f
-                    setTypeface(null, Typeface.BOLD)
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        (48 * resources.displayMetrics.density).toInt()
-                    ).apply {
-                        topMargin = (8 * resources.displayMetrics.density).toInt()
-                        bottomMargin = (4 * resources.displayMetrics.density).toInt()
-                    }
-                    setOnClickListener {
-                        val added = Prefs.addPackage(this@DiagnosticActivity, ev.packageName)
-toast(getString(if (added) R.string.toast_package_allowed else R.string.toast_package_already, ev.packageName))
-                        renderDiagnostics()
-                    }
-                }
-                row.addView(actionBtn)
-            }
-
             val divider = View(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply {
                     topMargin = (10 * resources.displayMetrics.density).toInt()

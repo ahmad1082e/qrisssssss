@@ -174,7 +174,7 @@ class PaymentNotificationListener : NotificationListenerService() {
             NotificationDiagnostics.setListenerConnected(applicationContext, true)
         }
 
-        // Tangani sinyal Self-Test dari Diagnostic Center terlebih dahulu sebelum whitelist/filter
+        // Tangani sinyal Self-Test dari Diagnostic Center terlebih dahulu sebelum filter aplikasi
         if (pkg.equals(packageName, ignoreCase = true)) {
             val testParsed = NotificationExtractor.extract(this, sbn)
             if (testParsed.rawCombinedText.contains("[FACTQRIS_LISTENER_TEST]") ||
@@ -208,12 +208,12 @@ class PaymentNotificationListener : NotificationListenerService() {
             return
         }
 
-        // 2. Periksa Whitelist aplikasi dengan alasan diagnostik yang transparan
+        // 2. Hanya proses aplikasi yang dipilih manual oleh pengguna
         if (!WhitelistManager.isPackageAllowed(this, pkg)) {
             NotificationDiagnostics.recordFiltered(
                 applicationContext, pkg, appName,
                 NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED,
-                "Package '$pkg' ($appName) ditolak oleh filter whitelist."
+                "Package '$pkg' ($appName) belum dipilih untuk dipantau."
             )
             return
         }
