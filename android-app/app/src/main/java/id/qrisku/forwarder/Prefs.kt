@@ -31,6 +31,7 @@ object Prefs {
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
     private const val KEY_LAST_HEARTBEAT_MS = "last_heartbeat_ms"
     private const val KEY_LAST_HEARTBEAT_STATUS = "last_heartbeat_status"
+    private const val KEY_CAPTURE_ENABLED = "capture_enabled"
 
     const val DEFAULT_BASE_URL = "https://falyzxgateway.foxcloud.my.id"
 
@@ -97,6 +98,18 @@ object Prefs {
     }
 
     fun getLastSessionError(c: Context): String = sp(c).getString(KEY_LAST_SESSION_ERROR, "") ?: ""
+
+    /**
+     * Penangkapan notifikasi hanya saat sesi aktif. Logout/revoke
+     * mematikannya; login/ganti key yang terverifikasi menyalakannya.
+     */
+    fun isCaptureEnabled(c: Context): Boolean =
+        sp(c).getBoolean(KEY_CAPTURE_ENABLED, true)
+
+    @SuppressLint("ApplySharedPref")
+    fun setCaptureEnabled(c: Context, enabled: Boolean) {
+        sp(c).edit().putBoolean(KEY_CAPTURE_ENABLED, enabled).commit()
+    }
 
     // ──────────────── SERVER URL ────────────────
 

@@ -137,4 +137,103 @@ class AuditFixesTest {
         val r500 = DeliveryResponseParser.parseIngestResponse(500, "{}", "c")
         assertFalse(r500.isPermanentBadRequest)
     }
+
+    // T5: redaksi OTP/PIN bervariasi terblokir; pembayaran sah lolos.
+    @Test
+    fun `security_variants_blocked_payment_text_allowed`() {
+        val blocked = listOf(
+            "123456 adalah kode untuk masuk akun kamu",
+            "Your code is 884210, do not share it",
+            "Kode: 123456 berlaku 5 menit",
+            "Kode rahasia kamu 998877",
+            "Jangan bagikan kepada siapa pun. 123456",
+            "PIN: 1234 jangan berikan ke orang lain",
+            "Token 123456 untuk verifikasi",
+            "Kode masuk 445566",
+            "Aktifkan 2FA authenticator kamu"
+        )
+        for (text in blocked) {
+            assertTrue(text, NotificationPrivacyFilter.isSecurityAlert(text))
+        }
+        val allowed = listOf(
+            "Pembayaran QRIS sebesar Rp 10.000 berhasil diterima",
+            "Pembayaran token listrik Rp 50.000 berhasil",
+            "Kode QRIS Rp 100000 berhasil diterima dari pelanggan",
+            "Transfer masuk Rp 25.000 dari BUDI"
+        )
+        for (text in allowed) {
+            assertFalse(text, NotificationPrivacyFilter.isSecurityAlert(text))
+        }
+    }
+
+    @Test
+    fun `sanitize_masks_pii_but_keeps_amount`() {
+        val raw = "Transfer masuk Rp 25.000 dari 081234567890 " +
+            "rekening 1234567890123 email budi@example.com kartu 1234 5678 9012 3456"
+        val clean = NotificationPrivacyFilter.sanitize(raw)
+        assertFalse(clean.contains("081234567890"))
+        assertFalse(clean.contains("1234567890123"))
+        assertFalse(clean.contains("budi@example.com"))
+        assertFalse(clean.contains("1234 5678"))
+        assertTrue(clean.contains("Rp 25.000"))
+        assertTrue(clean.contains("7890"))
+    }
+
+    // T6: saldo bukan nominal, desimal, satuan, summary, promo.
+    @Test
+    fun `balance_is_not_amount_and_decimals_parse`() {
+        assertEquals(
+            0L,
+            ModularPaymentParser.extractAmountDefault(
+                "Pembayaran berhasil. Saldo Rp500.000"
+            )
+        )
+        assertEquals(
+            48500L,
+            ModularPaymentParser.extractAmountDefault(
+                "Saldo Rp 5.000.000. Terima transfer berhasil Rp 48.500,00."
+            )
+        )
+        assertEquals(1500L, ModularPaymentParser.normalizeAmount("1.500,50"))
+        assertEquals(125450L, ModularPaymentParser.normalizeAmount("125,450.00"))
+        assertEquals(1500000L, ModularPaymentParser.normalizeAmount("1.500.000"))
+        assertEquals(10000L, ModularPaymentParser.normalizeAmount("10.000"))
+        assertEquals(
+            1500000L,
+            ModularPaymentParser.extractAmountDefault(
+                "Pembayaran QRIS Rp1,5 juta berhasil diterima"
+            )
+        )
+        assertEquals(
+            10000L,
+            ModularPaymentParser.extractAmountDefault(
+                "Kamu menerima pembayaran sebesar 10 ribu"
+            )
+        )
+    }
+
+    @Test
+    fun `summary_text_amount_and_promo_cashback`() {
+        val summaryOnly = RawNotificationFields(
+            title = "DANA Bisnis",
+            summaryText = "Pembayaran QRIS masuk Rp 33.000"
+        )
+        val parsed = ModularPaymentParser.process("id.dana", summaryOnly)
+        assertEquals(NotificationCategory.PAYMENT_SUCCESS, parsed.category)
+        assertEquals(33000L, parsed.parsedAmount)
+
+        val promo = RawNotificationFields(
+            title = "GoPay",
+            bigText = "Cashback masuk Rp10.000 ke akun kamu. Klaim sekarang!"
+        )
+        val parsedPromo = ModularPaymentParser.process("com.gojek.app", promo)
+        assertEquals(NotificationCategory.REGULAR_NOTIFICATION, parsedPromo.category)
+
+        val infoOnly = RawNotificationFields(
+            title = "myBCA",
+            infoText = "Transfer masuk Rp 75.000"
+        )
+        val parsedInfo = ModularPaymentParser.process("com.bca", infoOnly)
+        assertEquals(75000L, parsedInfo.parsedAmount)
+    }
 }

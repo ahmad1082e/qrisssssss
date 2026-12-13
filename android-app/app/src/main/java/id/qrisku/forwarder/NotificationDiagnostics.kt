@@ -99,6 +99,26 @@ object NotificationDiagnostics {
 
     private val selfTestListeners = CopyOnWriteArrayList<SelfTestListener>()
 
+    /**
+     * Agregat memori saja untuk aplikasi tidak terpilih: metadata
+     * aplikasi lain tidak ditulis ke database/prefs. Hilang saat
+     * proses dimulai ulang, itu disengaja demi privasi.
+     */
+    private val unselectedCounts = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    fun recordUnselectedInMemory(pkg: String) {
+        if (unselectedCounts.size < 100 || unselectedCounts.containsKey(pkg)) {
+            unselectedCounts.merge(pkg, 1L) { a, b -> a + b }
+        }
+    }
+
+    fun getUnselectedSummary(): List<String> {
+        return unselectedCounts.entries
+            .sortedByDescending { it.value }
+            .take(5)
+            .map { it.key }
+    }
+
     private fun sp(c: Context) = c.getSharedPreferences(PREF_FILE, Context.MODE_PRIVATE)
 
     fun addSelfTestListener(listener: SelfTestListener) {
@@ -414,7 +434,7 @@ object NotificationDiagnostics {
             )
         }
 
-        val blockedPkgs = OfflineQueue.getRecentBlockedPackages(context, limit = 5)
+        val blockedPkgs = getUnselectedSummary()
         if (blockedPkgs.isNotEmpty()) {
             issues.add(
                 RootCauseIssue(

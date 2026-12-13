@@ -665,54 +665,47 @@ object OfflineQueue {
      * dan menjaga jumlah baris maksimal [maxRows].
      * Mengembalikan true bila terdeteksi duplikat.
      */
+    /** Cek duplikat tanpa mencatat; pencatatan setelah event aman tersimpan. */
     @Synchronized
-    fun checkAndRecordDedup(
-        context: Context,
-        dedupKey: String,
-        windowMs: Long = 2L * 60_000L,
-        ttlMs: Long = 60L * 60_000L,
-        maxRows: Int = 500
-    ): Boolean {
+    fun isDuplicateDedup(context: Context, dedupKey: String, windowMs: Long): Boolean {
         return try {
             val db = getDb(context)
             val now = System.currentTimeMillis()
             val hash = sha256Hex(dedupKey)
-
-            db.delete("notification_dedup", "created_at < ?", arrayOf((now - ttlMs).toString()))
-
-            var isDuplicate = false
+            db.delete(
+                "notification_dedup", "created_at < ?",
+                arrayOf((now - 60L * 60_000L).toString())
+            )
             val cursor = db.query(
-                "notification_dedup",
-                arrayOf("created_at"),
-                "dedup_hash = ?",
-                arrayOf(hash),
-                null,
-                null,
-                null,
-                "1"
+                "notification_dedup", arrayOf("created_at"),
+                "dedup_hash = ?", arrayOf(hash), null, null, null, "1"
             )
             cursor.use { c ->
-                if (c.moveToFirst()) {
-                    val lastAt = c.getLong(0)
-                    if (now - lastAt < windowMs) {
-                        isDuplicate = true
-                    }
-                }
+                c.moveToFirst() && now - c.getLong(0) < windowMs
             }
-            if (isDuplicate) return true
+        } catch (e: Exception) {
+            Log.e("OfflineQueue", "Gagal memeriksa dedup: ${e.javaClass.simpleName}")
+            false
+        }
+    }
 
+    /** Catat dedupe hanya setelah event terantre/terkirim/dead-letter. */
+    @Synchronized
+    fun recordDedup(context: Context, dedupKey: String, maxRows: Int = 1000) {
+        try {
+            val db = getDb(context)
             val cv = ContentValues().apply {
-                put("dedup_hash", hash)
-                put("created_at", now)
+                put("dedup_hash", sha256Hex(dedupKey))
+                put("created_at", System.currentTimeMillis())
             }
-            db.insertWithOnConflict("notification_dedup", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+            db.insertWithOnConflict(
+                "notification_dedup", null, cv, SQLiteDatabase.CONFLICT_REPLACE
+            )
             db.execSQL(
                 "DELETE FROM notification_dedup WHERE dedup_hash NOT IN (SELECT dedup_hash FROM notification_dedup ORDER BY created_at DESC LIMIT $maxRows)"
             )
-            false
         } catch (e: Exception) {
-            Log.e("OfflineQueue", "Gagal memeriksa dedup persisten: ${e.javaClass.simpleName}")
-            false
+            Log.e("OfflineQueue", "Gagal mencatat dedup: ${e.javaClass.simpleName}")
         }
     }
 

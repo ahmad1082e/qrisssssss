@@ -89,10 +89,9 @@ object ModularPaymentParser {
     )
 
     private val FAILED_OR_OUTGOING_PATTERNS = listOf(
-        Regex("""(?i)transaksi\s+gagal"""),
-        Regex("""(?i)pembayaran\s+gagal"""),
-        Regex("""(?i)\bgagal\b"""),
-        Regex("""(?i)\bfailed\b"""),
+        Regex("""(?i)(?:transaksi|pembayaran|transfer|qris)\s+(?:\w+\s+){0,2}gagal"""),
+        Regex("""(?i)gagal\s+(?:transaksi|pembayaran|transfer|qris|memproses)"""),
+        Regex("""(?i)(?:transaction|payment|transfer)\s+failed"""),
         Regex("""(?i)dibatalkan|\bcancelled\b|\bditolak\b|\brejected\b"""),
         Regex("""(?i)kadaluarsa|kedaluwarsa|\bexpired\b"""),
         Regex("""(?i)saldo\s+(?:tidak\s+cukup|kurang|habis)"""),
@@ -110,9 +109,19 @@ object ModularPaymentParser {
     private val INCOMING_CONFIRMATION_PATTERNS = listOf(
         Regex("""(?i)\bmasuk\b|\bditerima\b|\bmenerima\b|berhasil\s+terima|terima\s+(?:dana|pembayaran|transfer|uang|qris)"""),
         Regex("""(?i)pembayaran\s+qris|qris\s+(?:masuk|berhasil)|transaksi\s+qris\s+berhasil"""),
-        Regex("""(?i)pembayaran\s+berhasil|transaksi\s+berhasil|transaksi\s+sukses|pembayaran\s+sukses|\bsukses\b|payment\s+success|\bpaid\b|\bterbayar\b"""),
-        Regex("""(?i)transfer\s+masuk|dana\s+masuk|uang\s+masuk|pembayaran\s+masuk|trx\s+masuk|m-transfer|deposit\s+berhasil|\bdeposit\b"""),
-        Regex("""(?i)\bkredit\b|\bcr\b|\bsettlement\b|\bincome\b|penerimaan""")
+        Regex("""(?i)pembayaran\s+berhasil|transaksi\s+berhasil|transaksi\s+sukses|pembayaran\s+sukses|payment\s+(?:success|successful|received)|\bterbayar\b"""),
+        Regex("""(?i)transfer\s+masuk|dana\s+masuk|uang\s+masuk|pembayaran\s+masuk|trx\s+masuk|m-transfer|deposit\s+(?:berhasil|masuk|diterima)"""),
+        Regex("""(?i)(?:kredit|mutasi\s+kredit)\s+masuk|\bsettlement\b|penerimaan\s+(?:dana|pembayaran|transfer)""")
+    )
+
+    /** Konfirmasi masuk kuat; promo dengan kata "masuk" saja bukan pembayaran. */
+    private val STRONG_INCOMING_PATTERNS = listOf(
+        Regex("""(?i)pembayaran\s+qris|qris\s+(?:masuk|berhasil)|transfer\s+masuk|dana\s+masuk|uang\s+masuk|pembayaran\s+masuk"""),
+        Regex("""(?i)(?:menerima|diterima|terima)\s+(?:dana|pembayaran|transfer|uang|qris)|pembayaran\s+(?:berhasil|diterima)""")
+    )
+
+    private val UNIT_AMOUNT_PATTERN = Regex(
+        """(?i)(?:rp\.?|idr)\s*(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt)\b|\b(?:sebesar|sejumlah|nominal|senilai)\s*(?:rp\.?|idr)?\s*(\d+(?:[.,]\d+)?)\s*(ribu|rb|juta|jt)\b"""
     )
 
     private class KeywordBankParser(
@@ -127,8 +136,9 @@ object ModularPaymentParser {
 
         override fun extractAmount(text: String): Long {
             for (regex in customPatterns) {
-                val m = regex.find(text)
-                if (m != null) {
+                for (m in regex.findAll(text)) {
+                    val amountStart = m.groups[1]?.range?.first ?: m.range.first
+                    if (isBalancePreceded(text, amountStart)) continue
                     val v = normalizeAmount(m.groupValues[1])
                     if (v > 0L) return v
                 }
@@ -191,6 +201,8 @@ object ModularPaymentParser {
         for (msg in fields.messagingMessages) addUnique(msg)
         for (rvText in fields.remoteViewTexts) addUnique(rvText)
 
+        addUnique(fields.summaryText)
+        addUnique(fields.infoText)
         addUnique(fields.tickerText)
         addUnique(fields.subText)
 
@@ -260,6 +272,10 @@ object ModularPaymentParser {
         }
 
         val sanitized = NotificationPrivacyFilter.sanitize(combined)
+        // Referensi diambil sebelum sanitasi agar digit panjang pada
+        // referensi tidak ikut termask di teks; teks yang disimpan
+        // dan dikirim tetap versi tersanitasi.
+        val reference = extractTransactionReference(combined)
 
         // Deteksi transaksi gagal / batal / uang keluar (debit)
         if (FAILED_OR_OUTGOING_PATTERNS.any { it.containsMatchIn(sanitized) }) {
@@ -269,7 +285,7 @@ object ModularPaymentParser {
                 rawCombinedText = combined,
                 sanitizedText = buildCompactPaymentSummary(sanitized),
                 parsedAmount = 0L,
-                transactionRef = extractTransactionReference(sanitized),
+                transactionRef = reference,
                 parserName = parserName,
                 isSecurityAlert = false,
                 isEmpty = false,
@@ -280,9 +296,11 @@ object ModularPaymentParser {
         val amount = parser?.extractAmount(sanitized) ?: extractAmountDefault(sanitized)
         val hasIncomingIntent = INCOMING_CONFIRMATION_PATTERNS.any { it.containsMatchIn(sanitized) }
         val hasPromo = PROMO_PATTERNS.any { it.containsMatchIn(sanitized) }
+        val hasStrongIncoming = STRONG_INCOMING_PATTERNS.any { it.containsMatchIn(sanitized) }
 
         val category = when {
-            hasPromo && !hasIncomingIntent -> NotificationCategory.REGULAR_NOTIFICATION
+            // "cashback masuk Rp10.000" adalah promo, bukan pembayaran QRIS.
+            hasPromo && !hasStrongIncoming -> NotificationCategory.REGULAR_NOTIFICATION
             amount <= 0L || !hasIncomingIntent -> NotificationCategory.REGULAR_NOTIFICATION
             else -> NotificationCategory.PAYMENT_SUCCESS
         }
@@ -293,7 +311,7 @@ object ModularPaymentParser {
             rawCombinedText = combined,
             sanitizedText = buildCompactPaymentSummary(sanitized),
             parsedAmount = amount,
-            transactionRef = extractTransactionReference(sanitized),
+            transactionRef = reference,
             parserName = parserName,
             isSecurityAlert = false,
             isEmpty = false,
@@ -309,22 +327,33 @@ object ModularPaymentParser {
     }
 
     fun extractAmountDefault(text: String): Long {
+        // Satuan ribu/juta: "Rp1,5 juta", "sebesar 10 ribu".
+        for (m in UNIT_AMOUNT_PATTERN.findAll(text)) {
+            if (isBalancePreceded(text, m.range.first)) continue
+            val rawNumber = m.groupValues[1].ifBlank { m.groupValues[3] }
+            val unit = m.groupValues[2].ifBlank { m.groupValues[4] }.lowercase()
+            val base = rawNumber.replace(',', '.').toDoubleOrNull() ?: continue
+            val multiplier = if (unit == "juta" || unit == "jt") 1_000_000.0 else 1_000.0
+            val value = kotlin.math.round(base * multiplier).toLong()
+            if (value > 0L) return value
+        }
+
         val contextualMatches = CONTEXTUAL_AMOUNT_PATTERN.findAll(text).toList()
         for (m in contextualMatches) {
             val raw = m.groupValues[1].ifBlank { m.groupValues[2] }
+            val amountStart = (m.groups[1] ?: m.groups[2])?.range?.first ?: m.range.first
+            // "Pembayaran berhasil. Saldo Rp500.000": nominal saldo
+            // bukan nominal transaksi.
+            if (isBalancePreceded(text, amountStart)) continue
             val valNum = normalizeAmount(raw)
             if (valNum > 0L) return valNum
         }
 
         val currencyMatches = CURRENCY_PATTERN.findAll(text).toList()
-        var balanceCurrencyFallback = 0L
         for (m in currencyMatches) {
+            if (isBalancePreceded(text, m.range.first)) continue
             val valNum = normalizeAmount(m.groupValues[1])
-            if (valNum <= 0L) continue
-            if (!isBalancePreceded(text, m.range.first)) {
-                return valNum
-            }
-            if (balanceCurrencyFallback == 0L) balanceCurrencyFallback = valNum
+            if (valNum > 0L) return valNum
         }
 
         val groupedMatches = GROUPED_THOUSANDS_PATTERN.findAll(text).toList()
@@ -335,15 +364,46 @@ object ModularPaymentParser {
             }
         }
 
-        return balanceCurrencyFallback
+        // Nominal tidak terbaca (hanya saldo): jangan kirim saldo
+        // sebagai nominal pembayaran.
+        return 0L
     }
 
+    /**
+     * Normalisasi nominal Indonesia/internasional:
+     * "1.500.000" -> 1500000, "48.500,00" -> 48500,
+     * "125,450.00" -> 125450, "1.500,50" -> 1500 (sen dipotong,
+     * bukan dikali 100), "1500.50" -> 1500.
+     */
     fun normalizeAmount(raw: String?): Long {
         if (raw.isNullOrBlank()) return 0L
-        var clean = raw.trim().replace(" ", "").trimEnd('.', ',')
-        clean = clean.replace(Regex("""[.,]0{2}$"""), "")
-        clean = clean.replace(".", "").replace(",", "")
-        val parsed = clean.toLongOrNull() ?: 0L
+        val clean = raw.trim().replace(" ", "").trimEnd('.', ',')
+        if (clean.isEmpty()) return 0L
+
+        // Berkelompok ribuan, mungkin dengan desimal 2 digit di akhir.
+        if (Regex("""^\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?$""").matches(clean)) {
+            val withoutDecimal = clean.replace(Regex("""[.,]\d{2}$"""), "")
+            val digits = withoutDecimal.replace(".", "").replace(",", "")
+            // Hati-hati: "1.500" adalah ribuan, bukan desimal; pola di
+            // atas hanya memotong desimal bila ada kelompok ribuan
+            // lain sebelumnya atau desimalnya memang 2 digit.
+            val parsed = if (Regex("""^\d{1,3}[.,]\d{3}$""").matches(clean)) {
+                clean.replace(".", "").replace(",", "").toLongOrNull() ?: 0L
+            } else {
+                digits.toLongOrNull() ?: 0L
+            }
+            return if (parsed > 0L) parsed else 0L
+        }
+
+        // Desimal sen tanpa kelompok ribuan: "1500,50" / "1500.50".
+        val decimalMatch = Regex("""^(\d+)[.,]\d{1,2}$""").find(clean)
+        if (decimalMatch != null) {
+            val parsed = decimalMatch.groupValues[1].toLongOrNull() ?: 0L
+            return if (parsed > 0L) parsed else 0L
+        }
+
+        val digitsOnly = clean.replace(".", "").replace(",", "")
+        val parsed = digitsOnly.toLongOrNull() ?: 0L
         return if (parsed > 0L) parsed else 0L
     }
 }
@@ -392,15 +452,24 @@ object NotificationExtractor {
 
         val tickerText = notification.tickerText?.toString()?.trim() ?: ""
 
+        // RemoteViews aplikasi lain hanya sebagai fallback terakhir
+        // bila teks standar tidak memuat angka sama sekali; inflate
+        // view aplikasi lain untuk semua notifikasi tidak perlu.
+        val standardText = listOf(
+            title, titleBig, text, bigText, subText, summaryText, infoText, tickerText
+        ).joinToString(" ") + inboxLines.joinToString(" ") +
+            messagingMessages.joinToString(" ")
         val remoteViewTexts = mutableListOf<String>()
-        @Suppress("DEPRECATION")
-        extractRemoteViewSafe(context, pkg, notification.bigContentView, remoteViewTexts)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        if (standardText.none { it.isDigit() }) {
             @Suppress("DEPRECATION")
-            extractRemoteViewSafe(context, pkg, notification.headsUpContentView, remoteViewTexts)
+            extractRemoteViewSafe(context, pkg, notification.bigContentView, remoteViewTexts)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                @Suppress("DEPRECATION")
+                extractRemoteViewSafe(context, pkg, notification.headsUpContentView, remoteViewTexts)
+            }
+            @Suppress("DEPRECATION")
+            extractRemoteViewSafe(context, pkg, notification.contentView, remoteViewTexts)
         }
-        @Suppress("DEPRECATION")
-        extractRemoteViewSafe(context, pkg, notification.contentView, remoteViewTexts)
 
         val fields = RawNotificationFields(
             title = title,
@@ -431,13 +500,10 @@ object NotificationExtractor {
             if (parcelables != null) {
                 for (p in parcelables) {
                     val bundle = p as? Bundle ?: continue
+                    // Nama pengirim tidak ikut diambil: tidak
+                    // diperlukan untuk pencocokan pembayaran.
                     val msgText = bundle.getCharSequence("text")?.toString()?.trim() ?: ""
-                    var sender = bundle.getCharSequence("sender")?.toString()?.trim() ?: ""
-                    if (sender.isBlank() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        sender = extractSenderPersonName(bundle)
-                    }
-                    val entry = listOf(sender, msgText).filter { it.isNotBlank() }.joinToString(": ")
-                    if (entry.isNotBlank()) target.add(entry)
+                    if (msgText.isNotBlank()) target.add(msgText)
                 }
             }
         } catch (_: Exception) {}

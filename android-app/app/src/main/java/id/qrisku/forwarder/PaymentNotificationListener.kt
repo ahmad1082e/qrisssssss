@@ -16,19 +16,18 @@ import android.service.notification.StatusBarNotification
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /**
- * Layanan pemantau notifikasi mutasi QRIS menggunakan lifecycle resmi Android NotificationListenerService.
- * Dilengkapi diagnostik terstruktur, ekstraktor modular per-bank (BigText/Inbox/Messaging/RemoteViews),
- * filter privasi PCI-DSS, serta pengurasan antrean offline berbasis correlation ID.
+ * Layanan pemantau notifikasi mutasi QRIS menggunakan lifecycle resmi
+ * Android NotificationListenerService. Hanya aplikasi pilihan manual
+ * yang diproses; metadata aplikasi lain tidak dicatat. Pemrosesan
+ * berjalan di executor latar, bukan thread callback listener.
  */
 class PaymentNotificationListener : NotificationListenerService() {
 
-    private val recentSent = ConcurrentHashMap<String, Long>()
-    private val DEDUP_WINDOW_MS = 5_000L
+    private val processExecutor = Executors.newSingleThreadExecutor()
 
     private var screenReceiver: BroadcastReceiver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -68,6 +67,19 @@ class PaymentNotificationListener : NotificationListenerService() {
         log("SYSTEM: NotificationListenerService terhubung ke sistem Android")
         NotificationDeliveryManager.sendHeartbeat(applicationContext)
         thread { NotificationDeliveryManager.flushPendingQueue(applicationContext) }
+        // Pulihkan pembayaran yang notifikasinya masih tampil saat
+        // listener baru tersambung lagi (rebind/restart). Hanya
+        // aplikasi terpilih dan hanya 6 jam terakhir; dedupe
+        // deterministik mencegah pengiriman ganda.
+        try {
+            val cutoff = System.currentTimeMillis() - 6L * 60L * 60_000L
+            val active = activeNotifications ?: emptyArray()
+            for (sbn in active) {
+                if (sbn.postTime in cutoff..System.currentTimeMillis()) {
+                    onNotificationPosted(sbn)
+                }
+            }
+        } catch (_: Exception) {}
     }
 
     override fun onListenerDisconnected() {
@@ -100,6 +112,7 @@ class PaymentNotificationListener : NotificationListenerService() {
         mainHandler.removeCallbacks(heartbeatRunnable)
         unregisterScreenAndIdleReceiver()
         unregisterNetworkCallback()
+        processExecutor.shutdown()
     }
 
     private fun registerNetworkCallback() {
@@ -188,40 +201,70 @@ class PaymentNotificationListener : NotificationListenerService() {
             return
         }
 
-        // Abaikan notifikasi ongoing sistem OS murni agar tidak menjadi noise
+        // Ringkasan grup adalah agregat notifikasi anak yang juga
+        // diposting sendiri; memprosesnya berisiko dobel.
         val notif = sbn.notification
+        if (notif != null &&
+            (notif.flags and Notification.FLAG_GROUP_SUMMARY) != 0
+        ) {
+            return
+        }
         if (notif != null && (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0 &&
             (pkg == "android" || pkg == "com.android.systemui")
         ) {
             return
         }
 
-        val appName = WhitelistManager.resolveAppName(this, pkg)
-
-        // 1. Pastikan izin listener aktif secara resmi
-        if (!NotificationDiagnostics.isNotificationPermissionEnabled(this)) {
-            NotificationDiagnostics.recordFiltered(
-                applicationContext, pkg, appName,
-                NotificationDiagnostics.FilterReason.LISTENER_DISABLED,
-                "Izin akses notifikasi tidak aktif."
-            )
-            return
-        }
-
-        // 2. Hanya proses aplikasi yang dipilih manual oleh pengguna
+        // 1. Whitelist manual dicek PERTAMA, sebelum lookup
+        // PackageManager dan sebelum diagnostik apa pun. Aplikasi
+        // tidak terpilih tidak meninggalkan metadata tersimpan;
+        // hanya penghitung agregat di memori.
         if (!WhitelistManager.isPackageAllowed(this, pkg)) {
-            NotificationDiagnostics.recordFiltered(
-                applicationContext, pkg, appName,
-                NotificationDiagnostics.FilterReason.PACKAGE_NOT_ALLOWED,
-                "Package '$pkg' ($appName) belum dipilih untuk dipantau."
-            )
+            NotificationDiagnostics.recordUnselectedInMemory(pkg)
             return
         }
 
-        // Catat metrik notifikasi diterima dari aplikasi sumber yang diizinkan
+        // 2. Logout/revoke menghentikan penangkapan. Tanpa API key
+        // tidak ada pemilik antrean yang jelas, jadi tidak ditangkap.
+        if (!Prefs.isCaptureEnabled(this) || Prefs.getLicense(this).isBlank()) {
+            return
+        }
+
+        // 3. Kerja berat (ekstraksi, SQLite, jaringan) di executor
+        // latar berurutan, bukan main thread callback.
+        var wakeLock: PowerManager.WakeLock? = null
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            wakeLock = pm?.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK, "Falyzx::NotificationWakeLock"
+            )
+            wakeLock?.acquire(60_000L)
+        } catch (_: Exception) {}
+
+        try {
+            processExecutor.execute {
+                try {
+                    processNotification(sbn, pkg)
+                } catch (e: Exception) {
+                    log("ERROR $pkg | ${e.javaClass.simpleName}: ${e.message}")
+                } finally {
+                    try {
+                        if (wakeLock?.isHeld == true) wakeLock.release()
+                    } catch (_: Exception) {}
+                }
+            }
+        } catch (_: Exception) {
+            try {
+                if (wakeLock?.isHeld == true) wakeLock.release()
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun processNotification(sbn: StatusBarNotification, pkg: String) {
+        // Nama aplikasi hanya dicari untuk package terpilih.
+        val appName = WhitelistManager.resolveAppName(this, pkg)
         NotificationDiagnostics.recordReceived(applicationContext, pkg, appName)
 
-        // 3. Ekstrak metadata & klasifikasi kategori notifikasi (Sukses / Gagal / OTP / Biasa)
         val parsed = NotificationExtractor.extract(this, sbn)
         when (parsed.category) {
             NotificationCategory.EMPTY -> {
@@ -230,7 +273,6 @@ class PaymentNotificationListener : NotificationListenerService() {
                     NotificationDiagnostics.FilterReason.EMPTY_NOTIFICATION,
                     "Tidak ada teks yang terbaca (${parsed.metadataSummary})."
                 )
-                log("FILTER [EMPTY_NOTIFICATION] $pkg (${parsed.metadataSummary})")
                 return
             }
             NotificationCategory.OTP_OR_SECURITY -> {
@@ -248,7 +290,6 @@ class PaymentNotificationListener : NotificationListenerService() {
                     NotificationDiagnostics.FilterReason.FAILED_OR_OUTGOING,
                     "Transaksi gagal/dibatalkan/uang keluar diabaikan (${parsed.metadataSummary})."
                 )
-                log("FILTER [FAILED_OR_OUTGOING] $appName bukan pembayaran masuk sukses")
                 return
             }
             NotificationCategory.REGULAR_NOTIFICATION -> {
@@ -260,103 +301,81 @@ class PaymentNotificationListener : NotificationListenerService() {
                 return
             }
             NotificationCategory.PAYMENT_SUCCESS -> {
-                // Lanjut ke dedup & pengiriman otomatis ke backend
+                // Lanjut ke dedup & pengiriman
             }
         }
 
-        // 4. Deduplikasi event identik dalam jendela waktu 5 detik (in-memory cache + SQLite persisten)
-        val dedupKey = "$pkg|${parsed.parsedAmount}|${parsed.transactionRef}|${parsed.sanitizedText}"
-        val now = System.currentTimeMillis()
-        val lastSent = recentSent[dedupKey] ?: 0L
-        val isDuplicate = (now - lastSent < DEDUP_WINDOW_MS) || OfflineQueue.checkAndRecordDedup(
-            applicationContext,
-            dedupKey,
-            windowMs = DEDUP_WINDOW_MS
+        // Waktu pembayaran adalah waktu posting notifikasi, bukan
+        // waktu proses (penting saat listener tersambung lagi).
+        val postTime = if (sbn.postTime > 0L) sbn.postTime else System.currentTimeMillis()
+        val notificationKey = try {
+            sbn.key ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+
+        // Dedupe + idempotency deterministik dari isi event.
+        // Dengan referensi jendela 30 menit; tanpa referensi hanya
+        // notifikasi yang sama persis yang dianggap duplikat,
+        // sehingga pembayaran kembar sah tidak dibuang.
+        val dedupKey = EventIdentity.dedupKey(
+            pkg = pkg,
+            amount = parsed.parsedAmount,
+            reference = parsed.transactionRef,
+            sanitizedText = parsed.sanitizedText,
+            postTimeMs = postTime,
+            notificationKey = notificationKey
         )
-        if (isDuplicate) {
+        if (OfflineQueue.isDuplicateDedup(
+                applicationContext, dedupKey,
+                EventIdentity.dedupWindowMs(parsed.transactionRef)
+            )
+        ) {
             NotificationDiagnostics.recordFiltered(
                 applicationContext, pkg, appName,
                 NotificationDiagnostics.FilterReason.DUPLICATE_NOTIFICATION,
-                "Duplikasi notifikasi pembayaran dalam 5 detik (${parsed.metadataSummary})."
+                "Notifikasi pembayaran yang sama sudah diproses (${parsed.metadataSummary})."
             )
             return
         }
-        recentSent[dedupKey] = now
-        recentSent.entries.removeAll { now - it.value > 30_000L }
 
-        // 5. Periksa ketersediaan API Key (tetap tahan ke OfflineQueue karena sudah terkonfirmasi pembayaran masuk)
-        val correlationId = "corr_" + UUID.randomUUID().toString()
-        val idempotencyKey = "idemp_" + UUID.randomUUID().toString()
         val license = Prefs.getLicense(this)
-        if (license.isBlank()) {
-            NotificationDiagnostics.recordFiltered(
-                applicationContext, pkg, appName,
-                NotificationDiagnostics.FilterReason.API_KEY_MISSING,
-                "API Key kosong; transaksi ditahan sementara di antrean offline."
-            )
-            OfflineQueue.enqueue(
-                context = applicationContext,
-                license = "",
-                pkg = pkg,
-                payload = parsed.sanitizedText,
-                idempotencyKey = idempotencyKey,
-                correlationId = correlationId,
-                lastError = NotificationDiagnostics.FilterReason.API_KEY_MISSING,
-                status = "QUEUED"
-            )
-            log("FILTER [API_KEY_MISSING] $pkg | ${parsed.metadataSummary}")
-            return
+        val ownerIdentity = Prefs.getMerchantId(this)
+            .ifBlank { QueueIdentity.keyHash(license) }
+        val idempotencyKey = EventIdentity.idempotencyKey(
+            ownerIdentity = ownerIdentity,
+            pkg = pkg,
+            amount = parsed.parsedAmount,
+            reference = parsed.transactionRef,
+            sanitizedText = parsed.sanitizedText,
+            postTimeMs = postTime,
+            notificationKey = notificationKey
+        )
+        val correlationId = "corr_" +
+            QueueIdentity.sha256Hex(idempotencyKey).take(16)
+
+        val res = NotificationDeliveryManager.deliverNotificationWithRetries(
+            context = applicationContext,
+            pkg = pkg,
+            appName = appName,
+            sanitizedPayload = parsed.sanitizedText,
+            extractedAmount = parsed.parsedAmount,
+            transactionRef = parsed.transactionRef,
+            correlationId = correlationId,
+            idempotencyKey = idempotencyKey,
+            timestampMs = postTime
+        )
+        log("${res.httpCode} [${res.status}] $appName | corr:$correlationId | ${res.message.take(80)}")
+
+        // Dedupe dicatat hanya setelah event aman: tersimpan di
+        // server, terantre, atau masuk dead-letter. Bila antrean
+        // gagal disimpan, posting ulang masih bisa diproses.
+        if (res.saved || res.status == "QUEUED" || res.isPermanentBadRequest) {
+            OfflineQueue.recordDedup(applicationContext, dedupKey)
         }
 
-        // 6. Kunci WakeLock sementara dan kirim otomatis dengan data terstruktur
-        var wakeLock: PowerManager.WakeLock? = null
-        try {
-            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Falyzx::NotificationWakeLock")
-            wakeLock?.acquire(30_000L)
-        } catch (_: Exception) {}
-
-        thread {
-            try {
-                val res = NotificationDeliveryManager.deliverNotificationWithRetries(
-                    context = applicationContext,
-                    pkg = pkg,
-                    appName = appName,
-                    sanitizedPayload = parsed.sanitizedText,
-                    extractedAmount = parsed.parsedAmount,
-                    transactionRef = parsed.transactionRef,
-                    correlationId = correlationId,
-                    idempotencyKey = idempotencyKey,
-                    timestampMs = now
-                )
-                log("${res.httpCode} [${res.status}] $appName | corr:$correlationId | ${res.message.take(80)}")
-
-                if (res.saved) {
-                    NotificationDeliveryManager.flushPendingQueue(applicationContext)
-                }
-            } catch (e: Exception) {
-                OfflineQueue.enqueue(
-                    context = applicationContext,
-                    license = license,
-                    pkg = pkg,
-                    payload = parsed.sanitizedText,
-                    idempotencyKey = idempotencyKey,
-                    correlationId = correlationId,
-                    lastError = e.message ?: "Error",
-                    status = "QUEUED"
-                )
-                NotificationDiagnostics.recordFailed(
-                    applicationContext, pkg, appName,
-                    NotificationDiagnostics.FilterReason.DELIVERY_FAILED,
-                    correlationId,
-                    e.message ?: "Delivery thread exception"
-                )
-                log("ERROR $pkg | corr:$correlationId | ${e.message}")
-            } finally {
-                try {
-                    if (wakeLock?.isHeld == true) wakeLock.release()
-                } catch (_: Exception) {}
-            }
+        if (res.saved) {
+            NotificationDeliveryManager.flushPendingQueue(applicationContext)
         }
     }
 
