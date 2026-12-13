@@ -72,10 +72,13 @@ data class DiagnosticEventItem(
  * Model ringkasan performa finansial dan sinkronisasi hari ini.
  */
 data class TodayMetricsBreakdown(
+    /** Jumlah transaksi MATCHED (lunas) hari ini. */
     val totalToday: Int,
     val successToday: Int,
     val pendingCount: Int,
-    val failedToday: Int
+    val failedToday: Int,
+    /** Total nominal MATCHED hari ini; status lain tidak dihitung. */
+    val matchedAmountToday: Long = 0L
 )
 
 class OfflineQueueHelper(context: Context) :
@@ -768,15 +771,18 @@ object OfflineQueue {
         var totalToday = 0
         var successToday = 0
         var failedToday = 0
+        var matchedAmountToday = 0L
 
         try {
             val db = getDb(context)
+            // Status dicocokkan eksak: LIKE '%MATCHED%' ikut menghitung
+            // UNMATCHED sebagai sukses. Total hari ini hanya MATCHED.
             val cursor = db.rawQuery(
                 """
-                SELECT 
-                    COUNT(*),
-                    SUM(CASE WHEN status LIKE '%MATCHED%' OR status LIKE '%SUCCESS%' OR status LIKE '%EVENT_RECEIVED%' THEN 1 ELSE 0 END),
-                    SUM(CASE WHEN status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%' THEN 1 ELSE 0 END)
+                SELECT
+                    SUM(CASE WHEN status IN ('MATCHED', 'LUNAS') THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN status IN ('MATCHED', 'LUNAS') THEN amount ELSE 0 END),
+                    SUM(CASE WHEN status IN ('UNMATCHED', 'DELIVERY_FAILED', 'FAILED_PERMANENT', 'DECRYPT_FAILED', 'ERROR', 'IGNORED') THEN 1 ELSE 0 END)
                 FROM notification_history
                 WHERE timestamp >= ?
                 """.trimIndent(),
@@ -785,23 +791,19 @@ object OfflineQueue {
             cursor.use { c ->
                 if (c.moveToFirst()) {
                     totalToday = c.getInt(0)
-                    successToday = c.getInt(1)
+                    successToday = totalToday
+                    matchedAmountToday = c.getLong(1)
                     failedToday = c.getInt(2)
                 }
             }
         } catch (_: Exception) {}
 
-        val prefsToday = Prefs.getProcessedCountToday(context)
-        if (totalToday < prefsToday) {
-            totalToday = prefsToday
-            if (successToday == 0) successToday = prefsToday
-        }
-
         return TodayMetricsBreakdown(
             totalToday = totalToday,
             successToday = successToday,
             pendingCount = pending,
-            failedToday = failedToday
+            failedToday = failedToday,
+            matchedAmountToday = matchedAmountToday
         )
     }
 
@@ -820,20 +822,21 @@ object OfflineQueue {
             val trimmedQuery = query.trim()
 
             when (statusFilter.uppercase()) {
+                // Eksak, bukan LIKE: '%MATCHED%' ikut memuat UNMATCHED.
                 "SUCCESS", "MATCHED" -> {
-                    whereClauses.add("(status LIKE '%MATCHED%' OR status LIKE '%LUNAS%' OR status LIKE '%SUCCESS%' OR status LIKE '%EVENT_RECEIVED%' OR status LIKE '%DELIVERED%')")
+                    whereClauses.add("status IN ('MATCHED', 'LUNAS', 'SUCCESS', 'EVENT_RECEIVED', 'DELIVERED')")
                 }
                 "QUEUED", "PENDING" -> {
-                    whereClauses.add("(status LIKE '%QUEUED%' OR status LIKE '%PENDING%' OR status LIKE '%SENDING%' OR status LIKE '%NEEDS%' OR status LIKE '%REVIEW%')")
+                    whereClauses.add("status IN ('QUEUED', 'PENDING', 'SENDING', 'NEEDS_VERIFICATION', 'NEEDS_REVIEW')")
                 }
                 "ERROR", "FAILED", "IGNORED" -> {
-                    whereClauses.add("(status LIKE '%ERROR%' OR status LIKE '%FAIL%' OR status LIKE '%DELIVERY_FAILED%' OR status LIKE '%UNMATCHED%' OR status LIKE '%IGNORED%')")
+                    whereClauses.add("status IN ('ERROR', 'FAILED', 'DELIVERY_FAILED', 'FAILED_PERMANENT', 'DECRYPT_FAILED', 'UNMATCHED', 'IGNORED')")
                 }
                 "UNMATCHED" -> {
-                    whereClauses.add("status LIKE '%UNMATCHED%'")
+                    whereClauses.add("status = 'UNMATCHED'")
                 }
                 "NEEDS_VERIFICATION", "REVIEW" -> {
-                    whereClauses.add("(status LIKE '%NEEDS%' OR status LIKE '%REVIEW%')")
+                    whereClauses.add("status IN ('NEEDS_VERIFICATION', 'NEEDS_REVIEW')")
                 }
             }
 

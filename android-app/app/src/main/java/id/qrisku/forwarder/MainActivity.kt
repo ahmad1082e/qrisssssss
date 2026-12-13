@@ -403,7 +403,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             }
         }
 
-        btnQuickTest.setOnClickListener { sendTestNotification() }
+        btnQuickTest.setOnClickListener { showQueueAttentionDialog() }
 
         btnQuickPing.setOnClickListener {
             btnQuickPing.isEnabled = false
@@ -451,22 +451,12 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         dbExecutor.execute {
             val snap = NotificationDiagnostics.getSnapshot(applicationContext)
             val metrics = OfflineQueue.getTodayMetricsBreakdown(applicationContext)
-            val history = OfflineQueue.getNotificationHistory(applicationContext, limit = 500)
-            val startOfToday = java.util.Calendar.getInstance().apply {
-                set(java.util.Calendar.HOUR_OF_DAY, 0)
-                set(java.util.Calendar.MINUTE, 0)
-                set(java.util.Calendar.SECOND, 0)
-                set(java.util.Calendar.MILLISECOND, 0)
-            }.timeInMillis
-            val todayAmount = history
-                .filter { it.timestamp >= startOfToday && it.amount > 0L }
-                .sumOf { it.amount }
-
+            val history = OfflineQueue.getNotificationHistory(applicationContext, limit = 4)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 renderHomeStatus(snap)
-                renderHomeToday(todayAmount, metrics.totalToday, metrics.pendingCount)
-                renderRecentActivity(history.take(4))
+                renderHomeToday(metrics.matchedAmountToday, metrics.totalToday, metrics.pendingCount)
+                renderRecentActivity(history)
             }
         }
     }
@@ -1312,40 +1302,29 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
-    // ──────────────── TEST NOTIFIKASI SERVER ────────────────
+    // ──────────────── ANTREAN BELUM TERKIRIM ────────────────
 
-    private fun sendTestNotification() {
-        val license = Prefs.getLicense(this)
-        val base = NotificationDeliveryManager.normalizeBaseUrl(Prefs.getBaseUrl(this))
-        if (license.isBlank() || base.isBlank()) {
-            toast(getString(R.string.toast_test_missing))
-            return
-        }
-
-        btnQuickTest.isEnabled = false
-        val dummyText = "Pembayaran QRIS sebesar Rp 2.500 berhasil diterima dari TEST MERCHANT FALYZX"
-        val idempotency = "test_idemp_" + UUID.randomUUID().toString()
-        val correlationId = "test_corr_" + UUID.randomUUID().toString()
-
-        thread {
-            val res = NotificationDeliveryManager.deliverNotificationWithRetries(
-                context = applicationContext,
-                pkg = "id.dana.test",
-                appName = "DANA (Uji Transaksi)",
-                sanitizedPayload = dummyText,
-                extractedAmount = 2500L,
-                correlationId = correlationId,
-                idempotencyKey = idempotency
-            )
-
-            val msg = getString(R.string.toast_test_result, res.httpCode, res.status)
-            val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            Prefs.appendLog(applicationContext, "[$time] $msg | ${res.message}")
-
+    /**
+     * Tombol uji transaksi dummy ke server produksi dihapus: event
+     * buatan bisa cocok dengan invoice aktif dan menandainya lunas.
+     * Cek koneksi cukup lewat ping/heartbeat (source PING/HEARTBEAT
+     * tidak pernah masuk pencocokan pembayaran di server). Tombol ini
+     * sekarang membuka daftar antrean yang belum terkirim.
+     */
+    private fun showQueueAttentionDialog() {
+        if (dbExecutor.isShutdown) return
+        dbExecutor.execute {
+            val count = OfflineQueue.count(applicationContext)
             runOnUiThread {
-                btnQuickTest.isEnabled = true
-                refreshAllData()
-                toast(msg)
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.queue_attention_title)
+                    .setMessage(
+                        if (count == 0) getString(R.string.toast_queue_clean)
+                        else getString(R.string.queue_attention_count, count)
+                    )
+                    .setPositiveButton(R.string.action_close, null)
+                    .show()
             }
         }
     }

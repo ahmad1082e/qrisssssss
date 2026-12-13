@@ -278,7 +278,7 @@
     <string name="main_kelola_daftar_aplikasi_bank_dan_e_wallet_yang_mutasi">Pilih sendiri aplikasi yang notifikasinya dipantau. Tidak ada aplikasi yang terpilih otomatis.</string>
     <string name="main_keluar_akun">Keluar Akun</string>
     <string name="main_kesiapan_layanan">Kesiapan Layanan</string>
-    <string name="main_kirim_uji_transaksi">Kirim Uji Transaksi</string>
+    <string name="main_kirim_uji_transaksi">Antrean belum terkirim</string>
     <string name="main_koneksi_gateway">Koneksi Gateway</string>
     <string name="main_konfigurasi_server_gateway_api_key_monitoring_dan_pr">Konfigurasi server gateway, API Key, monitoring, dan preferensi aplikasi.</string>
     <string name="main_kunci_autentikasi_perangkat_terenkripsi_aman_di_andr">Kunci autentikasi perangkat terenkripsi aman di Android Keystore.</string>
@@ -377,8 +377,8 @@
     <string name="toast_screen_on">Layar akan tetap menyala.</string>
     <string name="toast_server_url_invalid">Alamat server harus memakai HTTPS yang benar.</string>
     <string name="toast_server_url_saved">Alamat server disimpan.</string>
-    <string name="toast_test_missing">API key atau alamat server belum diisi.</string>
-    <string name="toast_test_result">Uji server: HTTP %1$d (%2$s)</string>
+    <string name="queue_attention_title">Antrean belum terkirim</string>
+    <string name="queue_attention_count">%1$d transaksi belum terkirim ke server.</string>
     <string name="toast_welcome">Berhasil masuk. Selamat datang.</string>
     <string name="update_changelog_default">Perbaikan kestabilan pengiriman QRIS dan diagnostik.</string>
     <string name="update_check_failed">Pembaruan belum bisa diperiksa: %1$s</string>

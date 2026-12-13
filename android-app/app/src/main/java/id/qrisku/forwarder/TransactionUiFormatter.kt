@@ -30,52 +30,74 @@ object TransactionUiFormatter {
         val category: StatusCategory
     )
 
+    enum class StatusKind {
+        PAID, SENT, WAITING_REVIEW, WAITING_QUEUE, UNMATCHED, FAILED, UNKNOWN
+    }
+
+    /**
+     * Cocokkan status secara eksak. "UNMATCHED" mengandung "MATCHED",
+     * jadi pencarian substring membuat pembayaran tidak cocok tampil
+     * Lunas. Fungsi murni ini diuji unit test tanpa Context.
+     */
+    fun resolveStatusKind(rawStatus: String): StatusKind {
+        return when (rawStatus.trim().uppercase(Locale.ROOT)) {
+            "MATCHED", "LUNAS", "PAID", "SETTLED" -> StatusKind.PAID
+            "EVENT_RECEIVED", "SUCCESS", "DELIVERED", "SENT" -> StatusKind.SENT
+            "NEEDS_VERIFICATION", "NEEDS_REVIEW", "REVIEW", "VERIFICATION" ->
+                StatusKind.WAITING_REVIEW
+            "QUEUED", "PENDING", "SENDING" -> StatusKind.WAITING_QUEUE
+            "UNMATCHED" -> StatusKind.UNMATCHED
+            "DELIVERY_FAILED", "FAILED", "FAILED_PERMANENT", "DECRYPT_FAILED",
+            "ERROR", "IGNORED", "DEVICE_REVOKED" -> StatusKind.FAILED
+            else -> StatusKind.UNKNOWN
+        }
+    }
+
     fun resolveStatus(context: Context, rawStatus: String): StatusPresentation {
-        val norm = rawStatus.trim().uppercase(Locale.ROOT)
-        return when {
-            norm.contains("MATCHED") || norm.contains("LUNAS") -> StatusPresentation(
+        return when (resolveStatusKind(rawStatus)) {
+            StatusKind.PAID -> StatusPresentation(
                 badgeLabel = context.getString(R.string.status_paid),
                 detailLabel = context.getString(R.string.detail_paid),
                 backgroundRes = R.drawable.bg_pill_connected,
                 textColorRes = R.color.color_emerald_text,
                 category = StatusCategory.SUCCESS
             )
-            norm.contains("EVENT_RECEIVED") || norm.contains("SUCCESS") || norm.contains("DELIVERED") -> StatusPresentation(
+            StatusKind.SENT -> StatusPresentation(
                 badgeLabel = context.getString(R.string.status_sent),
                 detailLabel = context.getString(R.string.detail_sent),
                 backgroundRes = R.drawable.bg_pill_neutral,
                 textColorRes = R.color.color_blue_text,
                 category = StatusCategory.SUCCESS
             )
-            norm.contains("VERIFICATION") || norm.contains("REVIEW") -> StatusPresentation(
+            StatusKind.WAITING_REVIEW -> StatusPresentation(
                 badgeLabel = context.getString(R.string.status_waiting),
                 detailLabel = context.getString(R.string.detail_waiting_review),
                 backgroundRes = R.drawable.bg_pill_pending,
                 textColorRes = R.color.color_amber_text,
                 category = StatusCategory.PENDING
             )
-            norm.contains("QUEUED") || norm.contains("PENDING") || norm.contains("SENDING") -> StatusPresentation(
+            StatusKind.WAITING_QUEUE -> StatusPresentation(
                 badgeLabel = context.getString(R.string.status_waiting),
                 detailLabel = context.getString(R.string.detail_waiting_queue),
                 backgroundRes = R.drawable.bg_pill_pending,
                 textColorRes = R.color.color_amber_text,
                 category = StatusCategory.PENDING
             )
-            norm.contains("UNMATCHED") -> StatusPresentation(
+            StatusKind.UNMATCHED -> StatusPresentation(
                 badgeLabel = context.getString(R.string.status_failed),
                 detailLabel = context.getString(R.string.detail_failed_unmatched),
                 backgroundRes = R.drawable.bg_pill_disconnected,
                 textColorRes = R.color.color_rose_text,
                 category = StatusCategory.FAILED
             )
-            norm.contains("ERROR") || norm.contains("FAIL") || norm.contains("IGNORED") -> StatusPresentation(
+            StatusKind.FAILED -> StatusPresentation(
                 badgeLabel = context.getString(R.string.status_failed),
                 detailLabel = context.getString(R.string.detail_failed_send),
                 backgroundRes = R.drawable.bg_pill_disconnected,
                 textColorRes = R.color.color_rose_text,
                 category = StatusCategory.FAILED
             )
-            else -> StatusPresentation(
+            StatusKind.UNKNOWN -> StatusPresentation(
                 badgeLabel = context.getString(R.string.status_waiting),
                 detailLabel = context.getString(
                     R.string.detail_waiting_unknown,
