@@ -363,7 +363,10 @@ if data.get("success"):
               </Link>
             </Button>
             <span className="text-xs text-muted-foreground">
-              Format key: <code className="font-mono text-[11px] text-foreground font-semibold">csk_live_...</code>
+              Format key: <code className="font-mono text-[11px] text-foreground font-semibold">csk_live_...</code>{" "}
+              untuk produksi, <code className="font-mono text-[11px] text-foreground font-semibold">csk_test_...</code>{" "}
+              untuk sandbox. Key penuh hanya tampil sekali saat dibuat; sesudahnya
+              dashboard hanya menampilkan awalan (prefix) key kamu.
             </span>
           </div>
         </section>
@@ -376,6 +379,7 @@ if data.get("success"):
             <code className="font-mono text-xs text-foreground font-semibold">Authorization: Bearer &lt;API_KEY&gt;</code>{" "}
             atau{" "}
             <code className="font-mono text-xs text-foreground font-semibold">X-License-Key</code>{" "}
+            , <code className="font-mono text-xs text-foreground font-semibold">X-Api-Key</code>{" "}
             (<strong className="text-foreground">Wajib via HTTP Header</strong> agar API key tidak tercatat pada URL access log/proxy). API key bersifat rahasia — jangan pernah menaruhnya di kode frontend publik (HTML/JavaScript browser).
           </p>
 
@@ -416,7 +420,11 @@ if data.get("success"):
             </div>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Mengembalikan saldo terkini akun FALYZX GATEWAY kamu dalam format JSON. Gunakan untuk memantau saldo secara real-time dari sistem kamu sendiri.
+              Mengembalikan total nominal tagihan kamu yang tercatat lunas
+              (jumlah <code className="font-mono text-xs font-semibold text-foreground">amount_final</code> tagihan
+              berstatus PAID) dalam format JSON. Ini bukan saldo dompet dan bukan
+              dana yang ditahan FALYZX — uang pembayaran masuk ke penyedia QRIS kamu.
+              Dengan API key sandbox, yang dihitung hanya tagihan sandbox.
             </p>
 
             {/* Request block with multi-lang tabs */}
@@ -458,11 +466,12 @@ if data.get("success"):
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Contoh Response (HTTP 200 OK)
                 </span>
-                <CopyButton text={`{ "balance": 150000 }`} />
+                <CopyButton text={`{ "balance": 150000, "environment": "live" }`} />
               </div>
               <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
-  "balance": 150000
+  "balance": 150000,
+  "environment": "live"
 }`}
               </pre>
             </div>
@@ -489,7 +498,12 @@ if data.get("success"):
             </div>
 
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Membuat invoice deposit QRIS baru. Parameter <code className="font-mono text-xs font-semibold text-foreground">amount</code> adalah nominal deposit (bilangan bulat Rupiah, Rp 1.000 – Rp 2.000.000). Setelah pelanggan kamu membayar QRIS, saldo otomatis masuk ke akun kamu.
+              Membuat tagihan QRIS baru. Parameter <code className="font-mono text-xs font-semibold text-foreground">amount</code> adalah
+              nominal tagihan (bilangan bulat Rupiah, Rp 100 – Rp 500.000.000).
+              Field opsional: <code className="font-mono text-xs font-semibold text-foreground">description</code> (maks
+              160 karakter), <code className="font-mono text-xs font-semibold text-foreground">customer_name</code> (maks
+              80), dan <code className="font-mono text-xs font-semibold text-foreground">external_id</code> (maks 80)
+              untuk nomor order dari sistem kamu. Response memakai status HTTP 201.
             </p>
 
             {/* Request tabs */}
@@ -529,30 +543,38 @@ if data.get("success"):
             <div className="mt-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Contoh Response (HTTP 200 / 201)
+                  Contoh Response (HTTP 201)
                 </span>
                 <CopyButton text={`{
-  "success": true,
-  "invoice_id": "INV64c8d9e",
-  "amount": 50000,
-  "fee": 482,
-  "total": 50482,
-  "qris_image": "${origin}/pay/INV64c8d9e",
-  "pay_url": "${origin}/pay/INV64c8d9e",
-  "expired_at": "2026-09-24T20:35:00+07:00"
+  "invoice_ref": "INV64c8d9e",
+  "amount": 50482,
+  "amount_base": 50000,
+  "unique_code": 482,
+  "qr_payload": "00020101021226670018ID.CO.QRIS.WWW...",
+  "status": "PENDING",
+  "environment": "live",
+  "expires_at": "2026-09-24T13:35:00.000Z",
+  "pay_url": "${origin}/pay/INV64c8d9e"
 }`} />
               </div>
               <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
-  "success": true,
-  "invoice_id": "INV64c8d9e",
-  "amount": 50000,
-  "fee": 482,
-  "total": 50482,
-  "qris_image": "${origin}/pay/INV64c8d9e",
-  "pay_url": "${origin}/pay/INV64c8d9e",
-  "expired_at": "2026-09-24T20:35:00+07:00"
+  "invoice_ref": "INV64c8d9e",
+  "amount": 50482,
+  "amount_base": 50000,
+  "unique_code": 482,
+  "qr_payload": "00020101021226670018ID.CO.QRIS.WWW...",
+  "status": "PENDING",
+  "environment": "live",
+  "expires_at": "2026-09-24T13:35:00.000Z",
+  "pay_url": "${origin}/pay/INV64c8d9e"
 }`}
+              <p className="mt-2 text-xs text-muted-foreground">
+                <code className="font-mono">amount</code> adalah nominal akhir yang harus
+                dibayar pelanggan (sudah termasuk kode unik bila aktif). Render{" "}
+                <code className="font-mono">qr_payload</code> menjadi gambar QR di sistem
+                kamu, atau arahkan pelanggan ke <code className="font-mono">pay_url</code>.
+              </p>
               </pre>
             </div>
           </article>
@@ -622,28 +644,48 @@ if data.get("success"):
                 </span>
                 <CopyButton text={`{
   "invoice_id": "INV64c8d9e",
+  "invoice_ref": "INV64c8d9e",
+  "external_id": "ORDER-1001",
   "amount": 50000,
   "fee": 482,
   "total": 50482,
   "status": "paid",
+  "paid_at": "2026-09-24T13:32:00.000Z",
   "paid_via": "BCA QRIS",
+  "environment": "live",
   "qris_image": "${origin}/pay/INV64c8d9e",
-  "expired_at": "2026-09-24T20:35:00+07:00",
-  "created_at": "2026-09-24T20:30:00+07:00"
+  "pay_url": "${origin}/pay/INV64c8d9e",
+  "expired_at": "2026-09-24T13:35:00.000Z",
+  "created_at": "2026-09-24T13:30:00.000Z"
 }`} />
               </div>
               <pre className="overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
 {`{
   "invoice_id": "INV64c8d9e",
+  "invoice_ref": "INV64c8d9e",
+  "external_id": "ORDER-1001",
   "amount": 50000,
   "fee": 482,
   "total": 50482,
   "status": "paid",
+  "paid_at": "2026-09-24T13:32:00.000Z",
   "paid_via": "BCA QRIS",
+  "environment": "live",
   "qris_image": "${origin}/pay/INV64c8d9e",
-  "expired_at": "2026-09-24T20:35:00+07:00",
-  "created_at": "2026-09-24T20:30:00+07:00"
+  "pay_url": "${origin}/pay/INV64c8d9e",
+  "expired_at": "2026-09-24T13:35:00.000Z",
+  "created_at": "2026-09-24T13:30:00.000Z"
 }`}
+              <p className="mt-2 text-xs text-muted-foreground">
+                Di response ini <code className="font-mono">amount</code> adalah nominal
+                dasar, <code className="font-mono">fee</code> kode unik, dan{" "}
+                <code className="font-mono">total</code> nominal akhir.{" "}
+                <code className="font-mono">qris_image</code> dan{" "}
+                <code className="font-mono">pay_url</code> sama-sama alamat halaman bayar,
+                bukan berkas gambar. Parameter query{" "}
+                <code className="font-mono">invoice_ref</code> juga diterima selain{" "}
+                <code className="font-mono">invoice_id</code>.
+              </p>
               </pre>
             </div>
           </article>
@@ -715,6 +757,7 @@ if data.get("success"):
   "success": true,
   "message": "Invoice berhasil dibatalkan.",
   "invoice_id": "INV64c8d9e",
+  "invoice_ref": "INV64c8d9e",
   "status": "cancelled"
 }`} />
               </div>
@@ -723,6 +766,7 @@ if data.get("success"):
   "success": true,
   "message": "Invoice berhasil dibatalkan.",
   "invoice_id": "INV64c8d9e",
+  "invoice_ref": "INV64c8d9e",
   "status": "cancelled"
 }`}
               </pre>
@@ -755,7 +799,7 @@ if data.get("success"):
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">POST /api/public/invoices</td>
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-primary-strong">amount</td>
-                  <td className="px-4 py-3 text-xs sm:text-sm">Nominal deposit dalam Rupiah, bilangan bulat (wajib di body JSON)</td>
+                  <td className="px-4 py-3 text-xs sm:text-sm">Nominal tagihan dalam Rupiah, bilangan bulat Rp 100–Rp 500.000.000 (wajib di body JSON). Opsional: description, customer_name, external_id</td>
                 </tr>
                 <tr className="text-muted-foreground hover:bg-muted/30 transition">
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-foreground">GET /api/public/invoices</td>
@@ -776,7 +820,7 @@ if data.get("success"):
         <section className="mt-12">
           <h2 className="text-lg font-bold text-foreground">Format Error</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Kesalahan dikembalikan sebagai JSON dengan field <code className="font-mono text-xs text-foreground font-semibold">error</code> beserta kode HTTP yang sesuai (401 API key salah, 403 akun diblokir, 404 invoice tidak ditemukan, 429 terlalu banyak permintaan).
+            Kesalahan dikembalikan sebagai JSON dengan field <code className="font-mono text-xs text-foreground font-semibold">error</code> beserta kode HTTP yang sesuai (400 parameter tidak valid, 401 API key salah, 404 invoice tidak ditemukan, 405 metode tidak diizinkan, 429 terlalu banyak permintaan, 500 kesalahan server).
           </p>
 
           <pre className="mt-3 overflow-x-auto rounded-md border border-border bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground">
@@ -789,7 +833,7 @@ if data.get("success"):
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { code: "401", title: "API key salah / tidak valid", color: "text-warning border-warning/30 bg-warning/5" },
-              { code: "403", title: "Akun diblokir / terlarang", color: "text-destructive border-destructive/30 bg-destructive/5" },
+              { code: "400", title: "Parameter tidak valid", color: "text-destructive border-destructive/30 bg-destructive/5" },
               { code: "404", title: "Invoice tidak ditemukan", color: "text-muted-foreground border-border bg-muted/40" },
               { code: "429", title: "Terlalu banyak permintaan", color: "text-warning border-warning/30 bg-warning/5" },
             ].map((err) => (
@@ -812,20 +856,29 @@ if data.get("success"):
             <li className="flex items-start gap-3">
               <Clock className="size-5 shrink-0 text-warning mt-1" />
               <span>
-                Invoice QRIS berlaku <strong className="text-foreground">5 menit</strong> sejak dibuat. Jika tidak dibayar dalam batas waktu, status otomatis berubah menjadi{" "}
+                Masa berlaku tagihan mengikuti pengaturan QRIS toko kamu
+                (antara 3 sampai 720 menit; lihat <code className="font-mono text-xs">expires_at</code> di
+                response). Jika tidak dibayar dalam batas waktu, status otomatis berubah menjadi{" "}
                 <code className="font-mono text-xs text-foreground bg-muted px-2 py-1 rounded border border-border">expired</code> — buat invoice baru.
               </span>
             </li>
             <li className="flex items-start gap-3">
               <QrCode className="size-5 shrink-0 text-warning mt-1" />
               <span>
-                Tampilkan <code className="font-mono text-xs text-foreground bg-muted px-2 py-1 rounded border border-border">qris_image</code> sebagai gambar QR kepada pelanggan kamu (endpoint publik, tanpa perlu sesi login). Pelanggan tinggal scan dan bayar seperti QRIS biasa melalui BCA, GoPay, DANA, ShopeePay, OVO, atau m-Banking apa pun.
+                Arahkan pelanggan ke <code className="font-mono text-xs text-foreground bg-muted px-2 py-1 rounded border border-border">pay_url</code>,
+                atau render <code className="font-mono text-xs text-foreground bg-muted px-2 py-1 rounded border border-border">qr_payload</code> menjadi
+                gambar QR di sistem kamu sendiri. Pelanggan tinggal scan dan bayar seperti QRIS biasa melalui BCA, GoPay, DANA, ShopeePay, OVO, atau m-Banking apa pun.
               </span>
             </li>
             <li className="flex items-start gap-3">
               <ShieldCheck className="size-5 shrink-0 text-warning mt-1" />
               <span>
-                Rate limit: <strong className="text-foreground">60 request/menit</strong> per API key. Simpan API key hanya di server backend kamu, jangan di kode frontend.
+                Rate limit: <strong className="text-foreground">60 request/menit</strong> per API key
+                live dan <strong className="text-foreground">120 request/menit</strong> per API key
+                sandbox, ditambah batas per IP (90/menit untuk POST, 120/menit untuk GET).
+                Response menyertakan header <code className="font-mono text-xs">X-RateLimit-Limit</code>,{" "}
+                <code className="font-mono text-xs">X-RateLimit-Remaining</code>, dan{" "}
+                <code className="font-mono text-xs">X-RateLimit-Reset</code>. Simpan API key hanya di server backend kamu, jangan di kode frontend.
               </span>
             </li>
           </ul>
@@ -838,7 +891,12 @@ if data.get("success"):
             <h2 className="text-lg font-bold text-foreground">Webhook saat tagihan lunas (HMAC-SHA256)</h2>
           </div>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Alih-alih polling <code className="font-mono text-xs">/api/invoice/status</code> secara periodik, FALYZX mengirim HTTP POST ke URL webhook kamu saat pembayaran terverifikasi lunas.
+            Alih-alih polling <code className="font-mono text-xs">GET /api/public/invoices?invoice_ref=...</code> secara
+            periodik, FALYZX mengirim HTTP POST ke URL webhook kamu saat pembayaran
+            terverifikasi lunas (event <code className="font-mono text-xs">invoice.paid</code>;
+            perubahan status lain memakai <code className="font-mono text-xs">invoice.updated</code>).
+            Pengiriman dicoba sampai 3 kali langsung, lalu masuk antrean kirim ulang
+            berkala bila masih gagal. Balas dengan status HTTP 2xx agar tercatat berhasil.
           </p>
 
           <div className="rounded-md border border-border bg-muted/30 p-4 space-y-2 text-xs">
@@ -846,7 +904,7 @@ if data.get("success"):
             <ul className="list-disc pl-4 space-y-1 text-muted-foreground font-mono">
               <li><strong className="text-foreground">x-signature</strong>: sha256=&lt;hmac_sha256_hex&gt;</li>
               <li><strong className="text-foreground">x-signature-timestamp</strong>: ISO 8601 UTC timestamp</li>
-              <li><strong className="text-foreground">x-event</strong>: invoice.paid</li>
+              <li><strong className="text-foreground">x-event</strong>: invoice.paid atau invoice.updated</li>
               <li><strong className="text-foreground">content-type</strong>: application/json</li>
             </ul>
           </div>
