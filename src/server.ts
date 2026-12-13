@@ -45,11 +45,11 @@ function applySecurityHeaders(response: Response, request: Request): Response {
         "Content-Security-Policy",
         [
           "default-src 'self'",
-          "script-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+          "script-src 'self' 'unsafe-inline'",
           "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
           "font-src 'self' https://fonts.gstatic.com data:",
           "img-src 'self' https: data: blob:",
-          "connect-src 'self' https: wss:",
+          "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
           "object-src 'none'",
           "base-uri 'self'",
           "form-action 'self'",

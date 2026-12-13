@@ -32,7 +32,7 @@ test("ringkasan hari ini memakai query terpisah WIB, bukan data periode", () => 
   assert.ok(todayFn.includes("[SANDBOX]"));
   assert.ok(todayFn.includes('startsWith("SANDBOX-")'));
   // Error query dilempar (bukan jadi 0) dan hasil diambil berhalaman.
-  assert.ok(fns.includes("if (error) throw new Error(error.message)"));
+  assert.ok(fns.includes("if (error) throw dbError(error)"));
   assert.ok(todayFn.includes("fetchAllInvoicePages"));
 
   // Klien: kartu hari ini membaca query terpisah, bukan invoices periode.

@@ -159,9 +159,9 @@ test("simulator: body dibersihkan dari secret, endpoint sandbox saja", () => {
   assert.equal(isPlaygroundEndpoint("/api/public/app/login"), false);
 });
 
-test("permission backup: hanya pemilik dan admin", () => {
+test("permission backup: metadata global khusus admin global, bukan merchant", () => {
   assert.equal(can("owner", "backup.view"), true);
-  assert.equal(can("admin", "backup.view"), true);
+  assert.equal(can("admin", "backup.view"), false);
   assert.equal(can("developer", "backup.view"), false);
   assert.equal(can("finance", "backup.view"), false);
   assert.equal(can("viewer", "backup.view"), false);

@@ -36,11 +36,17 @@ function ResetPasswordPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) setReady(true);
+    // Hanya sesi recovery dari link email yang boleh ganti password;
+    // sesi login biasa tidak cukup.
+    const hash = window.location.hash;
+    const search = window.location.search;
+    const isRecoveryLink =
+      hash.includes("type=recovery") || search.includes("type=recovery");
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && (event === "PASSWORD_RECOVERY" || isRecoveryLink)) setReady(true);
     });
     void supabase.auth.getSession().then(({ data }) => {
-      if (data.session) setReady(true);
+      if (data.session && isRecoveryLink) setReady(true);
       setChecking(false);
     });
     return () => sub.subscription.unsubscribe();
