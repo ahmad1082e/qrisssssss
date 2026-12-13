@@ -62,8 +62,9 @@ import {
   getApiUsageStats,
   getWorkspace,
   listApiKeys,
+  listAuditLogs,
   listWebhookDeliveries,
-  revealWebhookSecret,
+  resendWebhookDelivery,
   revokeApiKey,
   rotateWebhookSecret,
   saveWebhookUrl,
@@ -71,6 +72,7 @@ import {
   type ApiKeyItem,
   type PlaygroundResponseOutput,
 } from "@/lib/dashboard.functions";
+import { auditActionLabel, stripSecretsFromBodyText } from "@/lib/developer-shared";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -160,7 +162,8 @@ function DeveloperPortalPage() {
   const createKeyFn = useServerFn(createApiKey);
   const revokeKeyFn = useServerFn(revokeApiKey);
   const saveWebhook = useServerFn(saveWebhookUrl);
-  const revealWhSecretFn = useServerFn(revealWebhookSecret);
+  const resendDeliveryFn = useServerFn(resendWebhookDelivery);
+  const fetchAuditLogs = useServerFn(listAuditLogs);
   const rotateWhSecretFn = useServerFn(rotateWebhookSecret);
   const pingWebhookFn = useServerFn(testWebhook);
   const runPlayground = useServerFn(executePlaygroundRequest);
@@ -193,7 +196,9 @@ function DeveloperPortalPage() {
   } | null>(null);
 
   // Playground States
-  const [playgroundEnv, setPlaygroundEnv] = useState<"live" | "test">("test");
+  const playgroundEnv = "test" as const;
+  const [deliveryPage, setDeliveryPage] = useState(1);
+  const [deliveryStatus, setDeliveryStatus] = useState<"ALL" | "SUCCEEDED" | "FAILED">("ALL");
   const [playgroundEndpoint, setPlaygroundEndpoint] = useState("/api/public/invoices");
   const [playgroundMethod, setPlaygroundMethod] = useState<"GET" | "POST">("POST");
   const [playgroundRefInput, setPlaygroundRefInput] = useState("");
@@ -243,9 +248,16 @@ function DeveloperPortalPage() {
   });
 
   const deliveries = useQuery({
-    queryKey: ["webhook-deliveries"],
-    queryFn: () => fetchDeliveries({}),
+    queryKey: ["webhook-deliveries", deliveryPage, deliveryStatus],
+    queryFn: () =>
+      fetchDeliveries({ data: { page: deliveryPage, pageSize: 15, status: deliveryStatus } }),
     refetchInterval: 30_000,
+  });
+
+  const auditLogs = useQuery({
+    queryKey: ["audit-logs"],
+    queryFn: () => fetchAuditLogs({}),
+    enabled: activeTab === "stats",
   });
 
   const usageStats = useQuery({
@@ -262,7 +274,8 @@ function DeveloperPortalPage() {
 
   // Save history to localStorage
   function saveToHistory(item: PlaygroundHistoryItem) {
-    const updated = [item, ...playgroundHistory.slice(0, 14)];
+    const safeItem = { ...item, bodyText: stripSecretsFromBodyText(item.bodyText) };
+    const updated = [safeItem, ...playgroundHistory.slice(0, 14)];
     setPlaygroundHistory(updated);
     if (typeof window !== "undefined") {
       try {
@@ -323,6 +336,17 @@ function DeveloperPortalPage() {
       void queryClient.invalidateQueries({ queryKey: ["webhook-deliveries"] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Gagal ping."),
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: (deliveryId: string) => resendDeliveryFn({ data: { deliveryId } }),
+    onSuccess: (res) => {
+      if (res.ok) toast.success("Webhook berhasil terkirim ulang.");
+      else toast.error("Webhook masih gagal terkirim. Cek log pengiriman.");
+      void queryClient.invalidateQueries({ queryKey: ["webhook-deliveries"] });
+    },
+    onError: (err) =>
+      toast.error(err instanceof Error ? err.message : "Gagal mengirim ulang webhook."),
   });
 
   // Playground Mutation
@@ -748,33 +772,9 @@ func main() {
                     <CardTitle className="text-sm font-semibold">Request Builder</CardTitle>
                   </div>
 
-                  {/* Environment Switcher */}
-                  <div className="flex items-center gap-1 bg-muted  p-0.5 rounded-lg text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => setPlaygroundEnv("test")}
-                      className={cn(
-                        "px-2 py-0.5 rounded font-medium transition-colors",
-                        playgroundEnv === "test"
-                          ? "bg-warning text-warning-foreground font-semibold shadow-xs"
-                          : "text-muted-foreground ",
-                      )}
-                    >
-                      Sandbox
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPlaygroundEnv("live")}
-                      className={cn(
-                        "px-2 py-0.5 rounded font-medium transition-colors",
-                        playgroundEnv === "live"
-                          ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                          : "text-muted-foreground ",
-                      )}
-                    >
-                      Production
-                    </button>
-                  </div>
+                  <Badge variant="outline" className="text-[11px] border-warning/30 text-warning">
+                    Sandbox saja
+                  </Badge>
                 </div>
               </CardHeader>
 
@@ -790,7 +790,6 @@ func main() {
                         onClick={() => {
                           setPlaygroundEndpoint(tmpl.endpoint);
                           setPlaygroundMethod(tmpl.method);
-                          setPlaygroundEnv(tmpl.environment);
                           setPlaygroundBodyText(tmpl.body);
                         }}
                         className="px-2 py-1 rounded bg-muted  hover:bg-muted  text-[10px] text-foreground  font-medium transition-colors"
@@ -1118,7 +1117,6 @@ func main() {
                           onClick={() => {
                             setPlaygroundEndpoint(item.endpoint);
                             setPlaygroundMethod(item.method);
-                            setPlaygroundEnv(item.environment);
                             if (item.bodyText) setPlaygroundBodyText(item.bodyText);
                             toast.success("Request dimuat ke Request Builder.");
                           }}
@@ -1188,49 +1186,25 @@ func main() {
                       Webhook Signature Secret (HMAC-SHA256)
                     </Label>
                     <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (revealedWebhookSecret) {
-                            setRevealedWebhookSecret(null);
-                            return;
-                          }
-                          try {
-                            const res = await revealWhSecretFn({});
-                            setRevealedWebhookSecret(res.webhookSecret);
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : "Gagal memuat secret.");
-                          }
-                        }}
-                        className="text-[11px] text-muted-foreground  hover:underline"
-                      >
-                        {revealedWebhookSecret ? "Sembunyikan" : "Tampilkan"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            const sec =
-                              revealedWebhookSecret || (await revealWhSecretFn({})).webhookSecret;
-                            if (!sec) return;
-                            setRevealedWebhookSecret(sec);
-                            void navigator.clipboard.writeText(sec);
+                      {revealedWebhookSecret && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard.writeText(revealedWebhookSecret);
                             setCopiedSignatureSecret(true);
                             toast.success("Secret signature disalin!");
                             setTimeout(() => setCopiedSignatureSecret(false), 2000);
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : "Gagal menyalin secret.");
-                          }
-                        }}
-                        className="text-[11px] text-success  hover:underline flex items-center gap-1"
-                      >
-                        {copiedSignatureSecret ? (
-                          <Check className="size-3" />
-                        ) : (
-                          <Copy className="size-3" />
-                        )}
-                        <span>{copiedSignatureSecret ? "Tersalin" : "Salin Secret"}</span>
-                      </button>
+                          }}
+                          className="text-[11px] text-success hover:underline flex items-center gap-1"
+                        >
+                          {copiedSignatureSecret ? (
+                            <Check className="size-3" />
+                          ) : (
+                            <Copy className="size-3" />
+                          )}
+                          <span>{copiedSignatureSecret ? "Tersalin" : "Salin Secret Baru"}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={async () => {
@@ -1250,7 +1224,7 @@ func main() {
                             toast.error(err instanceof Error ? err.message : "Gagal memutar secret.");
                           }
                         }}
-                        className="text-[11px] text-warning  hover:underline"
+                        className="text-[11px] text-warning hover:underline"
                       >
                         Putar Secret
                       </button>
@@ -1264,7 +1238,8 @@ func main() {
                   <p className="text-[11px] text-muted-foreground max-w-2xl">
                     Gunakan secret ini untuk memverifikasi keabsahan header{" "}
                     <code className="font-mono text-foreground ">X-Signature</code>{" "}
-                    pada setiap webhook yang diterima.
+                    pada setiap webhook yang diterima. Secret penuh hanya tampil sekali,
+                    tepat setelah kamu memutarnya. Kalau hilang, putar secret baru.
                   </p>
                 </div>
               )}
@@ -1344,15 +1319,30 @@ func main() {
                   Riwayat kiriman webhook ke server toko kamu.
                 </CardDescription>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => void deliveries.refetch()}
-                className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1"
-              >
-                <RefreshCw className="size-3" />
-                <span>Segarkan</span>
-              </Button>
+              <div className="flex items-center gap-2">
+                <select
+                  value={deliveryStatus}
+                  onChange={(e) => {
+                    setDeliveryStatus(e.target.value as "ALL" | "SUCCEEDED" | "FAILED");
+                    setDeliveryPage(1);
+                  }}
+                  className="h-8 rounded-lg border border-border bg-card px-2 text-xs"
+                  aria-label="Filter status pengiriman webhook"
+                >
+                  <option value="ALL">Semua status</option>
+                  <option value="SUCCEEDED">Berhasil</option>
+                  <option value="FAILED">Gagal</option>
+                </select>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void deliveries.refetch()}
+                  className="h-8 text-xs text-muted-foreground hover:text-foreground gap-1"
+                >
+                  <RefreshCw className="size-3" />
+                  <span>Segarkan</span>
+                </Button>
+              </div>
             </CardHeader>
 
             <CardContent className="p-0">
@@ -1368,14 +1358,14 @@ func main() {
                     Coba lagi
                   </Button>
                 </div>
-              ) : (deliveries.data ?? []).length === 0 ? (
+              ) : (deliveries.data?.items ?? []).length === 0 ? (
                 <div className="p-8 text-center text-xs text-muted-foreground">
                   Belum ada kiriman webhook. Log muncul setelah ada transaksi lunas.
                 </div>
               ) : (
                 <>
                 <ul className="divide-y divide-border md:hidden">
-                  {(deliveries.data ?? []).map((d) => (
+                  {(deliveries.data?.items ?? []).map((d) => (
                     <li key={d.id} className="px-4 py-3 text-xs">
                       <div className="flex items-center justify-between gap-3">
                         <span className={cn("rounded-md border px-1.5 py-0.5 text-[10px] font-medium nums", d.succeeded ? "border-success/30 text-success bg-success/10" : "border-destructive/30 text-destructive bg-destructive/10")}>
@@ -1388,6 +1378,17 @@ func main() {
                         Percobaan ke-<span className="nums">{d.attempt}</span>
                         {d.responseBody ? ` · ${d.responseBody.slice(0, 60)}` : ""}
                       </p>
+                      {!d.succeeded && d.invoiceId && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-2 h-7 text-[11px]"
+                          disabled={resendMutation.isPending}
+                          onClick={() => resendMutation.mutate(d.id)}
+                        >
+                          Kirim ulang
+                        </Button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -1400,10 +1401,11 @@ func main() {
                         <TableHead className="text-xs font-semibold">Percobaan</TableHead>
                         <TableHead className="text-xs font-semibold">Waktu Kirim</TableHead>
                         <TableHead className="text-xs font-semibold">Respon Server</TableHead>
+                        <TableHead className="text-xs font-semibold">Aksi</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody className="divide-y divide-border  text-xs">
-                      {(deliveries.data ?? []).map((d) => (
+                      {(deliveries.data?.items ?? []).map((d) => (
                         <TableRow
                           key={d.id}
                           className="hover:bg-muted/50 "
@@ -1435,11 +1437,54 @@ func main() {
                           <TableCell className="font-mono text-muted-foreground max-w-xs truncate text-[11px]">
                             {d.responseBody ? d.responseBody.slice(0, 60) : "—"}
                           </TableCell>
+                          <TableCell>
+                            {!d.succeeded && d.invoiceId ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-[11px]"
+                                disabled={resendMutation.isPending}
+                                onClick={() => resendMutation.mutate(d.id)}
+                              >
+                                Kirim ulang
+                              </Button>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 </div>
+                {deliveries.data && deliveries.data.totalPages > 1 && (
+                  <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs">
+                    <span className="text-muted-foreground nums">
+                      Halaman {deliveries.data.page} dari {deliveries.data.totalPages} ·{" "}
+                      {deliveries.data.total} pengiriman
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        disabled={deliveryPage <= 1}
+                        onClick={() => setDeliveryPage((v) => Math.max(1, v - 1))}
+                      >
+                        Sebelumnya
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        disabled={deliveryPage >= deliveries.data.totalPages}
+                        onClick={() => setDeliveryPage((v) => v + 1)}
+                      >
+                        Berikutnya
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 </>
               )}
             </CardContent>
@@ -1459,27 +1504,37 @@ func main() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
-                <p className="text-xs text-muted-foreground font-medium">Panggilan Hari Ini</p>
+                <p className="text-xs text-muted-foreground font-medium">Tagihan Dibuat Hari Ini</p>
                 <p className="text-2xl font-bold font-mono text-foreground ">
-                  {usageStats.data?.totalCallsToday ?? 0}
+                  {usageStats.data?.invoicesCreatedToday ?? 0}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Total API & Webhook events</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Termasuk sandbox. Panggilan API yang gagal tidak tercatat.
+                </p>
               </Card>
 
               <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
-                <p className="text-xs text-muted-foreground font-medium">Panggilan 30 Hari</p>
+                <p className="text-xs text-muted-foreground font-medium">Tagihan Dibuat 30 Hari</p>
                 <p className="text-2xl font-bold font-mono text-foreground ">
-                  {usageStats.data?.totalCallsMonth ?? 0}
+                  {usageStats.data?.invoicesCreatedMonth ?? 0}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Akumulasi sebulan</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Webhook terkirim 30 hari: {usageStats.data?.webhookDeliveriesMonth ?? 0} percobaan
+                </p>
               </Card>
 
               <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
-                <p className="text-xs text-muted-foreground font-medium">Tingkat Keberhasilan</p>
+                <p className="text-xs text-muted-foreground font-medium">
+                  Webhook Berhasil (30 Hari)
+                </p>
                 <p className="text-2xl font-bold font-mono text-success ">
-                  {usageStats.data?.successRatePercent ?? 100}%
+                  {usageStats.data?.webhookSuccessRatePercent == null
+                    ? "Belum ada data"
+                    : `${usageStats.data.webhookSuccessRatePercent}%`}
                 </p>
-                <p className="text-[11px] text-muted-foreground">HTTP 2xx Success Rate</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Dari percobaan pengiriman webhook yang tercatat
+                </p>
               </Card>
 
               <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
@@ -1555,6 +1610,55 @@ func main() {
               </div>
             </Card>
           </div>
+
+          <Card className="border-border bg-card shadow-xs">
+            <CardHeader className="border-b border-border pb-3">
+              <CardTitle className="text-sm font-semibold">
+                Riwayat Tindakan Sensitif
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Buat/cabut API key, rotasi secret, tandai lunas manual, dan tindakan
+                sejenis yang tercatat dari dashboard kamu.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              {auditLogs.isPending ? (
+                <div className="p-4">
+                  <Skeleton className="h-8 w-full" />
+                </div>
+              ) : !auditLogs.data?.available ? (
+                <p className="p-4 text-xs text-muted-foreground">
+                  Audit log belum aktif di database. Riwayat muncul setelah migration
+                  audit dijalankan.
+                </p>
+              ) : auditLogs.data.items.length === 0 ? (
+                <p className="p-4 text-xs text-muted-foreground">
+                  Belum ada tindakan sensitif yang tercatat.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {auditLogs.data.items.map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
+                    >
+                      <span className="font-medium text-foreground">
+                        {auditActionLabel(item.action)}
+                        {item.targetId ? (
+                          <span className="ml-2 font-mono text-[11px] text-muted-foreground">
+                            {item.targetId}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {formatDateTime(item.createdAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
 

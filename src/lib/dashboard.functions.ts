@@ -335,6 +335,14 @@ export const rotateLicenseKey = createServerFn({ method: "POST" })
         .eq("is_active", true);
     }
 
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "api_key_rotated",
+      targetType: "api_key",
+      metadata: { prefix: created.prefix },
+    });
     return { key: created.key };
   });
 
@@ -395,6 +403,14 @@ export const createApiKey = createServerFn({ method: "POST" })
     const defaultLabel = env === "test" ? "Sandbox Test Key" : "Kunci Produksi";
     const label = data.label?.trim() || defaultLabel;
     const created = await createApiKeyForMerchant(merchant.id, label, env);
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "api_key_created",
+      targetType: "api_key",
+      metadata: { prefix: created.prefix, label, environment: env },
+    });
     return { key: created.key, prefix: created.prefix, label, environment: env };
   });
 
@@ -408,6 +424,13 @@ export const revokeApiKey = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const merchant = await ensureMerchant(context.userId);
 
+    const { data: existing } = await supabaseAdmin
+      .from("api_keys")
+      .select("key_prefix, label")
+      .eq("id", data.apiKeyId)
+      .eq("merchant_id", merchant.id)
+      .maybeSingle();
+
     const { error } = await supabaseAdmin
       .from("api_keys")
       .update({ is_active: false })
@@ -415,6 +438,15 @@ export const revokeApiKey = createServerFn({ method: "POST" })
       .eq("merchant_id", merchant.id);
 
     if (error) throw new Error(error.message);
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "api_key_revoked",
+      targetType: "api_key",
+      targetId: data.apiKeyId,
+      metadata: { prefix: existing?.key_prefix ?? null, label: existing?.label ?? null },
+    });
     return { ok: true };
   });
 
@@ -429,33 +461,231 @@ export type WebhookDeliveryItem = {
   createdAt: string;
 };
 
+export type WebhookDeliveryPage = {
+  items: WebhookDeliveryItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
+
 export const listWebhookDeliveries = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<WebhookDeliveryItem[]> => {
+  .validator(
+    (
+      input:
+        | { page?: number; pageSize?: number; status?: "ALL" | "SUCCEEDED" | "FAILED" }
+        | undefined,
+    ) =>
+      z
+        .object({
+          page: z.number().int().min(1).max(10000).optional(),
+          pageSize: z.number().int().min(5).max(50).optional(),
+          status: z.enum(["ALL", "SUCCEEDED", "FAILED"]).optional(),
+        })
+        .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }): Promise<WebhookDeliveryPage> => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const merchant = await ensureMerchant(context.userId);
 
-    const { data } = await supabaseAdmin
+    const page = data.page ?? 1;
+    const pageSize = data.pageSize ?? 15;
+    let query = supabaseAdmin
       .from("webhook_deliveries")
       .select(
         "id, invoice_id, target_url, attempt, response_status, response_body, succeeded, created_at",
+        { count: "exact" },
       )
-      .eq("merchant_id", merchant.id)
-      .order("created_at", { ascending: false })
-      .limit(25);
+      .eq("merchant_id", merchant.id);
+    if (data.status === "SUCCEEDED") query = query.eq("succeeded", true);
+    if (data.status === "FAILED") query = query.eq("succeeded", false);
 
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      invoiceId: row.invoice_id,
-      targetUrl: row.target_url,
-      attempt: row.attempt,
-      responseStatus: row.response_status,
-      responseBody: row.response_body,
-      succeeded: row.succeeded,
-      createdAt: row.created_at,
-    }));
+    const from = (page - 1) * pageSize;
+    const { data: rows, count, error } = await query
+      .order("created_at", { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+
+    const total = count ?? 0;
+    return {
+      items: (rows ?? []).map((row) => ({
+        id: row.id,
+        invoiceId: row.invoice_id,
+        targetUrl: row.target_url,
+        attempt: row.attempt,
+        responseStatus: row.response_status,
+        responseBody: row.response_body,
+        succeeded: row.succeeded,
+        createdAt: row.created_at,
+      })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
   });
+
+/**
+ * Kirim ulang webhook untuk satu pengiriman yang gagal, lewat jalur
+ * deliverInvoiceWebhook yang sama (3 percobaan langsung + outbox dedupe).
+ * Idempoten: ditolak bila pengiriman yang sama sudah pernah berhasil
+ * sesudahnya, atau event yang sama masih antre di outbox.
+ */
+export const resendWebhookDelivery = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { deliveryId: string }) =>
+    z.object({ deliveryId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { checkRateLimit } = await import("@/lib/ratelimit.server");
+    const limit = checkRateLimit(`wh_resend:${context.userId}`, { max: 10, windowMs: 60_000 });
+    if (!limit.allowed) {
+      throw new Error("Terlalu sering mengirim ulang webhook. Tunggu 1 menit.");
+    }
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { data: delivery } = await supabaseAdmin
+      .from("webhook_deliveries")
+      .select("id, invoice_id, succeeded, created_at")
+      .eq("id", data.deliveryId)
+      .eq("merchant_id", merchant.id)
+      .maybeSingle();
+    if (!delivery) throw new Error("Log pengiriman tidak ditemukan.");
+    if (delivery.succeeded) {
+      throw new Error("Pengiriman ini sudah berhasil, tidak perlu dikirim ulang.");
+    }
+    if (!delivery.invoice_id) {
+      throw new Error("Pengiriman ini tidak terhubung ke tagihan, tidak bisa dikirim ulang.");
+    }
+
+    const { data: laterSuccess } = await supabaseAdmin
+      .from("webhook_deliveries")
+      .select("id")
+      .eq("merchant_id", merchant.id)
+      .eq("invoice_id", delivery.invoice_id)
+      .eq("succeeded", true)
+      .gt("created_at", delivery.created_at)
+      .limit(1)
+      .maybeSingle();
+    if (laterSuccess) {
+      throw new Error("Webhook tagihan ini sudah berhasil terkirim sesudahnya.");
+    }
+
+    // Bila outbox masih memegang event ini, worker akan mengirimnya;
+    // kirim manual sekarang hanya akan dobel.
+    const { data: queued } = await supabaseAdmin
+      .from("webhook_outbox")
+      .select("id, status")
+      .eq("merchant_id", merchant.id)
+      .eq("invoice_id", delivery.invoice_id)
+      .in("status", ["PENDING", "PROCESSING", "FAILED"])
+      .limit(1)
+      .maybeSingle();
+    if (queued) {
+      throw new Error("Webhook ini masih antre dan akan dikirim ulang otomatis.");
+    }
+
+    const { data: invoice } = await supabaseAdmin
+      .from("invoices")
+      .select(
+        "id, invoice_ref, external_id, amount_base, amount_final, status, paid_at, paid_via, description, customer_name",
+      )
+      .eq("id", delivery.invoice_id)
+      .eq("merchant_id", merchant.id)
+      .maybeSingle();
+    if (!invoice) throw new Error("Tagihan tidak ditemukan.");
+
+    const { deliverInvoiceWebhook } = await import("@/lib/webhooks.server");
+    await deliverInvoiceWebhook(merchant.id, invoice);
+
+    const { data: latest } = await supabaseAdmin
+      .from("webhook_deliveries")
+      .select("succeeded, response_status")
+      .eq("merchant_id", merchant.id)
+      .eq("invoice_id", delivery.invoice_id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "webhook_resent",
+      targetType: "invoice",
+      targetId: invoice.invoice_ref,
+      metadata: { succeeded: Boolean(latest?.succeeded) },
+    });
+    return { ok: Boolean(latest?.succeeded), responseStatus: latest?.response_status ?? null };
+  });
+
+export type AuditLogItem = {
+  id: string;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  metadata: Record<string, string | number | boolean | null>;
+  createdAt: string;
+};
+
+/**
+ * Riwayat tindakan sensitif. Mengembalikan available=false bila tabel
+ * audit_logs belum ada (migration belum dijalankan), bukan daftar kosong
+ * palsu.
+ */
+export const listAuditLogs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(
+    async ({
+      context,
+    }): Promise<{ available: boolean; items: AuditLogItem[] }> => {
+      const { ensureMerchant } = await import("@/lib/merchant.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const merchant = await ensureMerchant(context.userId);
+
+      type SelectFn = (table: string) => {
+        select: (cols: string) => {
+          eq: (
+            col: string,
+            val: string,
+          ) => {
+            order: (
+              col: string,
+              opts: { ascending: boolean },
+            ) => {
+              limit: (n: number) => PromiseLike<{
+                data: Array<Record<string, unknown>> | null;
+                error: { message: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+      const fromTable = supabaseAdmin.from.bind(supabaseAdmin) as unknown as SelectFn;
+      const { data: rows, error } = await fromTable("audit_logs")
+        .select("id, action, target_type, target_id, metadata, created_at")
+        .eq("merchant_id", merchant.id)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) return { available: false, items: [] };
+      return {
+        available: true,
+        items: (rows ?? []).map((row) => ({
+          id: String(row["id"]),
+          action: String(row["action"]),
+          targetType: (row["target_type"] as string | null) ?? null,
+          targetId: (row["target_id"] as string | null) ?? null,
+          metadata:
+            (row["metadata"] as Record<string, string | number | boolean | null> | null) ?? {},
+          createdAt: String(row["created_at"]),
+        })),
+      };
+    },
+  );
 
 export const saveWebhookUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -480,32 +710,15 @@ export const saveWebhookUrl = createServerFn({ method: "POST" })
       .eq("merchant_id", merchant.id)
       .eq("is_active", true);
     if (error) throw new Error("Gagal menyimpan URL webhook.");
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "webhook_url_saved",
+      targetType: "webhook",
+      metadata: { cleared: !trimmed },
+    });
     return { ok: true };
-  });
-
-export const revealWebhookSecret = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { checkRateLimit } = await import("@/lib/ratelimit.server");
-
-    const limit = checkRateLimit(`wh_reveal:${context.userId}`, { max: 20, windowMs: 60_000 });
-    if (!limit.allowed) {
-      throw new Error("Terlalu sering mengakses secret. Coba lagi dalam 1 menit.");
-    }
-
-    const merchant = await ensureMerchant(context.userId);
-    const { data: key } = await supabaseAdmin
-      .from("api_keys")
-      .select("webhook_secret")
-      .eq("merchant_id", merchant.id)
-      .eq("is_active", true)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    return { webhookSecret: key?.webhook_secret ?? null };
   });
 
 export const rotateWebhookSecret = createServerFn({ method: "POST" })
@@ -524,6 +737,13 @@ export const rotateWebhookSecret = createServerFn({ method: "POST" })
       .eq("merchant_id", merchant.id)
       .eq("is_active", true);
     if (error) throw new Error("Gagal memutar secret webhook.");
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "webhook_secret_rotated",
+      targetType: "webhook",
+    });
 
     return {
       webhookSecret: newSecret,
@@ -1136,6 +1356,16 @@ export const markInvoicePaidManually = createServerFn({ method: "POST" })
     }
 
     const paid = await markInvoicePaid(invoice.id, "Manual (dashboard)", true);
+    if (paid) {
+      const { writeAuditLog } = await import("@/lib/audit.server");
+      await writeAuditLog({
+        merchantId: merchant.id,
+        userId: context.userId,
+        action: "invoice_marked_paid_manual",
+        targetType: "invoice",
+        targetId: invoice.id,
+      });
+    }
     return { ok: Boolean(paid) };
   });
 
@@ -1153,6 +1383,14 @@ export const cancelInvoiceManually = createServerFn({ method: "POST" })
     if (!cancelled) {
       throw new Error("Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa.");
     }
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "invoice_cancelled_manual",
+      targetType: "invoice",
+      targetId: cancelled.invoice_ref,
+    });
     return { ok: true };
   });
 
@@ -1467,18 +1705,64 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
       .eq("is_active", true)
       .order("created_at", { ascending: false });
 
-    const isTest = data.environment === "test";
-    const matchingKey =
-      keys?.find((k) =>
-        isTest ? k.key_prefix.startsWith("csk_test_") : !k.key_prefix.startsWith("csk_test_"),
-      ) ?? keys?.[0];
-
+    // Playground hanya sandbox: mode live ditolak di server agar tidak
+    // ada tagihan produksi yang tercipta dari halaman uji coba.
+    const startTime = performance.now();
+    if (data.environment !== "test") {
+      return {
+        status: 403,
+        statusText: "Forbidden",
+        latencyMs: Math.round(performance.now() - startTime),
+        headers: { "Content-Type": "application/json", "X-Environment": "sandbox" },
+        data: {
+          error:
+            "Playground hanya berjalan di sandbox. Gunakan API key live dari sistem kamu sendiri untuk produksi.",
+        },
+        requestDetails: {
+          method: data.method,
+          endpoint: data.endpoint,
+          environment: data.environment,
+          headers: { "Content-Type": "application/json" },
+          body: data.body,
+          timestamp: new Date().toISOString(),
+        },
+      };
+    }
+    const isTest = true;
+    const { API_RATE_LIMITS } = await import("@/lib/developer-shared");
+    const { checkRateLimit } = await import("@/lib/ratelimit.server");
+    const playgroundLimit = checkRateLimit(`playground:${context.userId}`, {
+      max: API_RATE_LIMITS.sandboxPerMinute,
+      windowMs: API_RATE_LIMITS.windowSeconds * 1000,
+    });
+    if (!playgroundLimit.allowed) {
+      return {
+        status: 429,
+        statusText: "Too Many Requests",
+        latencyMs: Math.round(performance.now() - startTime),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Environment": "sandbox",
+          "X-RateLimit-Limit": String(playgroundLimit.limit),
+          "X-RateLimit-Remaining": "0",
+          "X-RateLimit-Reset": String(playgroundLimit.resetSeconds),
+          "Retry-After": String(playgroundLimit.resetSeconds),
+        },
+        data: { error: "Terlalu banyak permintaan playground. Coba lagi sebentar." },
+        requestDetails: {
+          method: data.method,
+          endpoint: data.endpoint,
+          environment: data.environment,
+          headers: { "Content-Type": "application/json" },
+          body: data.body,
+          timestamp: new Date().toISOString(),
+        },
+      };
+    }
+    const matchingKey = keys?.find((k) => k.key_prefix.startsWith("csk_test_"));
     const maskedKey = matchingKey
       ? `${matchingKey.key_prefix}••••••••••••••••••••`
-      : isTest
-        ? "csk_test_developer_key"
-        : "csk_live_developer_key";
-    const startTime = performance.now();
+      : "csk_test_••••••••••••••••••••";
 
     // 1. Endpoint: POST /api/public/invoices
     if (data.endpoint === "/api/public/invoices" && data.method === "POST") {
@@ -1489,14 +1773,16 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
         const amount =
           typeof rawAmount === "number" ? rawAmount : parseInt(String(rawAmount || "50000"), 10);
 
-        if (isNaN(amount) || amount < 100) {
+        if (!Number.isInteger(amount) || amount < 100 || amount > 500_000_000) {
           const latencyMs = Math.round(performance.now() - startTime);
           return {
             status: 400,
             statusText: "Bad Request",
             latencyMs,
             headers: { "Content-Type": "application/json", "X-Environment": data.environment },
-            data: { error: "Field amount wajib berupa angka valid minimal Rp 100." },
+            data: {
+              error: "Field amount wajib bilangan bulat Rp 100 sampai Rp 500.000.000.",
+            },
             requestDetails: {
               method: "POST",
               endpoint: data.endpoint,
@@ -1513,15 +1799,17 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
         const rawCust =
           typeof body["customer_name"] === "string" ? body["customer_name"] : undefined;
 
-        const desc = isTest
-          ? `[SANDBOX] ${rawDesc || "Simulasi Tagihan Playground"}`
-          : (rawDesc ?? null);
-        const extId = isTest ? `SANDBOX-${rawExtId || Date.now()}` : (rawExtId ?? null);
+        const desc = rawDesc?.includes("[SANDBOX]")
+          ? rawDesc.slice(0, 160)
+          : `[SANDBOX] ${(rawDesc || "Simulasi Tagihan Playground").slice(0, 150)}`;
+        const extId = rawExtId?.startsWith("SANDBOX-")
+          ? rawExtId.slice(0, 80)
+          : `SANDBOX-${(rawExtId || String(Date.now())).slice(0, 70)}`;
 
         const inv = await createInvoice(merchant, {
           amountBase: amount,
           description: desc,
-          customerName: rawCust ?? (isTest ? "Sandbox Tester" : null),
+          customerName: rawCust?.slice(0, 80) ?? "Sandbox Tester",
           externalId: extId,
         });
         await notifyPendingInvoice(merchant, inv);
@@ -1533,9 +1821,10 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
           latencyMs,
           headers: {
             "Content-Type": "application/json",
-            "X-Environment": data.environment,
-            "X-RateLimit-Limit": isTest ? "120" : "60",
-            "X-RateLimit-Remaining": isTest ? "119" : "59",
+            "X-Environment": "sandbox",
+            "X-RateLimit-Limit": String(playgroundLimit.limit),
+            "X-RateLimit-Remaining": String(playgroundLimit.remaining),
+            "X-RateLimit-Reset": String(playgroundLimit.resetSeconds),
           },
           data: {
             invoice_ref: inv.invoice_ref,
@@ -1592,9 +1881,7 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
         const isSandboxRow = (row: { description?: string | null; external_id?: string | null }) =>
           Boolean(row.description?.includes("[SANDBOX]")) ||
           Boolean(row.external_id?.startsWith("SANDBOX-"));
-        const filtered = (invRows ?? []).filter((row) =>
-          isTest ? isSandboxRow(row) : !isSandboxRow(row),
-        );
+        const filtered = (invRows ?? []).filter((row) => isSandboxRow(row));
         const total = filtered.reduce((acc, row) => acc + (row.amount_final || 0), 0);
         const latencyMs = Math.round(performance.now() - startTime);
         return {
@@ -1625,6 +1912,26 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
             latencyMs,
             headers: { "Content-Type": "application/json", "X-Environment": data.environment },
             data: { error: "Invoice tidak ditemukan." },
+            requestDetails: {
+              method: "GET",
+              endpoint: `${data.endpoint}?invoice_ref=${ref}`,
+              environment: data.environment,
+              headers: { "X-License-Key": maskedKey },
+              timestamp: new Date().toISOString(),
+            },
+          };
+        }
+
+        const { isSandboxInvoiceRow } = await import("@/lib/developer-shared");
+        if (!isSandboxInvoiceRow(invoice)) {
+          return {
+            status: 403,
+            statusText: "Forbidden",
+            latencyMs: Math.round(performance.now() - startTime),
+            headers: { "Content-Type": "application/json", "X-Environment": "sandbox" },
+            data: {
+              error: "Tagihan produksi tidak ditampilkan di playground sandbox.",
+            },
             requestDetails: {
               method: "GET",
               endpoint: `${data.endpoint}?invoice_ref=${ref}`,
@@ -1825,14 +2132,20 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
   });
 
 export type ApiUsageStatsData = {
-  totalCallsToday: number;
-  totalCallsWeek: number;
-  totalCallsMonth: number;
-  successRatePercent: number;
+  /** Tagihan yang dibuat (termasuk sandbox). Bukan jumlah panggilan API:
+   *  panggilan yang gagal/cek status tidak tercatat di database. */
+  invoicesCreatedToday: number;
+  invoicesCreatedWeek: number;
+  invoicesCreatedMonth: number;
+  /** Pengiriman webhook tercatat (tiap percobaan satu baris). */
+  webhookDeliveriesToday: number;
+  webhookDeliveriesWeek: number;
+  webhookDeliveriesMonth: number;
+  /** Persen pengiriman webhook 30 hari yang berhasil; null bila belum ada. */
+  webhookSuccessRatePercent: number | null;
   /** Belum diukur dari log nyata; null sampai ada pengukuran sungguhan. */
   averageLatencyMs: number | null;
   activeKeysCount: number;
-  webhookDeliveriesCount: number;
   rateLimits: {
     liveLimit: number;
     sandboxLimit: number;
@@ -1845,6 +2158,9 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<ApiUsageStatsData> => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { API_RATE_LIMITS, webhookSuccessRatePercent } = await import(
+      "@/lib/developer-shared"
+    );
     const merchant = await ensureMerchant(context.userId);
 
     const now = new Date();
@@ -1860,56 +2176,67 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
     const startOfWeek = new Date(now.getTime() - 7 * 86_400_000).toISOString();
     const startOfMonth = new Date(now.getTime() - 30 * 86_400_000).toISOString();
 
-    const [{ count: activeKeysCount }, { data: invoices }, { data: webhookDeliveries }] =
-      await Promise.all([
-        supabaseAdmin
-          .from("api_keys")
-          .select("id", { count: "exact", head: true })
-          .eq("merchant_id", merchant.id)
-          .eq("is_active", true),
-        supabaseAdmin
-          .from("invoices")
-          .select("id, status, created_at")
-          .eq("merchant_id", merchant.id)
-          .gte("created_at", startOfMonth),
-        supabaseAdmin
-          .from("webhook_deliveries")
-          .select("id, succeeded, created_at")
-          .eq("merchant_id", merchant.id)
-          .gte("created_at", startOfMonth),
-      ]);
+    const countSince = async (
+      table: "invoices" | "webhook_deliveries",
+      since: string,
+      succeeded?: boolean,
+    ): Promise<number> => {
+      let query = supabaseAdmin
+        .from(table)
+        .select("id", { count: "exact", head: true })
+        .eq("merchant_id", merchant.id)
+        .gte("created_at", since);
+      if (table === "webhook_deliveries" && succeeded !== undefined) {
+        query = (query as typeof query & {
+          eq: (col: string, val: boolean) => typeof query;
+        }).eq("succeeded", succeeded);
+      }
+      const { count, error } = await query;
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    };
 
-    const allInvoices = invoices ?? [];
-    const allWebhooks = webhookDeliveries ?? [];
-
-    const totalCallsMonth = allInvoices.length + allWebhooks.length;
-    const totalCallsWeek =
-      allInvoices.filter((i) => i.created_at >= startOfWeek).length +
-      allWebhooks.filter((w) => w.created_at >= startOfWeek).length;
-    const totalCallsToday =
-      allInvoices.filter((i) => i.created_at >= startOfDay).length +
-      allWebhooks.filter((w) => w.created_at >= startOfDay).length;
-
-    const successfulDeliveries = allWebhooks.filter((w) => w.succeeded).length;
-    const successfulInvoices = allInvoices.filter((i) => i.status !== "FAILED").length;
-    const totalEvents = allInvoices.length + allWebhooks.length;
-    const successRatePercent =
-      totalEvents > 0
-        ? Math.round(((successfulInvoices + successfulDeliveries) / (totalEvents || 1)) * 100)
-        : 100;
+    const [
+      { count: activeKeysCount },
+      invoicesToday,
+      invoicesWeek,
+      invoicesMonth,
+      webhooksToday,
+      webhooksWeek,
+      webhooksMonth,
+      webhooksSucceededMonth,
+    ] = await Promise.all([
+      supabaseAdmin
+        .from("api_keys")
+        .select("id", { count: "exact", head: true })
+        .eq("merchant_id", merchant.id)
+        .eq("is_active", true),
+      countSince("invoices", startOfDay),
+      countSince("invoices", startOfWeek),
+      countSince("invoices", startOfMonth),
+      countSince("webhook_deliveries", startOfDay),
+      countSince("webhook_deliveries", startOfWeek),
+      countSince("webhook_deliveries", startOfMonth),
+      countSince("webhook_deliveries", startOfMonth, true),
+    ]);
 
     return {
-      totalCallsToday,
-      totalCallsWeek,
-      totalCallsMonth,
-      successRatePercent,
+      invoicesCreatedToday: invoicesToday,
+      invoicesCreatedWeek: invoicesWeek,
+      invoicesCreatedMonth: invoicesMonth,
+      webhookDeliveriesToday: webhooksToday,
+      webhookDeliveriesWeek: webhooksWeek,
+      webhookDeliveriesMonth: webhooksMonth,
+      webhookSuccessRatePercent: webhookSuccessRatePercent(
+        webhooksSucceededMonth,
+        webhooksMonth,
+      ),
       averageLatencyMs: null,
       activeKeysCount: activeKeysCount ?? 0,
-      webhookDeliveriesCount: allWebhooks.length,
       rateLimits: {
-        liveLimit: 60,
-        sandboxLimit: 120,
-        windowSeconds: 60,
+        liveLimit: API_RATE_LIMITS.livePerMinute,
+        sandboxLimit: API_RATE_LIMITS.sandboxPerMinute,
+        windowSeconds: API_RATE_LIMITS.windowSeconds,
       },
     };
   });
