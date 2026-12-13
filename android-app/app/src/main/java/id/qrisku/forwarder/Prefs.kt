@@ -29,6 +29,8 @@ object Prefs {
     private const val KEY_TODAY_COUNT = "processed_count_today"
     private const val KEY_LAST_PING_MS = "last_ping_ms"
     private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+    private const val KEY_LAST_HEARTBEAT_MS = "last_heartbeat_ms"
+    private const val KEY_LAST_HEARTBEAT_STATUS = "last_heartbeat_status"
 
     const val DEFAULT_BASE_URL = "https://falyzxgateway.foxcloud.my.id"
 
@@ -197,6 +199,22 @@ object Prefs {
     fun isDeviceRegistered(c: Context): Boolean = sp(c).getBoolean(KEY_DEVICE_REG, false)
     fun setDeviceRegistered(c: Context, v: Boolean) = sp(c).edit().putBoolean(KEY_DEVICE_REG, v).apply()
 
+    /**
+     * Status sinkronisasi perangkat dari heartbeat terakhir:
+     * "recorded" (tercatat di server), "not_recorded_migration_pending"
+     * (server menerima, tabel perangkat belum aktif), "not_recorded",
+     * "revoked" (diputuskan dari dashboard), atau "" (belum pernah).
+     */
+    fun getLastHeartbeatMs(c: Context): Long = sp(c).getLong(KEY_LAST_HEARTBEAT_MS, -1L)
+    fun getLastHeartbeatStatus(c: Context): String =
+        sp(c).getString(KEY_LAST_HEARTBEAT_STATUS, "") ?: ""
+    fun setLastHeartbeat(c: Context, ms: Long, status: String) {
+        sp(c).edit()
+            .putLong(KEY_LAST_HEARTBEAT_MS, ms)
+            .putString(KEY_LAST_HEARTBEAT_STATUS, status)
+            .apply()
+    }
+
     // ──────────────── METRIK HARIAN & KONSOL ────────────────
 
     @Synchronized
@@ -242,6 +260,8 @@ object Prefs {
             .remove(KEY_MERCHANT_ID)
             .remove(KEY_LICENSE)
             .remove(KEY_DEVICE_REG)
+            .remove(KEY_LAST_HEARTBEAT_MS)
+            .remove(KEY_LAST_HEARTBEAT_STATUS)
             .remove(KEY_SESSION_VALID)
             .remove(KEY_LAST_SESSION_ERROR)
             .commit()

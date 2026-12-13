@@ -49,6 +49,12 @@
     <string name="detail_waiting_unknown">Menunggu · %1$s</string>
     <string name="device_not_synced">Belum tersinkron</string>
     <string name="device_registered">Terdaftar</string>
+    <string name="device_sync_label">Sinkronisasi perangkat</string>
+    <string name="device_sync_never">Belum pernah heartbeat ke server. Buka app ini saat ada koneksi, statusnya muncul di sini.</string>
+    <string name="device_sync_recorded">Tercatat di server · heartbeat terakhir %1$s. HP ini tampil di menu Perangkat dashboard web.</string>
+    <string name="device_sync_migration_pending">Server menerima heartbeat %1$s, tapi tabel perangkat belum aktif di database. HP ini belum tampil di dashboard web.</string>
+    <string name="device_sync_not_recorded">Heartbeat terakhir %1$s diterima server, tapi perangkat belum tercatat.</string>
+    <string name="device_sync_revoked">Perangkat ini diputuskan dari dashboard web. Sambungkan lagi dari menu Perangkat di dashboard.</string>
     <string name="diag_0">0</string>
     <string name="diag_0_gagal">(0 gagal)</string>
     <string name="diag_antrean_gagal_kirim">Antrean / Gagal Kirim</string>

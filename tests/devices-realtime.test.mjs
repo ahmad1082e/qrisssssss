@@ -204,3 +204,45 @@ test("realtime terfilter merchant, dedupe, backoff, indikator; tanpa langganan l
     assert.match(source, /refetchInterval: 30_000/);
   }
 });
+
+test("APK v2.3.6: heartbeat lengkap, sinkronisasi jujur, pilihan manual utuh", () => {
+  const gradle = read("android-app/app/build.gradle.kts");
+  assert.match(gradle, /versionCode = 20/);
+  assert.match(gradle, /versionName = "2\.3\.6"/);
+  assert.match(gradle, /applicationId = "id\.qrisku\.forwarder"/);
+  const appVersion = read("src/lib/appVersion.ts");
+  assert.match(appVersion, /APP_VERSION = "2\.3\.6"/);
+  assert.match(appVersion, /APP_VERSION_CODE = 20/);
+
+  const deviceManager = read(
+    "android-app/app/src/main/java/id/qrisku/forwarder/DeviceManager.kt",
+  );
+  for (const field of [
+    "device_name",
+    "apk_version",
+    "notification_permission",
+    "monitored_app_count",
+    "pending_queue_count",
+  ]) {
+    assert.match(deviceManager, new RegExp(`"${field}"`));
+  }
+  assert.match(deviceManager, /applyDeviceStatus/);
+  assert.doesNotMatch(deviceManager, /getImei|TelephonyManager|getDeviceId\(\)\s*as/);
+
+  const delivery = read(
+    "android-app/app/src/main/java/id/qrisku/forwarder/NotificationDeliveryManager.kt",
+  );
+  assert.match(delivery, /putDeviceTelemetry/);
+  assert.match(delivery, /deviceStatus == "revoked"/);
+
+  const main = read("android-app/app/src/main/java/id/qrisku/forwarder/MainActivity.kt");
+  assert.match(main, /reportDeviceHeartbeat\(force = true\)/);
+  assert.match(main, /device_sync_migration_pending/);
+  const strings = read("android-app/app/src/main/res/values/strings.xml");
+  assert.match(strings, /device_sync_recorded/);
+  assert.match(strings, /device_sync_revoked/);
+
+  // Pemilihan aplikasi manual v2.3.5 tidak diubah tahap ini:
+  // heartbeat hanya membaca jumlah pilihan yang sudah ada.
+  assert.match(deviceManager, /Prefs\.getPackages\(context\)\.size/);
+});

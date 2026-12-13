@@ -121,6 +121,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var btnCopyDeviceId: Button
     private lateinit var deviceBatteryDetail: TextView
     private lateinit var deviceNetworkDetail: TextView
+    private lateinit var deviceSyncDetail: TextView
 
     // Tab 5: Pengaturan Views
     private lateinit var settingsStoreName: TextView
@@ -143,6 +144,9 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
     private var isLicenseRevealed = false
     private var isHomeLogExpanded = false
+    // Status terakhir yang dilaporkan heartbeat; berubah = kirim lagi.
+    private var lastReportedPermission: Boolean? = null
+    private var lastReportedMonitoredCount: Int? = null
 
     private val dbExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -171,6 +175,24 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
         ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = false)
         HeartbeatWorker.schedulePeriodic(this)
+        // Heartbeat saat app dibuka supaya perangkat langsung
+        // tercatat/terlihat online di dashboard web.
+        reportDeviceHeartbeat(force = true)
+    }
+
+    /**
+     * Kirim heartbeat perangkat. Paksa kirim bila izin notifikasi
+     * atau jumlah aplikasi dipantau berubah sejak laporan terakhir;
+     * selain itu sendHeartbeat membatasi semenit sekali.
+     */
+    private fun reportDeviceHeartbeat(force: Boolean = false) {
+        val permission = ListenerLifecycleHelper.isPermissionGranted(this)
+        val monitoredCount = Prefs.getPackages(this).size
+        val changed = permission != lastReportedPermission ||
+            monitoredCount != lastReportedMonitoredCount
+        lastReportedPermission = permission
+        lastReportedMonitoredCount = monitoredCount
+        NotificationDeliveryManager.sendHeartbeat(applicationContext, force = force || changed)
     }
 
     override fun onResume() {
@@ -178,6 +200,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         // Selalu sembunyikan key penuh kembali saat kembali ke layar Settings
         isLicenseRevealed = false
         ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = false)
+        reportDeviceHeartbeat()
         refreshAllData()
         loadActivityHistory()
         loadAppsTab()
@@ -256,6 +279,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnCopyDeviceId = findViewById(R.id.btnCopyDeviceId)
         deviceBatteryDetail = findViewById(R.id.deviceBatteryDetail)
         deviceNetworkDetail = findViewById(R.id.deviceNetworkDetail)
+        deviceSyncDetail = findViewById(R.id.deviceSyncDetail)
 
         // Pengaturan
         settingsStoreName = findViewById(R.id.settingsStoreName)
@@ -921,6 +945,24 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             applyStatusPill(deviceRegBadge, getString(R.string.device_registered), R.drawable.bg_pill_connected, R.color.color_emerald_text)
         } else {
             applyStatusPill(deviceRegBadge, getString(R.string.device_not_synced), R.drawable.bg_pill_pending, R.color.color_amber_text)
+        }
+
+        // Status sinkronisasi perangkat dari heartbeat terakhir,
+        // apa adanya dari server (tercatat / belum aktif / diputuskan).
+        val heartbeatMs = Prefs.getLastHeartbeatMs(this)
+        val heartbeatTime = if (heartbeatMs > 0) {
+            java.text.SimpleDateFormat("HH:mm", java.util.Locale("id", "ID"))
+                .format(java.util.Date(heartbeatMs))
+        } else {
+            ""
+        }
+        deviceSyncDetail.text = when (Prefs.getLastHeartbeatStatus(this)) {
+            "recorded" -> getString(R.string.device_sync_recorded, heartbeatTime)
+            "not_recorded_migration_pending" ->
+                getString(R.string.device_sync_migration_pending, heartbeatTime)
+            "not_recorded" -> getString(R.string.device_sync_not_recorded, heartbeatTime)
+            "revoked" -> getString(R.string.device_sync_revoked)
+            else -> getString(R.string.device_sync_never)
         }
 
         val (battery, charging) = DeviceManager.getBatteryInfo(this)

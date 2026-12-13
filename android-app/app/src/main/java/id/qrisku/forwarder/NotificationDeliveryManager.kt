@@ -662,10 +662,22 @@ object NotificationDeliveryManager {
         }
     }
 
-    fun sendHeartbeat(context: Context) {
+    /**
+     * Heartbeat perangkat ke server (API key yang sama dengan ingest):
+     * nama/model, versi APK, izin notifikasi, jumlah aplikasi
+     * dipantau, dan antrean menunggu terkirim. Dipanggil berkala
+     * oleh HeartbeatWorker, saat app dibuka, dan saat status berubah.
+     * Panggilan non-paksa dibatasi paling sering semenit sekali
+     * supaya membuka app berulang tidak membanjiri server.
+     */
+    fun sendHeartbeat(context: Context, force: Boolean = false) {
         val license = Prefs.getLicense(context)
         val base = normalizeBaseUrl(Prefs.getBaseUrl(context))
         if (license.isBlank() || base.isBlank()) return
+        if (!force) {
+            val lastMs = Prefs.getLastHeartbeatMs(context)
+            if (lastMs > 0 && System.currentTimeMillis() - lastMs < 60_000) return
+        }
 
         thread {
             try {
@@ -683,6 +695,7 @@ object NotificationDeliveryManager {
                     put("network", networkType)
                     put("device_id", deviceId)
                     put("correlation_id", corrId)
+                    DeviceManager.putDeviceTelemetry(context, this)
                 }
 
                 val req = Request.Builder()
@@ -698,10 +711,29 @@ object NotificationDeliveryManager {
                     .build()
 
                 ApiClient.client.newCall(req).execute().use { res ->
-                    if (res.code == 401 || res.code == 403) {
+                    val body = res.body?.string() ?: ""
+                    // Status perangkat dari server (tercatat / belum
+                    // tercatat / diputuskan dari dashboard) disimpan
+                    // untuk tampilan sinkronisasi. Perangkat yang
+                    // diputuskan tidak menghapus antrean atau
+                    // kredensial lokal; sesi ditandai tidak valid
+                    // dengan pesan jelas dari server.
+                    val deviceStatus = DeviceManager.applyDeviceStatus(context, res.code, body)
+                    if (deviceStatus == "revoked") {
+                        // Pesan sesi sudah diisi applyDeviceStatus.
+                    } else if (res.code == 401 || res.code == 403) {
                         Prefs.setSessionValid(context, false, "API Key tidak valid saat heartbeat (HTTP ${res.code}).")
                     } else if (res.isSuccessful) {
                         Prefs.setSessionValid(context, true)
+                        if (deviceStatus.isBlank()) {
+                            // Server lama: heartbeat diterima, status
+                            // pencatatan perangkat tidak diketahui.
+                            Prefs.setLastHeartbeat(
+                                context,
+                                System.currentTimeMillis(),
+                                "not_recorded"
+                            )
+                        }
                     }
                 }
             } catch (_: Exception) {}

@@ -65,11 +65,60 @@ object DeviceManager {
 
     fun getAppVersion(context: Context): String {
         return try {
-            val ver = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.3.5"
+            val ver = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.3.6"
             if (ver.startsWith("v")) ver else "v$ver"
         } catch (_: Exception) {
-            "v2.3.5"
+            "v2.3.6"
         }
+    }
+
+    /**
+     * Telemetri perangkat untuk heartbeat/registrasi: nama/model,
+     * versi APK, izin notifikasi, jumlah aplikasi yang dipantau
+     * (pilihan manual kamu), dan antrean yang menunggu terkirim.
+     * Tanpa IMEI/identifier sensitif. Panggil dari thread latar
+     * karena membaca antrean offline.
+     */
+    fun putDeviceTelemetry(context: Context, json: JSONObject) {
+        json.put("device_name", getDeviceName())
+        json.put("apk_version", getAppVersion(context).removePrefix("v"))
+        json.put(
+            "notification_permission",
+            ListenerLifecycleHelper.isPermissionGranted(context)
+        )
+        json.put("monitored_app_count", Prefs.getPackages(context).size)
+        json.put("pending_queue_count", OfflineQueue.count(context))
+    }
+
+    /**
+     * Terapkan status perangkat dari respons server ke Prefs supaya
+     * tampilan sinkronisasi di app jujur: tercatat, belum tercatat
+     * karena tabel perangkat belum aktif, atau diputuskan dari
+     * dashboard. Mengembalikan device_status dari server ("" bila
+     * server lama tidak mengirimnya).
+     */
+    fun applyDeviceStatus(context: Context, httpCode: Int, responseBody: String): String {
+        val json = try {
+            if (responseBody.isBlank()) null else JSONObject(responseBody)
+        } catch (_: Exception) {
+            null
+        }
+        val deviceStatus = json?.optString("device_status") ?: ""
+        val serverStatus = json?.optString("status") ?: ""
+        when {
+            httpCode == 403 && (deviceStatus == "revoked" || serverStatus == "DEVICE_REVOKED") -> {
+                Prefs.setLastHeartbeat(context, System.currentTimeMillis(), "revoked")
+                Prefs.setDeviceRegistered(context, false)
+                val message = json?.optString("error")?.takeIf { it.isNotBlank() }
+                    ?: "Perangkat ini sudah diputuskan dari dashboard web."
+                Prefs.setSessionValid(context, false, message)
+            }
+            httpCode in 200..299 && deviceStatus.isNotBlank() -> {
+                Prefs.setLastHeartbeat(context, System.currentTimeMillis(), deviceStatus)
+                Prefs.setDeviceRegistered(context, deviceStatus == "recorded")
+            }
+        }
+        return deviceStatus
     }
 
     fun getBatteryInfo(context: Context): Pair<Int, Boolean> {
@@ -148,6 +197,7 @@ object DeviceManager {
                     put("battery", battery)
                     put("charging", charging)
                     put("network", getNetworkType(context))
+                    putDeviceTelemetry(context, this)
                 }
 
                 val request = Request.Builder()
@@ -163,9 +213,23 @@ object DeviceManager {
 
                 ApiClient.client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
+                    val deviceStatus = applyDeviceStatus(context, response.code, body)
                     if (response.isSuccessful) {
-                        Prefs.setDeviceRegistered(context, true)
-                        onComplete(true, "Perangkat berhasil terdaftar di server Gateway.")
+                        // Server lama tanpa device_status: anggap terdaftar
+                        // seperti perilaku sebelumnya.
+                        if (deviceStatus.isBlank()) Prefs.setDeviceRegistered(context, true)
+                        onComplete(
+                            true,
+                            when (deviceStatus) {
+                                "not_recorded_migration_pending" ->
+                                    "Server menerima, tapi tabel perangkat belum aktif. Perangkat belum tercatat."
+                                "not_recorded" ->
+                                    "Server menerima, tapi perangkat belum tercatat."
+                                else -> "Perangkat berhasil terdaftar di server Gateway."
+                            }
+                        )
+                    } else if (deviceStatus == "revoked") {
+                        onComplete(false, "Perangkat ini sudah diputuskan dari dashboard web.")
                     } else {
                         onComplete(false, "Server merespons kode: ${response.code} (${body.take(100)})")
                     }
