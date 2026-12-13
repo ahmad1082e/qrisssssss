@@ -42,12 +42,24 @@ export const getTeamOverview = createServerFn({ method: "GET" })
       listMembers(access.merchant.id, context.userId),
       listPendingInvitesForEmail(email),
     ]);
+    const { can } = await import("@/lib/team-shared");
+    const canManageTeam = can(access.role, "team.manage");
+    const maskEmail = (value: string) => {
+      const [name, domain] = value.split("@");
+      if (!domain) return "***";
+      return `${(name ?? "").slice(0, 2)}***@${domain}`;
+    };
     return {
       available: list.available,
       storeName: access.merchant.store_name,
       myRole: access.role,
       myEmail: email,
-      members: list.items,
+      members: canManageTeam
+        ? list.items
+        : list.items.map((item) => ({
+            ...item,
+            email: item.email === email ? item.email : maskEmail(item.email),
+          })),
       pendingInvitesForMe: pending,
     };
   });

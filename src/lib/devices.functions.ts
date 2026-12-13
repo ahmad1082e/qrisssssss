@@ -16,9 +16,11 @@ export type { DeviceListItem };
 export const listDevices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ available: boolean; devices: DeviceListItem[] }> => {
-    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { listDevicesForMerchant } = await import("@/lib/devices.server");
-    const { merchant } = await resolveEffectiveMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "devices.manage");
+    const { merchant } = access;
     return listDevicesForMerchant(merchant.id);
   });
 

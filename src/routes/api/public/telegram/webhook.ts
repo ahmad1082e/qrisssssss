@@ -23,7 +23,19 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
       POST: async ({ request }) => {
         try {
           const webhookSecret = process.env["TELEGRAM_WEBHOOK_SECRET"]?.trim();
-          if (webhookSecret) {
+          if (!webhookSecret) {
+            // Fail-closed: tanpa secret, update palsu tidak diterima.
+            // Aktivasi: set TELEGRAM_WEBHOOK_SECRET di env server lalu
+            // panggil setWebhook Telegram dengan secret_token yang sama.
+            console.error(
+              "[telegram-webhook] TELEGRAM_WEBHOOK_SECRET belum diset; webhook ditolak (fail-closed).",
+            );
+            return Response.json(
+              { ok: false, error: "Webhook Telegram belum diaktifkan di server." },
+              { status: 503 },
+            );
+          }
+          {
             const { timingSafeEqual } = await import("node:crypto");
             const providedSecret =
               request.headers.get("x-telegram-bot-api-secret-token")?.trim() ?? "";
@@ -39,10 +51,6 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
                 { status: 401 },
               );
             }
-          } else {
-            console.warn(
-              "[telegram-webhook] TELEGRAM_WEBHOOK_SECRET belum diset; verifikasi header webhook dilewati.",
-            );
           }
 
           const body = (await request.json().catch(() => ({}))) as {
@@ -59,6 +67,16 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
 
           if (!chatId) {
             return Response.json({ ok: true });
+          }
+
+          const { checkRateLimitPersistent } = await import("@/lib/ratelimit.server");
+          const { extractClientIp } = await import("@/lib/security-helpers.server");
+          const [ipLimit, chatLimit] = await Promise.all([
+            checkRateLimitPersistent(`tg_webhook_ip:${extractClientIp(request)}`, 60, 60),
+            checkRateLimitPersistent(`tg_webhook_chat:${String(chatId)}`, 20, 60),
+          ]);
+          if (!ipLimit.allowed || !chatLimit.allowed) {
+            return Response.json({ ok: false, error: "Terlalu banyak permintaan." }, { status: 429 });
           }
 
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -97,10 +115,39 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
                 .maybeSingle();
 
               if (!error && merchant) {
-                await supabaseAdmin
+                const { randomBytes } = await import("node:crypto");
+                const previousChatId = merchant.telegram_chat_id;
+                // Token sekali pakai: rotasi bersamaan dengan pairing.
+                const { error: updateError } = await supabaseAdmin
                   .from("merchants")
-                  .update({ telegram_chat_id: String(chatId) })
-                  .eq("id", merchant.id);
+                  .update({
+                    telegram_chat_id: String(chatId),
+                    telegram_link_token: randomBytes(24).toString("hex"),
+                  })
+                  .eq("id", merchant.id)
+                  .eq("telegram_link_token", token);
+                if (updateError) {
+                  console.error("[telegram-webhook] pairing gagal:", updateError.message);
+                  await reply(
+                    "<b>Pairing gagal di server.</b>\n\nCoba lagi dari dashboard menu <b>Integrasi Bot Telegram</b>.",
+                  );
+                  return Response.json({ ok: false, matched: false }, { status: 500 });
+                }
+                if (previousChatId && previousChatId !== String(chatId) && botToken) {
+                  try {
+                    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        chat_id: previousChatId,
+                        text: "Notifikasi Telegram toko kamu baru saja dipindahkan ke chat lain. Bila bukan kamu, hubungkan ulang dari dashboard dan periksa anggota tim.",
+                      }),
+                      signal: AbortSignal.timeout(8_000),
+                    });
+                  } catch {
+                    // Pemberitahuan chat lama best-effort.
+                  }
+                }
 
                 const safeStoreName = escapeHtml(String(merchant.store_name ?? ""));
                 const safeChatId = escapeHtml(String(chatId));
@@ -112,7 +159,7 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
                     `Status: <b>AKTIF</b>\n\n` +
                     `Setiap transaksi QRIS yang terverifikasi akan otomatis dikirimkan ke chat ini secara real-time.`,
                 );
-                return Response.json({ ok: true, matched: true, merchantId: merchant.id });
+                return Response.json({ ok: true, matched: true });
               } else {
                 const safeChatId = escapeHtml(String(chatId));
                 await reply(
@@ -143,8 +190,8 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
 
           return Response.json({ ok: true });
         } catch (err) {
-          console.error("[telegram-webhook] Error:", err);
-          return Response.json({ ok: true });
+          console.error("[telegram-webhook] Error:", err instanceof Error ? err.message : "unknown");
+          return Response.json({ ok: false }, { status: 500 });
         }
       },
     },

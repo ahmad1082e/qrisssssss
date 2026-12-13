@@ -10,8 +10,8 @@ export type { TicketDetail, TicketListItem };
 /**
  * Server function Pusat Bantuan. Tiket terfilter merchant efektif;
  * admin global (user_roles) melihat semua tiket dan balasannya
- * ditandai admin. Membuat/membalas tiket butuh permission
- * support.write (viewer baca saja), ditegakkan server-side.
+ * ditandai admin. Membaca/membuat/membalas tiket butuh permission
+ * support.write (viewer tidak melihat isi tiket), ditegakkan server-side.
  */
 
 function claimsEmail(claims: unknown): string | null {
@@ -45,7 +45,10 @@ export const listSupportTickets = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => listSchema.parse(input ?? {}))
   .handler(async ({ data, context }): Promise<SupportPageData> => {
-    const { access, isGlobalAdmin } = await resolveSupportContext(context.userId);
+    const { access, isGlobalAdmin, requirePermission } = await resolveSupportContext(
+      context.userId,
+    );
+    if (!isGlobalAdmin) requirePermission(access.role, "support.write");
     const { listTickets } = await import("@/lib/support.server");
     const { can } = await import("@/lib/team-shared");
     const result = await listTickets({
@@ -104,7 +107,10 @@ export const getSupportTicket = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => ticketIdSchema.parse(input))
   .handler(async ({ data, context }): Promise<TicketDetail> => {
-    const { access, isGlobalAdmin } = await resolveSupportContext(context.userId);
+    const { access, isGlobalAdmin, requirePermission } = await resolveSupportContext(
+      context.userId,
+    );
+    if (!isGlobalAdmin) requirePermission(access.role, "support.write");
     const { getTicketDetail } = await import("@/lib/support.server");
     return getTicketDetail({
       ticketId: data.ticketId,
@@ -174,7 +180,10 @@ export const getSupportAttachmentUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => attachmentUrlSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { access, isGlobalAdmin } = await resolveSupportContext(context.userId);
+    const { access, isGlobalAdmin, requirePermission } = await resolveSupportContext(
+      context.userId,
+    );
+    if (!isGlobalAdmin) requirePermission(access.role, "support.write");
     const { getAttachmentDownloadUrl } = await import("@/lib/support.server");
     return getAttachmentDownloadUrl({
       ticketId: data.ticketId,

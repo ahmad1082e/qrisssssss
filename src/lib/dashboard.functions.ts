@@ -3006,7 +3006,9 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
 export type TelegramSettingsSummary = {
   isConnected: boolean;
   chatId: string | null;
+  /** Kosong untuk role tanpa settings.manage (viewer tidak dapat token). */
   linkToken: string;
+  canManage: boolean;
   botUsername: string;
   preferences: {
     notify_invoice_created: boolean;
@@ -3024,11 +3026,14 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<TelegramSettingsSummary> => {
     const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { can } = await import("@/lib/team-shared");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { getPreferences, getBotToken } = await import("@/lib/telegram.server");
+    const { loadTelegramPreferences, hasCustomBotToken } =
+      await import("@/lib/telegram.server");
 
     const access = await resolveEffectiveMerchant(context.userId);
     const merchant = access.merchant;
+    const canManage = can(access.role, "settings.manage");
     const { data } = await supabaseAdmin
       .from("merchants")
       .select("telegram_chat_id, telegram_link_token")
@@ -3036,8 +3041,23 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
       .maybeSingle();
 
     const isConnected = Boolean(data?.telegram_chat_id);
-    const linkToken = data?.telegram_link_token || "falyzx";
-    const botToken = getBotToken(merchant.id);
+    let linkToken = "";
+    if (canManage) {
+      linkToken = data?.telegram_link_token ?? "";
+      // Token pairing wajib acak kuat; token lama pendek/kosong dirotasi.
+      if (linkToken.length < 32) {
+        const { randomBytes } = await import("node:crypto");
+        linkToken = randomBytes(24).toString("hex");
+        const { error } = await supabaseAdmin
+          .from("merchants")
+          .update({ telegram_link_token: linkToken })
+          .eq("id", merchant.id);
+        if (error) {
+          console.error("[telegram] rotasi token pairing gagal:", error.message);
+          linkToken = "";
+        }
+      }
+    }
     const botUsername = (process.env["TELEGRAM_BOT_USERNAME"] || "lyxegatewaybot").replace(
       /^@/,
       "",
@@ -3045,11 +3065,12 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
 
     return {
       isConnected,
-      chatId: data?.telegram_chat_id ?? null,
+      chatId: canManage ? (data?.telegram_chat_id ?? null) : null,
       linkToken,
+      canManage,
       botUsername,
-      preferences: getPreferences(merchant.id),
-      hasCustomToken: Boolean(botToken && botToken !== process.env["TELEGRAM_BOT_TOKEN"]),
+      preferences: await loadTelegramPreferences(merchant.id),
+      hasCustomToken: await hasCustomBotToken(merchant.id),
     };
   });
 
@@ -3084,8 +3105,8 @@ export const updateTelegramPreferences = createServerFn({ method: "POST" })
     const merchant = access.merchant;
     requirePermission(access.role, "settings.manage");
 
-    const updated = savePreferences(merchant.id, data);
-    return { ok: true, preferences: updated };
+    const { preferences, persisted } = await savePreferences(merchant.id, data);
+    return { ok: true, preferences, persisted };
   });
 
 export const requestTelegramVerificationCode = createServerFn({ method: "POST" })
@@ -3209,9 +3230,10 @@ export const sendTelegramTestNotification = createServerFn({ method: "POST" })
 export const listTelegramDeliveryLogs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { getTelegramDeliveryHistory } = await import("@/lib/telegram.server");
     const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "settings.manage");
     const merchant = access.merchant;
 
     return getTelegramDeliveryHistory(merchant.id);
@@ -3374,6 +3396,7 @@ export const getSmartReconciliationData = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { can } = await import("@/lib/team-shared");
     const { getReconciliationSummary, listReconciliationItems } =
       await import("@/lib/reconciliation.server");
     const access = await resolveEffectiveMerchant(context.userId);
@@ -3385,6 +3408,7 @@ export const getSmartReconciliationData = createServerFn({ method: "GET" })
         status: data.status,
         search: data.search,
         limit: data.limit,
+        includeRaw: can(access.role, "transactions.write"),
       }),
     ]);
 
@@ -3478,9 +3502,10 @@ export const dismissReconciliationItemAction = createServerFn({ method: "POST" }
 export const getReconciliationAuditLogsAction = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { listReconciliationAuditLogs } = await import("@/lib/reconciliation.server");
     const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "transactions.write");
     const merchant = access.merchant;
 
     const logs = await listReconciliationAuditLogs(merchant.id);

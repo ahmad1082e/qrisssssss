@@ -264,10 +264,22 @@ function TelegramIntegrationPage() {
   }
 
   const { merchant } = workspace.data;
-  const { isConnected, chatId, linkToken, botUsername, hasCustomToken } = telegram.data;
+  const { isConnected, chatId, linkToken, botUsername, hasCustomToken, canManage } = telegram.data;
   const deliveryList = logs.data ?? [];
 
   const telegramDeepLink = `https://t.me/${botUsername}?start=${linkToken}`;
+
+  if (!canManage) {
+    return (
+      <div className="space-y-4 max-w-5xl">
+        <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Bot Telegram</h1>
+        <p className="text-sm text-muted-foreground">
+          Status: {isConnected ? "terhubung" : "belum terhubung"}. Token pairing dan pengaturan
+          Telegram hanya bisa dilihat dan diubah pemilik atau admin toko.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-5xl">

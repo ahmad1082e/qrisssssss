@@ -1,4 +1,10 @@
-import { randomInt } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomInt,
+} from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTime, formatIDR } from "@/lib/format";
 
@@ -32,9 +38,110 @@ export const DEFAULT_PREFERENCES: TelegramPreferences = {
   notify_daily_summary: true,
 };
 
-// In-memory stores for preferences and custom bot tokens
+// Cache proses di atas tabel merchant_telegram_settings (migration
+// 20261214000000). Tabel adalah sumber kebenaran; cache 60 detik hanya
+// menghemat query. Selama migration belum jalan, nilai hanya di cache
+// dan savePreferences melaporkan persisted:false secara jujur.
 const preferencesStore = new Map<string, TelegramPreferences>();
 const customTokenStore = new Map<string, string>();
+const settingsLoadedAt = new Map<string, number>();
+const SETTINGS_CACHE_MS = 60_000;
+
+function encryptionKey(): Buffer | null {
+  const secret = (
+    process.env["TELEGRAM_TOKEN_ENCRYPTION_KEY"] ||
+    process.env["SESSION_SECRET"] ||
+    process.env["CHECKOUT_TOKEN_SECRET"]
+  )?.trim();
+  if (!secret || secret.length < 16) return null;
+  return createHash("sha256").update(secret).digest();
+}
+
+export function encryptBotToken(token: string): string | null {
+  const key = encryptionKey();
+  if (!key) return null;
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `enc:v1:${iv.toString("base64")}:${tag.toString("base64")}:${ciphertext.toString("base64")}`;
+}
+
+export function decryptBotToken(stored: string): string | null {
+  const key = encryptionKey();
+  if (!key || !stored.startsWith("enc:v1:")) return null;
+  try {
+    const [, , ivB64, tagB64, dataB64] = stored.split(":");
+    const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivB64!, "base64"));
+    decipher.setAuthTag(Buffer.from(tagB64!, "base64"));
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataB64!, "base64")),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+type TelegramSettingsRow = {
+  merchant_id: string;
+  preferences: Partial<TelegramPreferences> | null;
+  custom_bot_token_encrypted: string | null;
+};
+
+async function loadTelegramSettings(merchantId: string, force = false): Promise<void> {
+  const loadedAt = settingsLoadedAt.get(merchantId) ?? 0;
+  if (!force && Date.now() - loadedAt < SETTINGS_CACHE_MS) return;
+  settingsLoadedAt.set(merchantId, Date.now());
+  try {
+    const { untypedTable } = await import("@/lib/untyped-db.server");
+    const { data, error } = await untypedTable<TelegramSettingsRow>(
+      "merchant_telegram_settings",
+    )
+      .select("merchant_id, preferences, custom_bot_token_encrypted")
+      .eq("merchant_id", merchantId)
+      .maybeSingle();
+    if (error || !data) return;
+    if (data.preferences) {
+      preferencesStore.set(merchantId, { ...DEFAULT_PREFERENCES, ...data.preferences });
+    }
+    if (data.custom_bot_token_encrypted) {
+      const token = decryptBotToken(data.custom_bot_token_encrypted);
+      if (token) customTokenStore.set(merchantId, token);
+    }
+  } catch {
+    // Tabel belum ada: cache proses saja.
+  }
+}
+
+async function persistTelegramSettings(
+  merchantId: string,
+  patch: { preferences?: TelegramPreferences; customToken?: string | null },
+): Promise<boolean> {
+  try {
+    const { untypedTable } = await import("@/lib/untyped-db.server");
+    const row: Record<string, unknown> = {
+      merchant_id: merchantId,
+      preferences: patch.preferences ?? getPreferences(merchantId),
+      updated_at: new Date().toISOString(),
+    };
+    if (patch.customToken !== undefined) {
+      if (patch.customToken) {
+        const encrypted = encryptBotToken(patch.customToken);
+        if (!encrypted) return false;
+        row["custom_bot_token_encrypted"] = encrypted;
+      } else {
+        row["custom_bot_token_encrypted"] = null;
+      }
+    }
+    const { error } = await untypedTable<TelegramSettingsRow>(
+      "merchant_telegram_settings",
+    ).upsert(row, { onConflict: "merchant_id" });
+    return !error;
+  } catch {
+    return false;
+  }
+}
 const verificationCodeStore = new Map<
   string,
   { code: string; chatId: string; expiresAt: number; attempts: number; customToken?: string }
@@ -62,22 +169,42 @@ export function getBotToken(merchantId?: string): string {
   return process.env["TELEGRAM_BOT_TOKEN"]?.trim() || "";
 }
 
-export function setCustomBotToken(merchantId: string, token: string): void {
-  if (token.trim()) {
-    customTokenStore.set(merchantId, token.trim());
-  } else {
-    customTokenStore.delete(merchantId);
+/** Simpan custom bot token terenkripsi; false bila tidak bisa persisten. */
+export async function setCustomBotToken(
+  merchantId: string,
+  token: string,
+): Promise<boolean> {
+  const clean = token.trim();
+  if (clean) {
+    if (!encryptBotToken(clean)) return false;
+    customTokenStore.set(merchantId, clean);
+    return persistTelegramSettings(merchantId, { customToken: clean });
   }
+  customTokenStore.delete(merchantId);
+  return persistTelegramSettings(merchantId, { customToken: null });
+}
+
+export async function loadTelegramPreferences(
+  merchantId: string,
+): Promise<TelegramPreferences> {
+  await loadTelegramSettings(merchantId);
+  return getPreferences(merchantId);
+}
+
+export async function hasCustomBotToken(merchantId: string): Promise<boolean> {
+  await loadTelegramSettings(merchantId);
+  return customTokenStore.has(merchantId);
 }
 
 export function getPreferences(merchantId: string): TelegramPreferences {
   return preferencesStore.get(merchantId) || { ...DEFAULT_PREFERENCES };
 }
 
-export function savePreferences(
+export async function savePreferences(
   merchantId: string,
   prefs: TelegramPreferencesInput,
-): TelegramPreferences {
+): Promise<{ preferences: TelegramPreferences; persisted: boolean }> {
+  await loadTelegramSettings(merchantId);
   const current = getPreferences(merchantId);
   const updated: TelegramPreferences = {
     notify_invoice_created: prefs.notify_invoice_created ?? current.notify_invoice_created,
@@ -89,7 +216,8 @@ export function savePreferences(
     notify_daily_summary: prefs.notify_daily_summary ?? current.notify_daily_summary,
   };
   preferencesStore.set(merchantId, updated);
-  return updated;
+  const persisted = await persistTelegramSettings(merchantId, { preferences: updated });
+  return { preferences: updated, persisted };
 }
 
 /**
@@ -275,6 +403,7 @@ export async function sendTelegramNotification(
     dedupeStore.set(options.dedupeKey, Date.now());
   }
 
+  await loadTelegramSettings(merchantId);
   // Check preferences
   if (eventType in DEFAULT_PREFERENCES) {
     const prefs = getPreferences(merchantId);
@@ -440,7 +569,14 @@ export async function verifyAndBindChat(
   }
 
   if (item.customToken) {
-    setCustomBotToken(merchantId, item.customToken);
+    const saved = await setCustomBotToken(merchantId, item.customToken);
+    if (!saved) {
+      return {
+        success: false,
+        error:
+          "Custom bot token tidak bisa disimpan aman di server. Atur TELEGRAM_TOKEN_ENCRYPTION_KEY atau SESSION_SECRET, lalu coba lagi.",
+      };
+    }
   }
 
   const { error } = await supabaseAdmin
@@ -449,7 +585,8 @@ export async function verifyAndBindChat(
     .eq("id", merchantId);
 
   if (error) {
-    return { success: false, error: error.message };
+    console.error("[telegram] bind chat gagal:", error.message);
+    return { success: false, error: "Gagal menghubungkan chat Telegram. Coba lagi sebentar." };
   }
 
   verificationCodeStore.delete(merchantId);
@@ -465,7 +602,14 @@ export async function bindChatDirectly(
   customToken?: string,
 ): Promise<{ success: boolean; error?: string }> {
   if (customToken) {
-    setCustomBotToken(merchantId, customToken);
+    const saved = await setCustomBotToken(merchantId, customToken);
+    if (!saved) {
+      return {
+        success: false,
+        error:
+          "Custom bot token tidak bisa disimpan aman di server. Atur TELEGRAM_TOKEN_ENCRYPTION_KEY atau SESSION_SECRET, lalu coba lagi.",
+      };
+    }
   }
 
   const { error } = await supabaseAdmin
@@ -473,7 +617,10 @@ export async function bindChatDirectly(
     .update({ telegram_chat_id: chatId.trim() })
     .eq("id", merchantId);
 
-  if (error) return { success: false, error: error.message };
+  if (error) {
+    console.error("[telegram] bind chat gagal:", error.message);
+    return { success: false, error: "Gagal menghubungkan chat Telegram. Coba lagi sebentar." };
+  }
   return { success: true };
 }
 
@@ -488,8 +635,12 @@ export async function disconnectTelegramChat(
     .update({ telegram_chat_id: null })
     .eq("id", merchantId);
 
-  if (error) return { success: false, error: error.message };
+  if (error) {
+    console.error("[telegram] disconnect gagal:", error.message);
+    return { success: false, error: "Gagal memutuskan Telegram. Coba lagi sebentar." };
+  }
   customTokenStore.delete(merchantId);
+  await persistTelegramSettings(merchantId, { customToken: null });
   verificationCodeStore.delete(merchantId);
   return { success: true };
 }

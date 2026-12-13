@@ -202,9 +202,46 @@ export async function getSubscriptionOverview(merchantId: string): Promise<Subsc
 }
 
 /**
- * Ubah paket manual oleh pemilik/admin. Pembayaran dicatat sebagai
- * catatan manual; tidak ada pembayaran otomatis. Riwayat selalu
- * ditulis (bila tabel riwayat ada) dan audit log dicatat.
+ * Pengajuan naik paket oleh pemilik toko. Paket berbayar TIDAK aktif
+ * dari sini: aktivasi hanya admin global (changePlan) setelah
+ * pembayaran terverifikasi manual. Bila tabel pengajuan belum ada,
+ * pengajuan dicatat di audit log dan pesan jujur dikembalikan.
+ */
+export async function requestPlanUpgrade(input: {
+  merchantId: string;
+  actorUserId: string;
+  plan: PlanId;
+  months: number | null;
+  note: string | null;
+}): Promise<{ recorded: boolean }> {
+  const { untypedTable, isTableMissing } = await import("@/lib/untyped-db.server");
+  const requests = untypedTable<{ id: string }>("subscription_requests");
+  const { error } = await requests.insert({
+    merchant_id: input.merchantId,
+    requested_plan: input.plan,
+    months: input.months ?? 1,
+    note: input.note?.trim().slice(0, 300) || null,
+    status: "pending",
+    requested_by: input.actorUserId,
+  });
+  await writeAuditLog({
+    merchantId: input.merchantId,
+    userId: input.actorUserId,
+    action: "subscription_upgrade_requested",
+    targetType: "merchant_subscription",
+    metadata: { requested_plan: input.plan, months: input.months ?? 1 },
+  });
+  if (error && !isTableMissing(error)) {
+    console.warn("[subscription] Pengajuan paket gagal dicatat:", error.message);
+    return { recorded: false };
+  }
+  return { recorded: !error };
+}
+
+/**
+ * Tetapkan paket oleh admin global setelah pembayaran terverifikasi,
+ * atau turun ke free oleh pemilik. Bukan jalur merchant menaikkan
+ * paket sendiri (lihat requestPlanUpgrade).
  */
 export async function changePlan(input: {
   merchantId: string;
@@ -243,7 +280,10 @@ export async function changePlan(input: {
     )
     .select(SUB_COLUMNS)
     .single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("[subscription] changePlan gagal:", error.message);
+    throw new Error("Gagal mengubah paket. Coba lagi sebentar.");
+  }
 
   const { error: historyError } = await history().insert({
     merchant_id: input.merchantId,

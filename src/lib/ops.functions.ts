@@ -22,8 +22,8 @@ export type {
 
 /**
  * Server function Batch C. Permission ditegakkan server-side lewat
- * matriks team-shared: viewer baca saja, backup hanya pemilik/admin,
- * maintenance hanya admin global (user_roles).
+ * matriks team-shared: viewer baca saja; backup dan maintenance
+ * hanya admin global (user_roles), bukan merchant biasa.
  */
 
 export const getPlaygroundHistory = createServerFn({ method: "GET" })
@@ -32,17 +32,16 @@ export const getPlaygroundHistory = createServerFn({ method: "GET" })
     const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { listPlaygroundHistory } = await import("@/lib/ops.server");
     const access = await resolveEffectiveMerchant(context.userId);
-    requirePermission(access.role, "read");
+    requirePermission(access.role, "playground.use");
     return listPlaygroundHistory(access.merchant.id);
   });
 
 export const getBackupOverviewAction = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<BackupOverview> => {
-    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
+    const { requireAdminUser } = await import("@/lib/security.server");
     const { getBackupOverview } = await import("@/lib/ops.server");
-    const access = await resolveEffectiveMerchant(context.userId);
-    requirePermission(access.role, "backup.view");
+    await requireAdminUser(context.userId);
     return getBackupOverview();
   });
 

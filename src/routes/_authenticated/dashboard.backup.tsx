@@ -58,7 +58,7 @@ function BackupPage() {
         <p className="mt-1 text-xs text-muted-foreground">
           {overview.error instanceof Error
             ? overview.error.message
-            : "Coba lagi sebentar lagi. Halaman ini hanya untuk pemilik dan admin toko."}
+            : "Coba lagi sebentar lagi. Metadata backup platform hanya untuk admin global."}
         </p>
         <Button
           size="sm"

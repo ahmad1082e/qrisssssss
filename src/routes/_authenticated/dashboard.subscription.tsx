@@ -104,7 +104,7 @@ export function SubscriptionPage() {
         },
       }),
     onSuccess: (res) => {
-      toast.success(`Paket toko sekarang ${res.planLabel}.`);
+      toast.success(res.requestMessage ?? `Paket toko sekarang ${res.planLabel}.`);
       setNote("");
       void queryClient.invalidateQueries({ queryKey: ["subscription-page"] });
     },
@@ -236,10 +236,10 @@ export function SubscriptionPage() {
       {data.available && data.canManage ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Ubah paket</CardTitle>
+            <CardTitle className="text-base">Paket toko</CardTitle>
             <CardDescription>
-              Pembayaran paket dicatat manual untuk sekarang. Isi catatan pembayaran (mis. transfer
-              tanggal berapa) supaya riwayatnya jelas. Tidak ada tagihan otomatis dari halaman ini.
+              Turun ke paket gratis berlaku langsung. Naik ke paket berbayar berupa pengajuan:
+              paket aktif setelah pembayaran terverifikasi oleh admin, bukan dari halaman ini.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -282,7 +282,7 @@ export function SubscriptionPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="plan-note">Catatan pembayaran manual</Label>
+                <Label htmlFor="plan-note">Catatan pengajuan</Label>
                 <Input
                   id="plan-note"
                   placeholder="Mis. transfer 13 Des 2026"
@@ -292,7 +292,7 @@ export function SubscriptionPage() {
                 />
               </div>
               <Button type="submit" disabled={changeMutation.isPending}>
-                {changeMutation.isPending ? "Menyimpan..." : "Tetapkan paket"}
+                {changeMutation.isPending ? "Menyimpan..." : plan === "free" ? "Turun ke gratis" : "Ajukan naik paket"}
               </Button>
             </form>
             {data.paymentNote ? (

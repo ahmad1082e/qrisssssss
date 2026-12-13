@@ -18,6 +18,7 @@ type FilterBuilder<Row> = {
   lt: (col: string, val: string) => FilterBuilder<Row>;
   order: (col: string, opts: { ascending: boolean; nullsFirst?: boolean }) => FilterBuilder<Row>;
   limit: (n: number) => FilterBuilder<Row>;
+  range: (from: number, to: number) => FilterBuilder<Row>;
   select: (cols: string) => {
     single: () => PromiseLike<{ data: Row | null; error: DbError }>;
     maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
@@ -56,7 +57,9 @@ export type UntypedTable<Row> = {
   ) => {
     select: (cols: string) => {
       single: () => PromiseLike<{ data: Row | null; error: DbError }>;
+      maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
     };
+    then: PromiseLike<{ error: DbError }>["then"];
   };
   delete: () => FilterBuilder<Row>;
 };

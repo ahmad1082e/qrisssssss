@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTime, formatIDR } from "@/lib/format";
 import { markInvoicePaid } from "@/lib/invoices.server";
+import { maskNotificationText } from "@/lib/analytics-shared";
 
 export type ReconciliationStatus =
   "MATCHED" | "NEEDS_REVIEW" | "UNMATCHED" | "DUPLICATE_CANDIDATE" | "VERIFIED";
@@ -83,12 +84,24 @@ export function normalizeReconciliationStatus(matchResult: string): Reconciliati
  * Fetch reconciliation summary counts and volumes
  */
 export async function getReconciliationSummary(merchantId: string): Promise<ReconciliationSummary> {
-  const { data: rawEvents } = await supabaseAdmin
-    .from("notification_events")
-    .select("match_result, parsed_amount, source, raw_text")
-    .eq("merchant_id", merchantId);
+  type EventRow = { match_result: string; parsed_amount: number | null; source: string | null };
+  const rawEvents: EventRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabaseAdmin
+      .from("notification_events")
+      .select("match_result, parsed_amount, source")
+      .eq("merchant_id", merchantId)
+      .order("created_at", { ascending: true })
+      .range(from, from + 999);
+    if (error) {
+      console.error("[reconciliation] ringkasan gagal:", error.message);
+      throw new Error("Gagal memuat ringkasan rekonsiliasi. Coba lagi sebentar.");
+    }
+    rawEvents.push(...((data ?? []) as EventRow[]));
+    if (!data || data.length < 1000) break;
+  }
 
-  const events = (rawEvents ?? []).filter((e) => {
+  const events = rawEvents.filter((e) => {
     const src = (e.source ?? "").toUpperCase();
     return src !== "TEST" && !src.includes("TELEGRAM");
   });
@@ -148,6 +161,8 @@ export async function listReconciliationItems(
     status?: string | undefined;
     search?: string | undefined;
     limit?: number | undefined;
+    /** Teks notifikasi mentah hanya untuk role transaksi; selain itu tersamar. */
+    includeRaw?: boolean | undefined;
   },
 ): Promise<ReconciliationItem[]> {
   const limit = Math.min(options?.limit ?? 150, 300);
@@ -235,7 +250,7 @@ export async function listReconciliationItems(
     items.push({
       id: row.id,
       source: row.source || "Notifikasi",
-      rawText: row.raw_text,
+      rawText: options?.includeRaw ? row.raw_text : maskNotificationText(row.raw_text),
       parsedAmount,
       status,
       createdAt: row.created_at,
@@ -575,7 +590,7 @@ export async function listReconciliationAuditLogs(
  * Generate CSV Report string
  */
 export async function generateReconciliationCsvReport(merchantId: string): Promise<string> {
-  const items = await listReconciliationItems(merchantId, { limit: 500 });
+  const items = await listReconciliationItems(merchantId, { limit: 500, includeRaw: true });
 
   const headers = [
     "ID Mutasi",
@@ -592,7 +607,8 @@ export async function generateReconciliationCsvReport(merchantId: string): Promi
 
   const escapeCsv = (val: string | number | null | undefined) => {
     if (val === null || val === undefined) return '""';
-    const s = String(val).replace(/"/g, '""');
+    let s = String(val).replace(/"/g, '""');
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return `"${s}"`;
   };
 

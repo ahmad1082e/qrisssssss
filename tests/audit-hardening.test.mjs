@@ -122,3 +122,30 @@ test("login Android signOut scope local", () => {
   assert.doesNotMatch(appLogin, /signOut\(\)/);
   assert.match(appLogin, /signOut\(\{ scope: "local" \}\)/);
 });
+
+test("naik paket berbayar hanya pengajuan; backup khusus admin global", () => {
+  const sub = fs.readFileSync("src/lib/subscription.functions.ts", "utf8");
+  assert.match(sub, /data\.plan !== "free" && !isGlobalAdmin/);
+  assert.match(sub, /requestPlanUpgrade/);
+  const ops = fs.readFileSync("src/lib/ops.functions.ts", "utf8");
+  assert.match(ops, /requireAdminUser\(context\.userId\)/);
+  assert.doesNotMatch(ops, /backup\.view/);
+});
+
+test("token pairing Telegram: viewer tidak dapat, webhook fail-closed + rotasi", () => {
+  const dash = fs.readFileSync("src/lib/dashboard.functions.ts", "utf8");
+  assert.doesNotMatch(dash, /\|\| "falyzx"/);
+  assert.match(dash, /canManage \? \(data\?\.telegram_chat_id/);
+  const webhook = fs.readFileSync("src/routes/api/public/telegram/webhook.ts", "utf8");
+  assert.match(webhook, /fail-closed/);
+  assert.match(webhook, /telegram_link_token: randomBytes\(24\)/);
+  assert.doesNotMatch(webhook, /merchantId: merchant\.id/);
+  assert.match(webhook, /tg_webhook_chat/);
+});
+
+test("preferensi/token Telegram persisten terenkripsi, bukan hanya memori", () => {
+  const tg = fs.readFileSync("src/lib/telegram.server.ts", "utf8");
+  assert.match(tg, /merchant_telegram_settings/);
+  assert.match(tg, /aes-256-gcm/);
+  assert.match(tg, /persisted/);
+});
