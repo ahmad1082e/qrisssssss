@@ -54,10 +54,13 @@ import {
   cancelInvoiceManually,
   clearTestNotifications,
   type DashboardInvoice,
-  listInvoices,
+  exportTransactions,
+  getTransactionDetail,
   listNotificationEvents,
+  listTransactions,
   markInvoicePaidManually,
 } from "@/lib/dashboard.functions";
+import { buildCsv, buildExcelXls, type DatePreset } from "@/lib/transactions-query";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -65,14 +68,17 @@ export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
   head: () => ({
     meta: [
       { title: "Transaksi — FALYZX GATEWAY" },
-      { name: "description", content: "Daftar tagihan invoice, pencarian, dan rekonsiliasi mutasi pembayaran." },
+      {
+        name: "description",
+        content: "Daftar tagihan invoice, pencarian, dan rekonsiliasi mutasi pembayaran.",
+      },
     ],
   }),
   component: TransactionsPage,
 });
 
-const STATUS_FILTERS = ["ALL", "PENDING", "PAID", "CANCELLED", "EXPIRED"] as const;
-type DateFilter = "ALL" | "TODAY" | "7D" | "30D";
+const STATUS_FILTERS = ["ALL", "PENDING", "PAID", "CANCELLED", "EXPIRED", "FAILED"] as const;
+type SortBy = "created_at" | "amount_final" | "paid_at";
 
 function getStatusBadge(status: string) {
   if (status === "PAID") {
@@ -105,7 +111,9 @@ function getStatusBadge(status: string) {
 
 function TransactionsPage() {
   const queryClient = useQueryClient();
-  const fetchInvoices = useServerFn(listInvoices);
+  const fetchTransactions = useServerFn(listTransactions);
+  const fetchExport = useServerFn(exportTransactions);
+  const fetchDetail = useServerFn(getTransactionDetail);
   const fetchEvents = useServerFn(listNotificationEvents);
   const markPaid = useServerFn(markInvoicePaidManually);
   const cancelInvoiceFn = useServerFn(cancelInvoiceManually);
@@ -113,20 +121,52 @@ function TransactionsPage() {
 
   const [activeTab, setActiveTab] = useState<"invoices" | "notifications">("invoices");
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]>("ALL");
-  const [dateFilter, setDateFilter] = useState<DateFilter>("ALL");
+  const [dateFilter, setDateFilter] = useState<DatePreset>("ALL");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [appliedCustom, setAppliedCustom] = useState<{ start: string; end: string } | null>(null);
+  const [sourceFilter, setSourceFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [sortBy, setSortBy] = useState<SortBy>("created_at");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [selectedInvoice, setSelectedInvoice] = useState<DashboardInvoice | null>(null);
   const [copiedRef, setCopiedRef] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [exporting, setExporting] = useState<"csv" | "xls" | null>(null);
 
-  // Pagination state
+  // Pagination server-side: halaman dan ukuran dikirim ke server.
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
 
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  const filterInput = {
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    status: statusFilter,
+    datePreset: dateFilter,
+    ...(dateFilter === "CUSTOM" && appliedCustom
+      ? { customStart: appliedCustom.start, customEnd: appliedCustom.end }
+      : {}),
+    ...(sourceFilter ? { source: sourceFilter } : {}),
+    sortBy,
+    sortDir,
+  };
+
   const invoices = useQuery({
-    queryKey: ["invoices", statusFilter],
-    queryFn: () => fetchInvoices({ data: { status: statusFilter } }),
+    queryKey: ["transactions", filterInput, page, pageSize],
+    queryFn: () => fetchTransactions({ data: { ...filterInput, page, pageSize } }),
     refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
+  });
+
+  const detailQuery = useQuery({
+    queryKey: ["transaction-detail", selectedInvoice?.id],
+    queryFn: () => fetchDetail({ data: { invoiceId: selectedInvoice?.id ?? "" } }),
+    enabled: Boolean(selectedInvoice),
   });
 
   const events = useQuery({
@@ -139,15 +179,12 @@ function TransactionsPage() {
   useEffect(() => {
     const channel = supabase
       .channel("transactions-live-channel")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "invoices" },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ["invoices"] });
-          void queryClient.invalidateQueries({ queryKey: ["workspace"] });
-          void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
-        },
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "invoices" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+        void queryClient.invalidateQueries({ queryKey: ["transaction-detail"] });
+        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+        void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
+      })
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "notification_events" },
@@ -168,7 +205,8 @@ function TransactionsPage() {
     onSuccess: () => {
       toast.success("Invoice berhasil ditandai Lunas");
       setSelectedInvoice(null);
-      void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      void queryClient.invalidateQueries({ queryKey: ["transaction-detail"] });
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Gagal memproses."),
@@ -179,7 +217,8 @@ function TransactionsPage() {
     onSuccess: () => {
       toast.success("Invoice berhasil dibatalkan");
       setSelectedInvoice(null);
-      void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      void queryClient.invalidateQueries({ queryKey: ["transaction-detail"] });
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Gagal membatalkan."),
@@ -194,112 +233,103 @@ function TransactionsPage() {
     onError: (err) => toast.error(err instanceof Error ? err.message : "Gagal membersihkan."),
   });
 
-  // Filter & Search computation
-  const filteredInvoices = useMemo(() => {
-    const list = invoices.data ?? [];
-    const query = searchQuery.trim().toLowerCase();
-    const now = Date.now();
-
-    return list.filter((inv) => {
-      // Date filter
-      if (dateFilter === "TODAY") {
-        const d = new Date(inv.createdAt);
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
-        if (d.getTime() < startOfDay.getTime()) return false;
-      } else if (dateFilter === "7D") {
-        const d = new Date(inv.createdAt);
-        if (now - d.getTime() > 7 * 86_400_000) return false;
-      } else if (dateFilter === "30D") {
-        const d = new Date(inv.createdAt);
-        if (now - d.getTime() > 30 * 86_400_000) return false;
-      }
-
-      // Search query
-      if (query) {
-        const matchRef = inv.invoiceRef.toLowerCase().includes(query);
-        const matchCust = (inv.customerName ?? "").toLowerCase().includes(query);
-        const matchDesc = (inv.description ?? "").toLowerCase().includes(query);
-        const matchExt = (inv.externalId ?? "").toLowerCase().includes(query);
-        const matchAmount = String(inv.amountFinal).includes(query);
-        if (!matchRef && !matchCust && !matchDesc && !matchExt && !matchAmount) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [invoices.data, searchQuery, dateFilter]);
-
-  // Pagination calculation
-  const totalItems = filteredInvoices.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  // Hasil server: baris halaman ini + total seluruh yang cocok dengan filter.
+  const paginatedInvoices = invoices.data?.rows ?? [];
+  const totalItems = invoices.data?.total ?? 0;
+  const totalPages = invoices.data?.totalPages ?? 1;
   const currentPage = Math.min(page, totalPages);
-  const paginatedInvoices = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredInvoices.slice(start, start + pageSize);
-  }, [filteredInvoices, currentPage, pageSize]);
+  const sources = invoices.data?.sources ?? [];
 
-  // Reset page when filter changes
+  // Balik ke halaman pertama setiap filter berubah.
   useEffect(() => {
     setPage(1);
-  }, [searchQuery, dateFilter, statusFilter]);
+  }, [
+    debouncedSearch,
+    dateFilter,
+    appliedCustom,
+    statusFilter,
+    sourceFilter,
+    sortBy,
+    sortDir,
+    pageSize,
+  ]);
 
-  // CSV Export
-  function sanitizeCsvCell(value: string | number | null | undefined): string {
-    const str = String(value ?? "");
-    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-    return `"${safe.replace(/"/g, '""')}"`;
+  function toggleSort(column: SortBy) {
+    if (sortBy === column) {
+      setSortDir((d) => (d === "desc" ? "asc" : "desc"));
+    } else {
+      setSortBy(column);
+      setSortDir("desc");
+    }
   }
 
-  function handleExportCsv() {
-    if (filteredInvoices.length === 0) {
-      toast.error("Tidak ada data transaksi untuk diekspor.");
-      return;
+  const EXPORT_HEADERS = [
+    "Invoice Ref",
+    "External ID",
+    "Pelanggan",
+    "Keterangan",
+    "Nominal Pokok (IDR)",
+    "Kode Unik (IDR)",
+    "Total Tagihan (IDR)",
+    "Status",
+    "Sumber / Kanal Pembayaran",
+    "Waktu Dibuat",
+    "Waktu Lunas",
+    "Batas Kedaluwarsa",
+  ];
+  const EXPORT_KEYS = [
+    "invoiceRef",
+    "externalId",
+    "customerName",
+    "description",
+    "amountBase",
+    "uniqueCode",
+    "amountFinal",
+    "status",
+    "paidVia",
+    "createdAt",
+    "paidAt",
+    "expiresAt",
+  ];
+
+  async function handleExport(kind: "csv" | "xls") {
+    setExporting(kind);
+    try {
+      const result = await fetchExport({ data: filterInput });
+      if (result.rows.length === 0) {
+        toast.error("Tidak ada data transaksi untuk diekspor.");
+        return;
+      }
+      const rows = result.rows.map((inv) => ({ ...inv }));
+      const content =
+        kind === "csv"
+          ? buildCsv(EXPORT_HEADERS, rows, EXPORT_KEYS)
+          : buildExcelXls(EXPORT_HEADERS, rows, EXPORT_KEYS, "Transaksi FALYZX Gateway");
+      const blob = new Blob([content], {
+        type:
+          kind === "csv" ? "text/csv;charset=utf-8;" : "application/vnd.ms-excel;charset=utf-8;",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute(
+        "download",
+        `falyzx-transaksi-${new Date().toISOString().slice(0, 10)}.${kind}`,
+      );
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success(
+        result.truncated
+          ? `${result.rows.length} dari ${result.total} baris diekspor (batas ekspor tercapai). Persempit filter untuk sisanya.`
+          : `${result.rows.length} baris transaksi diekspor ke ${kind === "csv" ? "CSV" : "Excel (.xls)"}`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Ekspor gagal. Coba lagi.");
+    } finally {
+      setExporting(null);
     }
-
-    const headers = [
-      "Invoice Ref",
-      "External ID",
-      "Pelanggan",
-      "Keterangan",
-      "Nominal Pokok (IDR)",
-      "Kode Unik (IDR)",
-      "Total Tagihan (IDR)",
-      "Status",
-      "Kanal Pembayaran",
-      "Waktu Dibuat",
-      "Waktu Lunas",
-      "Batas Kedaluwarsa",
-    ];
-
-    const rows = filteredInvoices.map((inv) => [
-      sanitizeCsvCell(inv.invoiceRef),
-      sanitizeCsvCell(inv.externalId ?? ""),
-      sanitizeCsvCell(inv.customerName ?? ""),
-      sanitizeCsvCell(inv.description ?? ""),
-      inv.amountBase,
-      inv.uniqueCode,
-      inv.amountFinal,
-      sanitizeCsvCell(inv.status),
-      sanitizeCsvCell(inv.paidVia ?? ""),
-      sanitizeCsvCell(inv.createdAt),
-      sanitizeCsvCell(inv.paidAt ?? ""),
-      sanitizeCsvCell(inv.expiresAt),
-    ]);
-
-    const csvContent = [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `falyzx-transaksi-${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-    toast.success(`${filteredInvoices.length} baris transaksi diekspor ke CSV`);
   }
 
   return (
@@ -315,16 +345,26 @@ function TransactionsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
-            onClick={handleExportCsv}
-            disabled={filteredInvoices.length === 0}
+            onClick={() => void handleExport("csv")}
+            disabled={exporting !== null || totalItems === 0}
             className="text-xs h-9 gap-1.5 border-border "
           >
             <Download className="size-3.5" />
-            <span>Ekspor CSV</span>
+            <span>{exporting === "csv" ? "Menyiapkan…" : "Ekspor CSV"}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleExport("xls")}
+            disabled={exporting !== null || totalItems === 0}
+            className="text-xs h-9 gap-1.5 border-border "
+          >
+            <Download className="size-3.5" />
+            <span>{exporting === "xls" ? "Menyiapkan…" : "Ekspor Excel (.xls)"}</span>
           </Button>
         </div>
       </div>
@@ -343,7 +383,7 @@ function TransactionsPage() {
             )}
           >
             <Receipt className="size-4" />
-            <span>Tagihan ({invoices.data?.length ?? 0})</span>
+            <span>Tagihan ({totalItems})</span>
           </button>
 
           <button
@@ -365,9 +405,9 @@ function TransactionsPage() {
       {activeTab === "invoices" ? (
         <div className="space-y-4">
           {/* Search & Filter Toolbar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-card  p-3 rounded-xl border border-border  shadow-xs">
+          <div className="flex flex-col gap-3 bg-card p-3 rounded-xl border border-border shadow-xs">
             {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
+            <div className="relative w-full max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <Input
                 value={searchQuery}
@@ -390,7 +430,7 @@ function TransactionsPage() {
             <div className="flex flex-wrap items-center gap-2">
               {/* Date Filter */}
               <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none bg-muted p-0.5 rounded-lg">
-                {(["ALL", "TODAY", "7D", "30D"] as const).map((df) => (
+                {(["ALL", "TODAY", "YESTERDAY", "7D", "30D", "CUSTOM"] as const).map((df) => (
                   <button
                     key={df}
                     type="button"
@@ -402,7 +442,17 @@ function TransactionsPage() {
                         : "text-muted-foreground hover:text-foreground ",
                     )}
                   >
-                    {df === "ALL" ? "Semua Waktu" : df === "TODAY" ? "Hari Ini" : df === "7D" ? "7 Hari" : "30 Hari"}
+                    {df === "ALL"
+                      ? "Semua Waktu"
+                      : df === "TODAY"
+                        ? "Hari Ini"
+                        : df === "YESTERDAY"
+                          ? "Kemarin"
+                          : df === "7D"
+                            ? "7 Hari"
+                            : df === "30D"
+                              ? "30 Hari"
+                              : "Kustom"}
                   </button>
                 ))}
               </div>
@@ -426,6 +476,85 @@ function TransactionsPage() {
                 ))}
               </div>
             </div>
+
+            {/* Filter lanjutan: tanggal kustom, sumber aplikasi, urutan */}
+            <div className="flex w-full flex-wrap items-center gap-2">
+              {dateFilter === "CUSTOM" && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Input
+                    type="date"
+                    aria-label="Tanggal mulai"
+                    value={customStart}
+                    onChange={(e) => setCustomStart(e.target.value)}
+                    className="h-8 w-36 text-xs nums"
+                  />
+                  <span className="text-xs text-muted-foreground">s/d</span>
+                  <Input
+                    type="date"
+                    aria-label="Tanggal akhir"
+                    value={customEnd}
+                    onChange={(e) => setCustomEnd(e.target.value)}
+                    className="h-8 w-36 text-xs nums"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={!customStart || !customEnd || customStart > customEnd}
+                    onClick={() => setAppliedCustom({ start: customStart, end: customEnd })}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    Terapkan
+                  </Button>
+                  {customStart && customEnd && customStart > customEnd && (
+                    <span className="text-[11px] text-destructive">
+                      Tanggal mulai harus sebelum tanggal akhir.
+                    </span>
+                  )}
+                </div>
+              )}
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                Sumber
+                <select
+                  value={sourceFilter}
+                  onChange={(e) => setSourceFilter(e.target.value)}
+                  className="h-8 max-w-44 rounded-md border border-border bg-transparent px-1.5 text-xs text-foreground"
+                >
+                  <option value="">Semua sumber</option>
+                  {sources.map((src) => (
+                    <option key={src} value={src}>
+                      {src}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                Urutkan
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortBy)}
+                  className="h-8 rounded-md border border-border bg-transparent px-1.5 text-xs text-foreground"
+                >
+                  <option value="created_at">Waktu dibuat</option>
+                  <option value="amount_final">Total tagihan</option>
+                  <option value="paid_at">Waktu lunas</option>
+                </select>
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSortDir((d) => (d === "desc" ? "asc" : "desc"))}
+                className="h-8 gap-1 px-2 text-[11px]"
+                aria-label="Balik arah urutan"
+              >
+                <ArrowUpDown className="size-3" />
+                {sortDir === "desc" ? "Terbaru / terbesar" : "Terlama / terkecil"}
+              </Button>
+              {invoices.isFetching && !invoices.isPending && (
+                <span className="text-[11px] text-muted-foreground" role="status">
+                  Memuat…
+                </span>
+              )}
+            </div>
           </div>
 
           {/* Transactions Table Container */}
@@ -441,13 +570,20 @@ function TransactionsPage() {
                 <div className="p-8 text-center" role="alert">
                   <p className="text-sm font-semibold">Transaksi gagal dimuat</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {invoices.error instanceof Error ? invoices.error.message : "Coba lagi sebentar lagi."}
+                    {invoices.error instanceof Error
+                      ? invoices.error.message
+                      : "Coba lagi sebentar lagi."}
                   </p>
-                  <Button size="sm" variant="outline" className="mt-3" onClick={() => void invoices.refetch()}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => void invoices.refetch()}
+                  >
                     Coba lagi
                   </Button>
                 </div>
-              ) : filteredInvoices.length === 0 ? (
+              ) : paginatedInvoices.length === 0 ? (
                 <div className="p-12 text-center text-muted-foreground">
                   <Receipt className="size-8 stroke-[1.5] mx-auto mb-2 text-muted-foreground" />
                   <p className="text-xs font-semibold text-foreground ">
@@ -461,121 +597,147 @@ function TransactionsPage() {
                 </div>
               ) : (
                 <>
-                <ul className="divide-y divide-border md:hidden">
-                  {paginatedInvoices.map((inv) => {
-                    const badge = getStatusBadge(inv.status);
-                    return (
-                      <li key={inv.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedInvoice(inv)}
-                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted"
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">
-                              {inv.customerName || inv.description || inv.invoiceRef}
-                            </span>
-                            <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                              <span className="font-mono">{inv.invoiceRef}</span> · {formatDateTime(inv.createdAt)}
-                            </span>
-                          </span>
-                          <span className="shrink-0 text-right">
-                            <span className="block text-sm font-semibold nums">{formatIDR(inv.amountFinal)}</span>
-                            <span className={cn("mt-0.5 inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-medium", badge.className)}>
-                              {badge.label}
-                            </span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <div className="hidden overflow-x-auto md:block">
-                  <Table>
-                    <TableHeader className="bg-muted/75 ">
-                      <TableRow className="border-b border-border ">
-                        <TableHead className="text-xs font-semibold text-muted-foreground ">Invoice Ref</TableHead>
-                        <TableHead className="text-xs font-semibold text-muted-foreground ">Pelanggan / Keterangan</TableHead>
-                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Nominal Pokok</TableHead>
-                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Kode Unik</TableHead>
-                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Total Tagihan</TableHead>
-                        <TableHead className="text-xs font-semibold text-muted-foreground ">Status</TableHead>
-                        <TableHead className="text-xs font-semibold text-muted-foreground ">Waktu Dibuat</TableHead>
-                        <TableHead className="text-xs font-semibold text-muted-foreground  text-right">Aksi</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody className="divide-y divide-border ">
-                      {paginatedInvoices.map((inv) => {
-                        const badge = getStatusBadge(inv.status);
-                        const StatusIcon = badge.icon;
-                        return (
-                          <TableRow
-                            key={inv.id}
-                            className="hover:bg-muted/60  transition-colors"
+                  <ul className="divide-y divide-border md:hidden">
+                    {paginatedInvoices.map((inv) => {
+                      const badge = getStatusBadge(inv.status);
+                      return (
+                        <li key={inv.id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedInvoice(inv)}
+                            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted"
                           >
-                            <TableCell className="font-mono text-xs font-semibold text-foreground ">
-                              {inv.invoiceRef}
-                            </TableCell>
-
-                            <TableCell className="text-xs text-muted-foreground  max-w-xs truncate">
-                              <div>
-                                <span className="font-medium text-foreground ">
-                                  {inv.customerName || "—"}
-                                </span>
-                                {inv.description && (
-                                  <p className="text-[11px] text-muted-foreground truncate">{inv.description}</p>
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-medium">
+                                {inv.customerName || inv.description || inv.invoiceRef}
+                              </span>
+                              <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                                <span className="font-mono">{inv.invoiceRef}</span> ·{" "}
+                                {formatDateTime(inv.createdAt)}
+                              </span>
+                            </span>
+                            <span className="shrink-0 text-right">
+                              <span className="block text-sm font-semibold nums">
+                                {formatIDR(inv.amountFinal)}
+                              </span>
+                              <span
+                                className={cn(
+                                  "mt-0.5 inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-medium",
+                                  badge.className,
                                 )}
-                              </div>
-                            </TableCell>
-
-                            <TableCell className="text-xs text-right nums text-muted-foreground ">
-                              {formatIDR(inv.amountBase)}
-                            </TableCell>
-
-                            <TableCell className="text-xs text-right nums text-muted-foreground">
-                              +{inv.uniqueCode}
-                            </TableCell>
-
-                            <TableCell className="text-xs text-right nums font-bold text-foreground ">
-                              {formatIDR(inv.amountFinal)}
-                            </TableCell>
-
-                            <TableCell>
-                              <Badge
-                                variant="outline"
-                                className={cn("inline-flex items-center gap-1 text-[10px] px-2 py-0.5", badge.className)}
                               >
-                                <StatusIcon className="size-3" />
-                                <span>{badge.label}</span>
-                              </Badge>
-                            </TableCell>
+                                {badge.label}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="hidden overflow-x-auto md:block">
+                    <Table>
+                      <TableHeader className="bg-muted/75 ">
+                        <TableRow className="border-b border-border ">
+                          <TableHead className="text-xs font-semibold text-muted-foreground ">
+                            Invoice Ref
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-muted-foreground ">
+                            Pelanggan / Keterangan
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
+                            Nominal Pokok
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
+                            Kode Unik
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
+                            Total Tagihan
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-muted-foreground ">
+                            Status
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-muted-foreground ">
+                            Waktu Dibuat
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
+                            Aksi
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="divide-y divide-border ">
+                        {paginatedInvoices.map((inv) => {
+                          const badge = getStatusBadge(inv.status);
+                          const StatusIcon = badge.icon;
+                          return (
+                            <TableRow key={inv.id} className="hover:bg-muted/60  transition-colors">
+                              <TableCell className="font-mono text-xs font-semibold text-foreground ">
+                                {inv.invoiceRef}
+                              </TableCell>
 
-                            <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
-                              {formatDateTime(inv.createdAt)}
-                            </TableCell>
+                              <TableCell className="text-xs text-muted-foreground  max-w-xs truncate">
+                                <div>
+                                  <span className="font-medium text-foreground ">
+                                    {inv.customerName || "—"}
+                                  </span>
+                                  {inv.description && (
+                                    <p className="text-[11px] text-muted-foreground truncate">
+                                      {inv.description}
+                                    </p>
+                                  )}
+                                </div>
+                              </TableCell>
 
-                            <TableCell className="text-right">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setSelectedInvoice(inv)}
-                                className="h-7 text-xs font-medium text-muted-foreground  hover:text-foreground gap-1 px-2"
-                              >
-                                <Eye className="size-3" />
-                                <span>Detail</span>
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
+                              <TableCell className="text-xs text-right nums text-muted-foreground ">
+                                {formatIDR(inv.amountBase)}
+                              </TableCell>
+
+                              <TableCell className="text-xs text-right nums text-muted-foreground">
+                                +{inv.uniqueCode}
+                              </TableCell>
+
+                              <TableCell className="text-xs text-right nums font-bold text-foreground ">
+                                {formatIDR(inv.amountFinal)}
+                              </TableCell>
+
+                              <TableCell>
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    "inline-flex items-center gap-1 text-[10px] px-2 py-0.5",
+                                    badge.className,
+                                  )}
+                                >
+                                  <StatusIcon className="size-3" />
+                                  <span>{badge.label}</span>
+                                </Badge>
+                              </TableCell>
+
+                              <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
+                                {formatDateTime(inv.createdAt)}
+                              </TableCell>
+
+                              <TableCell className="text-right">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setSelectedInvoice(inv)}
+                                  className="h-7 text-xs font-medium text-muted-foreground  hover:text-foreground gap-1 px-2"
+                                >
+                                  <Eye className="size-3" />
+                                  <span>Detail</span>
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </>
               )}
 
               {/* Pagination Controls */}
-              {filteredInvoices.length > 0 && (
+              {totalItems > 0 && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 border-t border-border  text-xs text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <span>
@@ -656,7 +818,12 @@ function TransactionsPage() {
             ) : events.isError ? (
               <div className="p-8 text-center" role="alert">
                 <p className="text-sm font-semibold">Log notifikasi gagal dimuat</p>
-                <Button size="sm" variant="outline" className="mt-3" onClick={() => void events.refetch()}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                  onClick={() => void events.refetch()}
+                >
                   Coba lagi
                 </Button>
               </div>
@@ -706,7 +873,9 @@ function TransactionsPage() {
                         >
                           {ev.matchResult}
                         </span>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">{formatDateTime(ev.createdAt)}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                          {formatDateTime(ev.createdAt)}
+                        </p>
                       </div>
                     </div>
                   );
@@ -718,9 +887,12 @@ function TransactionsPage() {
       )}
 
       {/* Transaction Detail Dialog */}
-      <Dialog open={Boolean(selectedInvoice)} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
+      <Dialog
+        open={Boolean(selectedInvoice)}
+        onOpenChange={(open) => !open && setSelectedInvoice(null)}
+      >
         {selectedInvoice && (
-          <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-lg">
+          <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl border border-border bg-card sm:max-w-lg">
             <DialogHeader className="border-b border-border  pb-3">
               <div className="flex items-center justify-between">
                 <div>
@@ -735,7 +907,10 @@ function TransactionsPage() {
                   const b = getStatusBadge(selectedInvoice.status);
                   const Icon = b.icon;
                   return (
-                    <Badge variant="outline" className={cn("text-xs gap-1 px-2 py-0.5", b.className)}>
+                    <Badge
+                      variant="outline"
+                      className={cn("text-xs gap-1 px-2 py-0.5", b.className)}
+                    >
                       <Icon className="size-3" />
                       <span>{b.label}</span>
                     </Badge>
@@ -755,9 +930,7 @@ function TransactionsPage() {
                 </div>
                 <div className="flex justify-between text-muted-foreground">
                   <span>Kode Verifikasi Unik</span>
-                  <span className="nums text-success ">
-                    +{selectedInvoice.uniqueCode}
-                  </span>
+                  <span className="nums text-success ">+{selectedInvoice.uniqueCode}</span>
                 </div>
                 <div className="pt-2 border-t border-border  flex justify-between font-semibold text-foreground  text-sm">
                   <span>Total Tagihan Final</span>
@@ -783,9 +956,7 @@ function TransactionsPage() {
                 </div>
                 <div className="col-span-2">
                   <span className="text-muted-foreground">Keterangan:</span>
-                  <p className="text-foreground  mt-0.5">
-                    {selectedInvoice.description || "—"}
-                  </p>
+                  <p className="text-foreground  mt-0.5">{selectedInvoice.description || "—"}</p>
                 </div>
               </div>
 
@@ -812,16 +983,124 @@ function TransactionsPage() {
                 {selectedInvoice.paidVia && (
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Kanal Mutasi:</span>
-                    <span className="font-medium text-foreground ">
-                      {selectedInvoice.paidVia}
-                    </span>
+                    <span className="font-medium text-foreground ">{selectedInvoice.paidVia}</span>
                   </div>
                 )}
               </div>
 
+              {/* ID internal + sumber notifikasi + riwayat */}
+              <div className="space-y-3 rounded-lg border border-border p-3">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="text-muted-foreground">ID transaksi:</span>
+                  <span className="break-all font-mono text-[11px] text-foreground">
+                    {selectedInvoice.id}
+                  </span>
+                </div>
+                {detailQuery.isPending ? (
+                  <div className="space-y-2" role="status" aria-label="Memuat detail tambahan">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-4 w-2/3" />
+                  </div>
+                ) : detailQuery.isError ? (
+                  <p className="text-muted-foreground">
+                    Riwayat dan sumber notifikasi gagal dimuat.{" "}
+                    <button
+                      type="button"
+                      onClick={() => void detailQuery.refetch()}
+                      className="font-semibold text-foreground underline"
+                    >
+                      Coba lagi
+                    </button>
+                  </p>
+                ) : detailQuery.data ? (
+                  <>
+                    <div>
+                      <p className="font-medium text-foreground">Riwayat status</p>
+                      <ol className="mt-1.5 space-y-1.5">
+                        {detailQuery.data.history.map((h, i) => (
+                          <li key={i} className="flex flex-wrap justify-between gap-2">
+                            <span>
+                              <span className="font-medium">{statusLabel(h.status)}</span>
+                              <span className="text-muted-foreground"> — {h.note}</span>
+                            </span>
+                            <span className="nums text-muted-foreground">
+                              {h.at ? formatDateTime(h.at) : "Waktu tidak tercatat"}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {detailQuery.data.historySource === "recorded"
+                          ? "Dicatat sistem setiap status berubah."
+                          : "Disusun dari waktu yang tercatat pada tagihan ini."}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground">Sumber notifikasi</p>
+                      {detailQuery.data.notifications.length === 0 ? (
+                        <p className="mt-1 text-muted-foreground">
+                          Belum ada notifikasi yang terhubung ke tagihan ini.
+                          {selectedInvoice.status === "PENDING"
+                            ? " Status tetap menunggu sampai pembayaran terverifikasi."
+                            : ""}
+                        </p>
+                      ) : (
+                        <ul className="mt-1.5 space-y-2">
+                          {detailQuery.data.notifications.map((n) => (
+                            <li key={n.id} className="rounded-md bg-muted p-2">
+                              <p className="flex flex-wrap justify-between gap-2">
+                                <span className="font-medium">
+                                  {n.source || "Sumber tidak tercatat"}
+                                </span>
+                                <span className="nums text-muted-foreground">
+                                  {formatDateTime(n.createdAt)}
+                                </span>
+                              </p>
+                              <p className="mt-0.5 text-muted-foreground">
+                                {n.parsedAmount != null
+                                  ? `Nominal terbaca ${formatIDR(n.parsedAmount)}`
+                                  : "Nominal tidak terbaca"}{" "}
+                                · hasil pencocokan: {n.matchResult}
+                              </p>
+                              <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
+                                {n.rawText}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground">Pengiriman webhook</p>
+                      {detailQuery.data.webhookDeliveries.length === 0 ? (
+                        <p className="mt-1 text-muted-foreground">
+                          Belum ada pengiriman webhook untuk tagihan ini.
+                        </p>
+                      ) : (
+                        <ul className="mt-1.5 space-y-1">
+                          {detailQuery.data.webhookDeliveries.map((d) => (
+                            <li key={d.id} className="flex flex-wrap justify-between gap-2">
+                              <span className={d.succeeded ? "text-success" : "text-destructive"}>
+                                {d.succeeded ? "Terkirim" : "Gagal"} · percobaan {d.attempt}
+                                {d.responseStatus != null ? ` · HTTP ${d.responseStatus}` : ""}
+                              </span>
+                              <span className="nums text-muted-foreground">
+                                {formatDateTime(d.createdAt)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+
               {/* Public Pay Link */}
               <div className="space-y-1.5">
-                <span className="text-muted-foreground font-medium">Tautan Pembayaran Pelanggan:</span>
+                <span className="text-muted-foreground font-medium">
+                  Tautan Pembayaran Pelanggan:
+                </span>
                 <div className="flex items-center gap-2">
                   <Input
                     readOnly
@@ -841,9 +1120,17 @@ function TransactionsPage() {
                     }}
                     className="h-8 px-2.5 text-xs"
                   >
-                    {copiedLink ? <Check className="size-3 text-success" /> : <Copy className="size-3" />}
+                    {copiedLink ? (
+                      <Check className="size-3 text-success" />
+                    ) : (
+                      <Copy className="size-3" />
+                    )}
                   </Button>
-                  <Button size="sm" asChild className="h-8 px-2.5 bg-primary text-primary-foreground hover:bg-primary/90">
+                  <Button
+                    size="sm"
+                    asChild
+                    className="h-8 px-2.5 bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
                     <a
                       href={`/pay/${selectedInvoice.invoiceRef}`}
                       target="_blank"

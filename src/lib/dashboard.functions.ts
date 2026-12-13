@@ -178,28 +178,32 @@ export const getMerchantBrandingAction = createServerFn({ method: "GET" })
 
 export const saveMerchantBrandingAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input: {
-    storeName: string;
-    logoUrl: string;
-    brandColor: string;
-    checkoutHeadline: string;
-    paymentDescription: string;
-    footerText: string;
-    supportContact: string;
-  }) =>
-    z
-      .object({
-        storeName: z.string().min(2).max(80),
-        logoUrl: z.string().max(1000),
-        brandColor: z
-          .string()
-          .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "Warna harus berupa kode hex yang valid (#10B981)"),
-        checkoutHeadline: z.string().max(150),
-        paymentDescription: z.string().max(300),
-        footerText: z.string().max(250),
-        supportContact: z.string().max(200),
-      })
-      .parse(input),
+  .validator(
+    (input: {
+      storeName: string;
+      logoUrl: string;
+      brandColor: string;
+      checkoutHeadline: string;
+      paymentDescription: string;
+      footerText: string;
+      supportContact: string;
+    }) =>
+      z
+        .object({
+          storeName: z.string().min(2).max(80),
+          logoUrl: z.string().max(1000),
+          brandColor: z
+            .string()
+            .regex(
+              /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/,
+              "Warna harus berupa kode hex yang valid (#10B981)",
+            ),
+          checkoutHeadline: z.string().max(150),
+          paymentDescription: z.string().max(300),
+          footerText: z.string().max(250),
+          supportContact: z.string().max(200),
+        })
+        .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { ensureMerchant } = await import("@/lib/merchant.server");
@@ -542,8 +546,16 @@ export const listInvoices = createServerFn({ method: "GET" })
         const { markInvoicePaid } = await import("@/lib/invoices.server");
         for (const ev of matchedEvents) {
           if (!ev.matched_invoice_id) continue;
-          await markInvoicePaid(ev.matched_invoice_id, ev.source || "QRIS Forwarder (Otomatis)", false, merchant.id);
-          await supabaseAdmin.from("notification_events").update({ match_result: "VERIFIED" }).eq("id", ev.id);
+          await markInvoicePaid(
+            ev.matched_invoice_id,
+            ev.source || "QRIS Forwarder (Otomatis)",
+            false,
+            merchant.id,
+          );
+          await supabaseAdmin
+            .from("notification_events")
+            .update({ match_result: "VERIFIED" })
+            .eq("id", ev.id);
           const found = rows?.find((r) => r.id === ev.matched_invoice_id);
           if (found) {
             found.status = "PAID";
@@ -570,6 +582,460 @@ export const listInvoices = createServerFn({ method: "GET" })
       expiresAt: row.expires_at,
       createdAt: row.created_at,
     }));
+  });
+
+// ---------------------------------------------------------------------------
+// Transaksi server-side (fase dashboard+transaksi).
+//
+// Berbeda dari listInvoices lama (maks 300 baris, filter di klien, dan efek
+// samping auto-resolve saat dibaca), fungsi di bawah ini murni membaca:
+// pencarian, filter status/tanggal/sumber, sorting, dan pagination semua
+// dikerjakan database, jadi hasil dan ekspor mencakup seluruh data merchant,
+// bukan hanya yang termuat di browser. Logika pencocokan pembayaran tidak
+// disentuh: status LUNAS hanya berasal dari status PAID yang sudah tercatat.
+// ---------------------------------------------------------------------------
+
+const transactionFilterSchema = z.object({
+  search: z.string().max(120).optional(),
+  status: z.enum(["ALL", "PENDING", "PAID", "CANCELLED", "EXPIRED", "FAILED"]).optional(),
+  datePreset: z.enum(["ALL", "TODAY", "YESTERDAY", "7D", "30D", "CUSTOM"]).optional(),
+  customStart: z.string().optional(),
+  customEnd: z.string().optional(),
+  source: z.string().max(120).optional(),
+  sortBy: z.enum(["created_at", "amount_final", "paid_at"]).optional(),
+  sortDir: z.enum(["asc", "desc"]).optional(),
+});
+
+export type TransactionListResult = {
+  rows: DashboardInvoice[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  /** Nilai paid_via yang pernah tercatat untuk merchant ini (maks 1000 baris terakhir dipindai). */
+  sources: string[];
+};
+
+type InvoiceRow = {
+  id: string;
+  invoice_ref: string;
+  external_id: string | null;
+  description: string | null;
+  customer_name: string | null;
+  amount_base: number;
+  unique_code: number | null;
+  amount_final: number;
+  qr_payload: string | null;
+  status: string;
+  paid_at: string | null;
+  paid_via: string | null;
+  expires_at: string;
+  created_at: string;
+};
+
+function mapInvoiceRow(row: InvoiceRow): DashboardInvoice {
+  return {
+    id: row.id,
+    invoiceRef: row.invoice_ref,
+    externalId: row.external_id,
+    description: row.description,
+    customerName: row.customer_name,
+    amountBase: row.amount_base,
+    uniqueCode: row.unique_code ?? 0,
+    amountFinal: row.amount_final,
+    qrPayload: row.qr_payload,
+    status: row.paid_via === "CANCELLED" ? "CANCELLED" : row.status,
+    paidAt: row.paid_at,
+    paidVia: row.paid_via,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+  };
+}
+
+const INVOICE_COLUMNS =
+  "id, invoice_ref, external_id, description, customer_name, amount_base, unique_code, amount_final, qr_payload, status, paid_at, paid_via, expires_at, created_at";
+
+export const listTransactions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    transactionFilterSchema
+      .extend({
+        page: z.number().int().min(1).max(100_000).optional(),
+        pageSize: z.number().int().min(5).max(100).optional(),
+      })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }): Promise<TransactionListResult> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { resolveDateRange, sanitizeSearchTerm } = await import("@/lib/transactions-query");
+    const merchant = await ensureMerchant(context.userId);
+
+    const page = data.page ?? 1;
+    const pageSize = data.pageSize ?? 15;
+    const range = resolveDateRange(data.datePreset ?? "ALL", data.customStart, data.customEnd);
+
+    let query = supabaseAdmin
+      .from("invoices")
+      .select(INVOICE_COLUMNS, { count: "exact" })
+      .eq("merchant_id", merchant.id);
+
+    if (data.status && data.status !== "ALL") {
+      if (data.status === "CANCELLED") {
+        query = query.eq("status", "EXPIRED").eq("paid_via", "CANCELLED");
+      } else if (data.status === "EXPIRED") {
+        query = query.eq("status", "EXPIRED").or("paid_via.is.null,paid_via.neq.CANCELLED");
+      } else {
+        query = query.eq("status", data.status);
+      }
+    }
+    if (range.startIso) query = query.gte("created_at", range.startIso);
+    if (range.endIso) query = query.lt("created_at", range.endIso);
+
+    const source = data.source ? sanitizeSearchTerm(data.source) : "";
+    if (source) query = query.ilike("paid_via", `%${source}%`);
+
+    const term = data.search ? sanitizeSearchTerm(data.search) : "";
+    if (term) {
+      const parts = [
+        `invoice_ref.ilike.%${term}%`,
+        `external_id.ilike.%${term}%`,
+        `customer_name.ilike.%${term}%`,
+        `description.ilike.%${term}%`,
+        `paid_via.ilike.%${term}%`,
+      ];
+      if (/^\d+$/.test(term)) parts.push(`amount_final.eq.${term}`);
+      query = query.or(parts.join(","));
+    }
+
+    const sortBy = data.sortBy ?? "created_at";
+    const ascending = (data.sortDir ?? "desc") === "asc";
+    const from = (page - 1) * pageSize;
+    const {
+      data: rows,
+      count,
+      error,
+    } = await query
+      .order(sortBy, { ascending, nullsFirst: false })
+      .order("id", { ascending })
+      .range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+
+    const { data: sourceRows } = await supabaseAdmin
+      .from("invoices")
+      .select("paid_via")
+      .eq("merchant_id", merchant.id)
+      .not("paid_via", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1000);
+    const sources = [
+      ...new Set(
+        (sourceRows ?? [])
+          .map((r) => r.paid_via?.trim())
+          .filter((v): v is string => Boolean(v) && v !== "CANCELLED"),
+      ),
+    ].sort((a, b) => a.localeCompare(b, "id-ID"));
+
+    const total = count ?? 0;
+    return {
+      rows: (rows ?? []).map((row) => mapInvoiceRow(row as InvoiceRow)),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      sources,
+    };
+  });
+
+export type TransactionExportResult = {
+  rows: DashboardInvoice[];
+  total: number;
+  truncated: boolean;
+};
+
+/** Ekspor seluruh baris yang cocok dengan filter (bukan hanya halaman tampil). */
+export const exportTransactions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => transactionFilterSchema.parse(input ?? {}))
+  .handler(async ({ data, context }): Promise<TransactionExportResult> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { resolveDateRange, sanitizeSearchTerm } = await import("@/lib/transactions-query");
+    const merchant = await ensureMerchant(context.userId);
+    const range = resolveDateRange(data.datePreset ?? "ALL", data.customStart, data.customEnd);
+    const MAX_EXPORT = 10_000;
+
+    const buildQuery = () => {
+      let query = supabaseAdmin
+        .from("invoices")
+        .select(INVOICE_COLUMNS, { count: "exact" })
+        .eq("merchant_id", merchant.id);
+      if (data.status && data.status !== "ALL") {
+        if (data.status === "CANCELLED") {
+          query = query.eq("status", "EXPIRED").eq("paid_via", "CANCELLED");
+        } else if (data.status === "EXPIRED") {
+          query = query.eq("status", "EXPIRED").or("paid_via.is.null,paid_via.neq.CANCELLED");
+        } else {
+          query = query.eq("status", data.status);
+        }
+      }
+      if (range.startIso) query = query.gte("created_at", range.startIso);
+      if (range.endIso) query = query.lt("created_at", range.endIso);
+      const source = data.source ? sanitizeSearchTerm(data.source) : "";
+      if (source) query = query.ilike("paid_via", `%${source}%`);
+      const term = data.search ? sanitizeSearchTerm(data.search) : "";
+      if (term) {
+        const parts = [
+          `invoice_ref.ilike.%${term}%`,
+          `external_id.ilike.%${term}%`,
+          `customer_name.ilike.%${term}%`,
+          `description.ilike.%${term}%`,
+          `paid_via.ilike.%${term}%`,
+        ];
+        if (/^\d+$/.test(term)) parts.push(`amount_final.eq.${term}`);
+        query = query.or(parts.join(","));
+      }
+      return query;
+    };
+
+    const sortBy = data.sortBy ?? "created_at";
+    const ascending = (data.sortDir ?? "desc") === "asc";
+    const rows: DashboardInvoice[] = [];
+    let total = 0;
+    for (let from = 0; from < MAX_EXPORT;) {
+      const {
+        data: pageRows,
+        count,
+        error,
+      } = await buildQuery()
+        .order(sortBy, { ascending, nullsFirst: false })
+        .order("id", { ascending })
+        .range(from, Math.min(from + 999, MAX_EXPORT - 1));
+      if (error) throw new Error(error.message);
+      total = count ?? total;
+      const page = pageRows ?? [];
+      if (page.length === 0) break;
+      rows.push(...page.map((row) => mapInvoiceRow(row as InvoiceRow)));
+      from += page.length;
+      if (rows.length >= total) break;
+    }
+    return { rows, total, truncated: total > rows.length };
+  });
+
+export type TransactionDetail = {
+  invoice: DashboardInvoice;
+  notifications: Array<{
+    id: string;
+    source: string | null;
+    rawText: string;
+    parsedAmount: number | null;
+    matchResult: string;
+    createdAt: string;
+  }>;
+  webhookDeliveries: Array<{
+    id: string;
+    targetUrl: string;
+    attempt: number;
+    responseStatus: number | null;
+    succeeded: boolean;
+    createdAt: string;
+  }>;
+  history: Array<{ status: string; at: string; note: string }>;
+  /** "recorded" bila dari tabel invoice_status_history, "derived" bila turunan timestamp. */
+  historySource: "recorded" | "derived";
+};
+
+export const getTransactionDetail = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { invoiceId: string }) =>
+    z.object({ invoiceId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<TransactionDetail> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { deriveStatusHistory } = await import("@/lib/transactions-query");
+    const merchant = await ensureMerchant(context.userId);
+
+    const { data: row, error } = await supabaseAdmin
+      .from("invoices")
+      .select(INVOICE_COLUMNS)
+      .eq("id", data.invoiceId)
+      .eq("merchant_id", merchant.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Transaksi tidak ditemukan.");
+    const invoice = mapInvoiceRow(row as InvoiceRow);
+
+    const [{ data: events }, { data: deliveries }] = await Promise.all([
+      supabaseAdmin
+        .from("notification_events")
+        .select("id, source, raw_text, parsed_amount, match_result, created_at")
+        .eq("merchant_id", merchant.id)
+        .eq("matched_invoice_id", invoice.id)
+        .order("created_at", { ascending: true })
+        .limit(50),
+      supabaseAdmin
+        .from("webhook_deliveries")
+        .select("id, target_url, attempt, response_status, succeeded, created_at")
+        .eq("merchant_id", merchant.id)
+        .eq("invoice_id", invoice.id)
+        .order("created_at", { ascending: true })
+        .limit(50),
+    ]);
+
+    // Riwayat tercatat hanya ada setelah migration
+    // 20261213010000_invoice_status_history dijalankan user. Tabel belum ada
+    // atau belum ada baris untuk tagihan ini -> turunkan dari timestamp yang
+    // memang tercatat, tanpa mengarang waktu perubahan.
+    let history = deriveStatusHistory(invoice);
+    let historySource: TransactionDetail["historySource"] = "derived";
+    const { data: historyRows, error: historyError } = await supabaseAdmin
+      .from("invoice_status_history")
+      .select("from_status, to_status, note, created_at")
+      .eq("merchant_id", merchant.id)
+      .eq("invoice_id", invoice.id)
+      .order("created_at", { ascending: true })
+      .limit(100);
+    if (!historyError && historyRows && historyRows.length > 0) {
+      history = historyRows.map((h) => ({
+        status: h.to_status,
+        at: h.created_at,
+        note: h.note ?? (h.from_status ? `${h.from_status} menjadi ${h.to_status}` : h.to_status),
+      }));
+      historySource = "recorded";
+    }
+
+    return {
+      invoice,
+      notifications: (events ?? []).map((ev) => ({
+        id: ev.id,
+        source: ev.source,
+        rawText: ev.raw_text,
+        parsedAmount: ev.parsed_amount,
+        matchResult: ev.match_result,
+        createdAt: ev.created_at,
+      })),
+      webhookDeliveries: (deliveries ?? []).map((d) => ({
+        id: d.id,
+        targetUrl: d.target_url,
+        attempt: d.attempt,
+        responseStatus: d.response_status,
+        succeeded: d.succeeded,
+        createdAt: d.created_at,
+      })),
+      history,
+      historySource,
+    };
+  });
+
+export type OverviewSummary = {
+  /** Bulan kalender berjalan menurut WIB, contoh "Desember 2026". */
+  monthLabel: string;
+  revenueThisMonth: number;
+  paidCountThisMonth: number;
+  /** Seluruh pemasukan lunas yang tercatat (tanpa sandbox). */
+  totalRevenue: number;
+  totalPaidCount: number;
+  totalTransactions: number;
+  pendingCount: number;
+  expiredCount: number;
+  failedCount: number;
+  cancelledCount: number;
+};
+
+/**
+ * Angka overview yang tidak tergantung filter periode: bulan ini (WIB) dan
+ * total keseluruhan. Sandbox tidak ikut terhitung, sama seperti analitik.
+ */
+export const getOverviewSummary = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<OverviewSummary> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { wibDateString } = await import("@/lib/transactions-query");
+    const merchant = await ensureMerchant(
+      context.userId,
+      (context.claims as { email?: string } | null)?.email?.split("@")[0],
+    );
+
+    const todayWib = wibDateString(new Date());
+    const [year, month] = todayWib.split("-").map(Number);
+    const monthStart = new Date(`${year}-${String(month).padStart(2, "0")}-01T00:00:00+07:00`);
+    const nextMonth =
+      month === 12 ? { y: (year ?? 1970) + 1, m: 1 } : { y: year ?? 1970, m: (month ?? 1) + 1 };
+    const monthEnd = new Date(
+      `${nextMonth.y}-${String(nextMonth.m).padStart(2, "0")}-01T00:00:00+07:00`,
+    );
+
+    // Sandbox tidak ikut terhitung: pola yang sama seperti analitik periode.
+    const baseCount = () =>
+      supabaseAdmin
+        .from("invoices")
+        .select("id", { count: "exact", head: true })
+        .eq("merchant_id", merchant.id)
+        .or("description.is.null,description.not.ilike.%[SANDBOX]%")
+        .or("external_id.is.null,external_id.not.ilike.SANDBOX-%");
+    const countWhere = async (
+      query: PromiseLike<{ count: number | null; error: { message: string } | null }>,
+    ) => {
+      const { count, error } = await query;
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    };
+
+    const [totalTransactions, pendingCount, expiredCount, failedCount, cancelledCount, paidRows] =
+      await Promise.all([
+        countWhere(baseCount()),
+        countWhere(baseCount().eq("status", "PENDING")),
+        countWhere(
+          baseCount().eq("status", "EXPIRED").or("paid_via.is.null,paid_via.neq.CANCELLED"),
+        ),
+        countWhere(baseCount().eq("status", "FAILED")),
+        countWhere(baseCount().eq("status", "EXPIRED").eq("paid_via", "CANCELLED")),
+        fetchAllInvoicePages((from, to) =>
+          supabaseAdmin
+            .from("invoices")
+            .select("id, amount_final, paid_at")
+            .eq("merchant_id", merchant.id)
+            .eq("status", "PAID")
+            .or("description.is.null,description.not.ilike.%[SANDBOX]%")
+            .or("external_id.is.null,external_id.not.ilike.SANDBOX-%")
+            .order("paid_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        ),
+      ]);
+
+    let revenueThisMonth = 0;
+    let paidCountThisMonth = 0;
+    let totalRevenue = 0;
+    for (const row of paidRows) {
+      totalRevenue += row.amount_final;
+      if (row.paid_at) {
+        const t = new Date(row.paid_at).getTime();
+        if (t >= monthStart.getTime() && t < monthEnd.getTime()) {
+          revenueThisMonth += row.amount_final;
+          paidCountThisMonth += 1;
+        }
+      }
+    }
+
+    return {
+      monthLabel: monthStart.toLocaleDateString("id-ID", {
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }),
+      revenueThisMonth,
+      paidCountThisMonth,
+      totalRevenue,
+      totalPaidCount: paidRows.length,
+      totalTransactions,
+      pendingCount,
+      expiredCount,
+      failedCount,
+      cancelledCount,
+    };
   });
 
 export const createInvoiceFromDashboard = createServerFn({ method: "POST" })
@@ -1232,7 +1698,8 @@ export type ApiUsageStatsData = {
   totalCallsWeek: number;
   totalCallsMonth: number;
   successRatePercent: number;
-  averageLatencyMs: number;
+  /** Belum diukur dari log nyata; null sampai ada pengukuran sungguhan. */
+  averageLatencyMs: number | null;
   activeKeysCount: number;
   webhookDeliveriesCount: number;
   rateLimits: {
@@ -1305,7 +1772,7 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
       totalCallsWeek,
       totalCallsMonth,
       successRatePercent,
-      averageLatencyMs: 42,
+      averageLatencyMs: null,
       activeKeysCount: activeKeysCount ?? 0,
       webhookDeliveriesCount: allWebhooks.length,
       rateLimits: {
@@ -1344,7 +1811,7 @@ async function fetchAllInvoicePages<T>(
   // Maju sebanyak baris yang benar-benar diterima, bukan selalu pageSize:
   // bila batas baris server (max-rows) lebih kecil dari pageSize, halaman
   // pertama yang pendek bukan berarti data sudah habis.
-  for (let from = 0; ; ) {
+  for (let from = 0; ;) {
     const { data, error } = await fetchPage(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
     const page = data ?? [];
@@ -1440,7 +1907,7 @@ export type AdvancedAnalyticsData = {
     webhookUrl: string | null;
     lastUsedAt: string | null;
   } | null;
-  timeframe: "TODAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
+  timeframe: "TODAY" | "YESTERDAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
   periodLabel: string;
   startDate: string;
   endDate: string;
@@ -1481,7 +1948,7 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     (
       input:
         | {
-            timeframe?: "TODAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
+            timeframe?: "TODAY" | "YESTERDAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
             startDate?: string;
             endDate?: string;
           }
@@ -1489,7 +1956,7 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
     ) =>
       z
         .object({
-          timeframe: z.enum(["TODAY", "7D", "30D", "MONTH", "CUSTOM"]).optional(),
+          timeframe: z.enum(["TODAY", "YESTERDAY", "7D", "30D", "MONTH", "CUSTOM"]).optional(),
           startDate: z.string().optional(),
           endDate: z.string().optional(),
         })
@@ -1552,50 +2019,66 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
       );
 
     const timeframe = data.timeframe ?? "7D";
+    // Semua batas periode memakai hari kalender WIB (Asia/Jakarta), sama
+    // seperti getTodaySummary dan filter transaksi. Akhir rentang inklusif
+    // 23:59:59.999 WIB hari terakhir agar perbandingan di bawah tetap sama.
+    const wibDayStart = (dateStr: string) => new Date(`${dateStr}T00:00:00+07:00`);
+    const wibDayEnd = (dateStr: string) => new Date(`${dateStr}T23:59:59.999+07:00`);
+    const shiftWibDate = (dateStr: string, days: number) =>
+      toWibDate(new Date(wibDayStart(dateStr).getTime() + days * 86_400_000));
+    const todayStr = toWibDate(now);
     let rangeStart: Date;
-    let rangeEnd: Date = new Date(now);
+    let rangeEnd: Date;
     let prevStart: Date;
     let prevEnd: Date;
     let periodLabel = "7 Hari Terakhir";
 
-    if (timeframe === "TODAY") {
-      const todayStr = toWibDate(now);
-      rangeStart = new Date(`${todayStr}T00:00:00+07:00`);
-      rangeEnd = new Date(`${todayStr}T23:59:59.999+07:00`);
-
-      const yest = new Date(rangeStart.getTime() - 86_400_000);
-      const yestStr = toWibDate(yest);
-      prevStart = new Date(`${yestStr}T00:00:00+07:00`);
-      prevEnd = new Date(`${yestStr}T23:59:59.999+07:00`);
-      periodLabel = "Hari Ini";
-    } else if (timeframe === "30D") {
-      rangeStart = new Date(now.getTime() - 30 * 86_400_000);
-      prevEnd = new Date(rangeStart.getTime());
-      prevStart = new Date(rangeStart.getTime() - 30 * 86_400_000);
-      periodLabel = "30 Hari Terakhir";
+    if (timeframe === "TODAY" || timeframe === "YESTERDAY") {
+      const dayStr = timeframe === "TODAY" ? todayStr : shiftWibDate(todayStr, -1);
+      const prevStr = shiftWibDate(dayStr, -1);
+      rangeStart = wibDayStart(dayStr);
+      rangeEnd = wibDayEnd(dayStr);
+      prevStart = wibDayStart(prevStr);
+      prevEnd = wibDayEnd(prevStr);
+      periodLabel = timeframe === "TODAY" ? "Hari Ini" : "Kemarin";
     } else if (timeframe === "MONTH") {
-      const todayStr = toWibDate(now);
-      const parts = todayStr.split("-").map(Number);
-      const year = parts[0] ?? now.getFullYear();
-      const month = parts[1] ?? now.getMonth() + 1;
-      rangeStart = new Date(year, month - 1, 1, 0, 0, 0, 0);
-      rangeEnd = new Date(year, month, 0, 23, 59, 59, 999);
-
-      prevStart = new Date(year, month - 2, 1, 0, 0, 0, 0);
-      prevEnd = new Date(year, month - 1, 0, 23, 59, 59, 999);
-      periodLabel = rangeStart.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+      const [year, month] = todayStr.split("-").map(Number);
+      const first = `${year}-${String(month).padStart(2, "0")}-01`;
+      const nextFirst =
+        month === 12
+          ? `${(year ?? 1970) + 1}-01-01`
+          : `${year}-${String((month ?? 1) + 1).padStart(2, "0")}-01`;
+      const prevFirst =
+        month === 1
+          ? `${(year ?? 1970) - 1}-12-01`
+          : `${year}-${String((month ?? 1) - 1).padStart(2, "0")}-01`;
+      rangeStart = wibDayStart(first);
+      rangeEnd = new Date(wibDayStart(nextFirst).getTime() - 1);
+      prevStart = wibDayStart(prevFirst);
+      prevEnd = new Date(rangeStart.getTime() - 1);
+      periodLabel = rangeStart.toLocaleDateString("id-ID", {
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      });
     } else if (timeframe === "CUSTOM" && data.startDate && data.endDate) {
-      rangeStart = new Date(`${data.startDate}T00:00:00+07:00`);
-      rangeEnd = new Date(`${data.endDate}T23:59:59.999+07:00`);
-      const span = Math.max(86_400_000, rangeEnd.getTime() - rangeStart.getTime());
-      prevStart = new Date(rangeStart.getTime() - span);
-      prevEnd = new Date(rangeStart.getTime());
+      rangeStart = wibDayStart(data.startDate);
+      rangeEnd = wibDayEnd(data.endDate);
+      const spanDays = Math.max(
+        1,
+        Math.round((wibDayStart(data.endDate).getTime() - rangeStart.getTime()) / 86_400_000) + 1,
+      );
+      prevEnd = new Date(rangeStart.getTime() - 1);
+      prevStart = wibDayStart(shiftWibDate(data.startDate, -spanDays));
       periodLabel = `${data.startDate} s/d ${data.endDate}`;
     } else {
-      rangeStart = new Date(now.getTime() - 7 * 86_400_000);
-      prevEnd = new Date(rangeStart.getTime());
-      prevStart = new Date(rangeStart.getTime() - 7 * 86_400_000);
-      periodLabel = "7 Hari Terakhir";
+      const days = timeframe === "30D" ? 30 : 7;
+      const startStr = shiftWibDate(todayStr, -(days - 1));
+      rangeStart = wibDayStart(startStr);
+      rangeEnd = wibDayEnd(todayStr);
+      prevEnd = new Date(rangeStart.getTime() - 1);
+      prevStart = wibDayStart(shiftWibDate(startStr, -days));
+      periodLabel = `${days} Hari Terakhir`;
     }
 
     const currentPeriodInvoices = invoices.filter((inv) => {
@@ -1954,7 +2437,10 @@ export const getTelegramSettings = createServerFn({ method: "GET" })
     const isConnected = Boolean(data?.telegram_chat_id);
     const linkToken = data?.telegram_link_token || "falyzx";
     const botToken = getBotToken(merchant.id);
-    const botUsername = (process.env["TELEGRAM_BOT_USERNAME"] || "lyxegatewaybot").replace(/^@/, "");
+    const botUsername = (process.env["TELEGRAM_BOT_USERNAME"] || "lyxegatewaybot").replace(
+      /^@/,
+      "",
+    );
 
     return {
       isConnected,
@@ -2199,11 +2685,7 @@ export const askSalesReport = createServerFn({ method: "POST" })
     const { askSalesReportChat } = await import("@/lib/intelligence.server");
     const merchant = await ensureMerchant(context.userId);
 
-    const answer = await askSalesReportChat(
-      merchant.id,
-      data.question,
-      data.timeframe ?? "WEEKLY",
-    );
+    const answer = await askSalesReportChat(merchant.id, data.question, data.timeframe ?? "WEEKLY");
     return answer;
   });
 

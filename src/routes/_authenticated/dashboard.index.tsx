@@ -63,6 +63,8 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   createInvoiceFromDashboard,
   getAdvancedAnalytics,
+  getOverviewSummary,
+  getPublicSystemStatus,
   getTodaySummary,
 } from "@/lib/dashboard.functions";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
@@ -72,19 +74,25 @@ export const Route = createFileRoute("/_authenticated/dashboard/")({
   head: () => ({
     meta: [
       { title: "Dashboard — FALYZX GATEWAY" },
-      { name: "description", content: "Pemantauan pendapatan terverifikasi, rekonsiliasi transaksi real-time, dan status operasional QRIS gateway." },
+      {
+        name: "description",
+        content:
+          "Pemantauan pendapatan terverifikasi, rekonsiliasi transaksi real-time, dan status operasional QRIS gateway.",
+      },
     ],
   }),
   component: DashboardOverview,
 });
 
-type TimeframeFilter = "TODAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
+type TimeframeFilter = "TODAY" | "YESTERDAY" | "7D" | "30D" | "MONTH" | "CUSTOM";
 type ChartGranularity = "DAILY" | "WEEKLY" | "MONTHLY";
 
 function DashboardOverview() {
   const queryClient = useQueryClient();
   const fetchAnalytics = useServerFn(getAdvancedAnalytics);
   const fetchTodaySummary = useServerFn(getTodaySummary);
+  const fetchOverviewSummary = useServerFn(getOverviewSummary);
+  const fetchSystemStatus = useServerFn(getPublicSystemStatus);
   const createInvoice = useServerFn(createInvoiceFromDashboard);
 
   // Timeframe & Filter State
@@ -138,20 +146,32 @@ function DashboardOverview() {
     refetchInterval: 30_000,
   });
 
+  // Bulan ini + total keseluruhan: tidak tergantung filter periode.
+  const overviewQuery = useQuery({
+    queryKey: ["overview-summary"],
+    queryFn: () => fetchOverviewSummary(),
+    refetchInterval: 30_000,
+  });
+
+  // Status sistem dari probe yang sama dengan halaman /status.
+  const systemQuery = useQuery({
+    queryKey: ["public-system-status"],
+    queryFn: () => fetchSystemStatus(),
+    refetchInterval: 60_000,
+  });
+
   // Realtime Supabase Subscription
   useEffect(() => {
     const channel = supabase
       .channel("dashboard-realtime-invoices")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "invoices" },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
-          void queryClient.invalidateQueries({ queryKey: ["today-summary"] });
-          void queryClient.invalidateQueries({ queryKey: ["workspace"] });
-          void queryClient.invalidateQueries({ queryKey: ["invoices"] });
-        },
-      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "invoices" }, () => {
+        void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
+        void queryClient.invalidateQueries({ queryKey: ["today-summary"] });
+        void queryClient.invalidateQueries({ queryKey: ["overview-summary"] });
+        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+        void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+        void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      })
       .subscribe();
 
     return () => {
@@ -290,7 +310,11 @@ function DashboardOverview() {
       <Alert variant="destructive">
         <AlertTitle>Gagal memuat Analitik</AlertTitle>
         <AlertDescription className="space-y-3">
-          <p>{analyticsQuery.error instanceof Error ? analyticsQuery.error.message : "Terjadi kesalahan sistem."}</p>
+          <p>
+            {analyticsQuery.error instanceof Error
+              ? analyticsQuery.error.message
+              : "Terjadi kesalahan sistem."}
+          </p>
           <Button size="sm" variant="outline" onClick={() => void analyticsQuery.refetch()}>
             Coba lagi
           </Button>
@@ -380,10 +404,8 @@ function DashboardOverview() {
             <Printer className="size-3.5" />
             <span>Cetak PDF</span>
           </Button>
-
         </div>
       </div>
-
 
       {/* Paling atas: pemasukan hari ini, jumlah transaksi, status HP forwarder */}
       <section aria-label="Ringkasan hari ini" className="print:hidden">
@@ -502,7 +524,9 @@ function DashboardOverview() {
             </DialogTrigger>
             <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-md">
               <DialogHeader>
-                <DialogTitle className="text-base font-semibold">Buat Invoice Pembayaran</DialogTitle>
+                <DialogTitle className="text-base font-semibold">
+                  Buat Invoice Pembayaran
+                </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground">
                   Tagihan akan dibuat dengan nominal terkunci dan kode unik verifikasi otomatis.
                 </DialogDescription>
@@ -634,6 +658,135 @@ function DashboardOverview() {
         )}
       </section>
 
+      {/* Bulan ini, total keseluruhan, dan status sistem: angka asli yang
+          tidak berubah saat filter periode di bawah diganti. */}
+      <section aria-label="Bulan ini dan total" className="print:hidden">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="rounded-lg border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">
+              Pemasukan bulan ini{overviewQuery.data ? ` (${overviewQuery.data.monthLabel})` : ""}
+            </p>
+            {overviewQuery.data ? (
+              <>
+                <p className="mt-1 text-xl font-bold tracking-tight nums">
+                  {formatIDR(overviewQuery.data.revenueThisMonth)}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  <span className="nums">{overviewQuery.data.paidCountThisMonth}</span> tagihan
+                  lunas bulan ini (WIB)
+                </p>
+              </>
+            ) : overviewQuery.isError ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Angka bulan ini gagal dimuat.{" "}
+                <button
+                  type="button"
+                  onClick={() => void overviewQuery.refetch()}
+                  className="font-semibold text-foreground underline"
+                >
+                  Coba lagi
+                </button>
+              </p>
+            ) : (
+              <Skeleton className="mt-1 h-7 w-28" />
+            )}
+          </div>
+          <div className="rounded-lg border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">Total pemasukan lunas</p>
+            {overviewQuery.data ? (
+              <>
+                <p className="mt-1 text-xl font-bold tracking-tight nums">
+                  {formatIDR(overviewQuery.data.totalRevenue)}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  <span className="nums">{overviewQuery.data.totalPaidCount}</span> dari{" "}
+                  <span className="nums">{overviewQuery.data.totalTransactions}</span> tagihan
+                  tercatat
+                </p>
+              </>
+            ) : overviewQuery.isError ? (
+              <p className="mt-1 text-xs text-muted-foreground">Total gagal dimuat.</p>
+            ) : (
+              <Skeleton className="mt-1 h-7 w-28" />
+            )}
+          </div>
+          <div className="rounded-lg border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">Status tagihan tercatat</p>
+            {overviewQuery.data ? (
+              <dl className="mt-2 space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <dt className="text-success">Berhasil</dt>
+                  <dd className="font-semibold nums">{overviewQuery.data.totalPaidCount}</dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-warning">Menunggu</dt>
+                  <dd className="font-semibold nums">{overviewQuery.data.pendingCount}</dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-destructive">Gagal</dt>
+                  <dd className="font-semibold nums">
+                    {overviewQuery.data.failedCount + overviewQuery.data.cancelledCount}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between">
+                  <dt className="text-muted-foreground">Kedaluwarsa</dt>
+                  <dd className="font-semibold nums">{overviewQuery.data.expiredCount}</dd>
+                </div>
+              </dl>
+            ) : overviewQuery.isError ? (
+              <p className="mt-1 text-xs text-muted-foreground">Status tagihan gagal dimuat.</p>
+            ) : (
+              <Skeleton className="mt-2 h-16 w-full" />
+            )}
+          </div>
+          <div className="rounded-lg border border-border bg-card p-4">
+            <p className="text-xs font-medium text-muted-foreground">Status sistem</p>
+            {systemQuery.data ? (
+              <>
+                <p className="mt-1 flex items-center gap-2 text-base font-semibold">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-2 rounded-full",
+                      systemQuery.data.overallStatus === "OPERATIONAL"
+                        ? "bg-success"
+                        : systemQuery.data.overallStatus === "DEGRADED" ||
+                            systemQuery.data.overallStatus === "MAINTENANCE"
+                          ? "bg-warning"
+                          : "bg-destructive",
+                    )}
+                  />
+                  {systemQuery.data.overallStatus === "OPERATIONAL"
+                    ? "Berjalan"
+                    : systemQuery.data.overallStatus === "MAINTENANCE"
+                      ? "Pemeliharaan"
+                      : "Ada gangguan"}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {systemQuery.data.statusHeadline}.{" "}
+                  <Link to="/status" className="font-semibold text-foreground underline">
+                    Lihat status
+                  </Link>
+                </p>
+              </>
+            ) : systemQuery.isError ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Status sistem gagal dimuat.{" "}
+                <button
+                  type="button"
+                  onClick={() => void systemQuery.refetch()}
+                  className="font-semibold text-foreground underline"
+                >
+                  Coba lagi
+                </button>
+              </p>
+            ) : (
+              <Skeleton className="mt-1 h-7 w-24" />
+            )}
+          </div>
+        </div>
+      </section>
+
       {/* Filtered Transactions Activity Table */}
       <Card className="border-border  bg-card  shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border  p-5">
@@ -679,8 +832,8 @@ function DashboardOverview() {
                           isPaid
                             ? "bg-success/10 text-success "
                             : isPending
-                            ? "bg-warning/10 text-warning "
-                            : "bg-muted  text-muted-foreground",
+                              ? "bg-warning/10 text-warning "
+                              : "bg-muted  text-muted-foreground",
                         )}
                       >
                         {isPaid ? (
@@ -703,7 +856,8 @@ function DashboardOverview() {
                           )}
                         </div>
                         <p className="text-[11px] text-muted-foreground truncate max-w-sm">
-                          {invoice.description || "Tanpa keterangan"} · {formatDateTime(invoice.createdAt)}
+                          {invoice.description || "Tanpa keterangan"} ·{" "}
+                          {formatDateTime(invoice.createdAt)}
                         </p>
                       </div>
                     </div>
@@ -718,8 +872,8 @@ function DashboardOverview() {
                           isPaid
                             ? "text-success  bg-success/10"
                             : isPending
-                            ? "text-warning  bg-warning/10"
-                            : "text-muted-foreground bg-muted ",
+                              ? "text-warning  bg-warning/10"
+                              : "text-muted-foreground bg-muted ",
                         )}
                       >
                         {statusLabel(invoice.status)}
@@ -746,6 +900,7 @@ function DashboardOverview() {
               {(
                 [
                   { key: "TODAY", label: "Hari Ini" },
+                  { key: "YESTERDAY", label: "Kemarin" },
                   { key: "7D", label: "7 Hari" },
                   { key: "30D", label: "30 Hari" },
                   { key: "MONTH", label: "Bulan Ini" },
@@ -773,7 +928,10 @@ function DashboardOverview() {
               ))}
             </div>
 
-            <Badge variant="outline" className="hidden sm:inline-flex text-[11px] text-muted-foreground ">
+            <Badge
+              variant="outline"
+              className="hidden sm:inline-flex text-[11px] text-muted-foreground "
+            >
               {periodLabel}
             </Badge>
           </div>
@@ -814,7 +972,9 @@ function DashboardOverview() {
         <dl className="grid grid-cols-2 divide-border lg:grid-cols-4 lg:divide-x">
           <div className="p-4">
             <dt className="text-xs font-medium text-muted-foreground">Pemasukan lunas</dt>
-            <dd className="mt-1 text-xl font-bold tracking-tight nums">{formatIDR(stats.totalVerifiedRevenue)}</dd>
+            <dd className="mt-1 text-xl font-bold tracking-tight nums">
+              {formatIDR(stats.totalVerifiedRevenue)}
+            </dd>
             <dd className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <DeltaBadge delta={stats.revenueDeltaPercent} /> vs periode lalu
             </dd>
@@ -836,7 +996,9 @@ function DashboardOverview() {
           </div>
           <div className="p-4">
             <dt className="text-xs font-medium text-muted-foreground">Total transaksi</dt>
-            <dd className="mt-1 text-xl font-bold tracking-tight nums">{stats.totalTransactions}</dd>
+            <dd className="mt-1 text-xl font-bold tracking-tight nums">
+              {stats.totalTransactions}
+            </dd>
             <dd className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <DeltaBadge delta={stats.transactionsDeltaPercent} /> vs periode lalu
             </dd>
@@ -896,14 +1058,16 @@ function DashboardOverview() {
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={activeChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#007BFF" stopOpacity={0.25} />
-                        <stop offset="95%" stopColor="#007BFF" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.6} />
+                  <AreaChart
+                    data={activeChartData}
+                    margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="var(--border)"
+                      opacity={0.6}
+                    />
                     <XAxis
                       dataKey="date"
                       tickLine={false}
@@ -918,8 +1082,8 @@ function DashboardOverview() {
                         val >= 1_000_000
                           ? `${(val / 1_000_000).toFixed(1)}M`
                           : val >= 1_000
-                          ? `${Math.round(val / 1_000)}k`
-                          : String(val)
+                            ? `${Math.round(val / 1_000)}k`
+                            : String(val)
                       }
                     />
                     <Tooltip
@@ -927,7 +1091,11 @@ function DashboardOverview() {
                         if (!active || !payload || !payload.length) return null;
                         const item = payload[0];
                         if (!item) return null;
-                        const data = item.payload as { fullDate: string; volume: number; count: number };
+                        const data = item.payload as {
+                          fullDate: string;
+                          volume: number;
+                          count: number;
+                        };
                         return (
                           <div className="rounded-lg border border-border  bg-card  p-2.5 shadow-md text-xs">
                             <p className="font-medium text-muted-foreground ">{data.fullDate}</p>
@@ -946,8 +1114,8 @@ function DashboardOverview() {
                       dataKey="volume"
                       stroke="#007BFF"
                       strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#colorRevenue)"
+                      fill="#007BFF"
+                      fillOpacity={0.12}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -986,8 +1154,16 @@ function DashboardOverview() {
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={charts.hourly} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.6} />
+                  <BarChart
+                    data={charts.hourly}
+                    margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      vertical={false}
+                      stroke="var(--border)"
+                      opacity={0.6}
+                    />
                     <XAxis
                       dataKey="label"
                       tickLine={false}
@@ -1025,7 +1201,9 @@ function DashboardOverview() {
                             <p className="mt-1 font-bold text-success  nums text-xs">
                               {formatIDR(data.volume)}
                             </p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">{data.count} transaksi lunas</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                              {data.count} transaksi lunas
+                            </p>
                           </div>
                         );
                       }}
@@ -1102,7 +1280,7 @@ function DashboardOverview() {
                 <p className="font-semibold text-foreground  mt-0.5">
                   {stats.averageSettlementSeconds !== null
                     ? `${stats.averageSettlementSeconds} detik`
-                    : "Instan (< 1 mnt)"}
+                    : "Belum ada data"}
                 </p>
               </div>
               <div className="p-2.5 rounded-lg bg-muted  border border-border ">
@@ -1117,7 +1295,7 @@ function DashboardOverview() {
               <div>
                 <p className="text-[11px] text-muted-foreground">Kanal Pembayaran Utama</p>
                 <p className="font-semibold text-foreground  mt-0.5">
-                  {stats.topPaymentChannel || "QRIS Dinamis Nasional (BCA/Mandiri/E-Wallet)"}
+                  {stats.topPaymentChannel || "Belum ada pembayaran lunas pada periode ini"}
                 </p>
               </div>
               <Badge variant="outline" className="text-[10px] text-muted-foreground ">
@@ -1149,8 +1327,8 @@ function DashboardOverview() {
                     {lastActiveAgo !== null && lastActiveAgo <= 15
                       ? `Aktif ${lastActiveAgo} menit lalu`
                       : lastActiveAgo !== null
-                      ? `Terakhir aktif ${lastActiveAgo}m lalu`
-                      : "Siap menerima ping"}
+                        ? `Terakhir aktif ${lastActiveAgo}m lalu`
+                        : "Siap menerima ping"}
                   </p>
                 </div>
               </div>
@@ -1174,7 +1352,9 @@ function DashboardOverview() {
                 <div>
                   <p className="font-medium text-foreground ">QRIS Dinamis Engine</p>
                   <p className="text-[11px] text-muted-foreground">
-                    {merchant.hasQris ? merchant.qrisMerchantName || "Siap Generate" : "Belum diatur"}
+                    {merchant.hasQris
+                      ? merchant.qrisMerchantName || "Siap Generate"
+                      : "Belum diatur"}
                   </p>
                 </div>
               </div>
@@ -1198,7 +1378,9 @@ function DashboardOverview() {
                 <div>
                   <p className="font-medium text-foreground ">Webhook HTTP Callback</p>
                   <p className="text-[11px] text-muted-foreground truncate max-w-[140px]">
-                    {apiKey?.webhookUrl ? apiKey.webhookUrl.replace(/^https?:\/\//, "") : "Belum diatur"}
+                    {apiKey?.webhookUrl
+                      ? apiKey.webhookUrl.replace(/^https?:\/\//, "")
+                      : "Belum diatur"}
                   </p>
                 </div>
               </div>
@@ -1231,7 +1413,6 @@ function DashboardOverview() {
           </div>
         </Card>
       </div>
-
     </div>
   );
 }

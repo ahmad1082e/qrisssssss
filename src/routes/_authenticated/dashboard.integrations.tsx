@@ -1485,9 +1485,13 @@ func main() {
               <Card className="p-4 space-y-1 border-border  bg-card  shadow-xs">
                 <p className="text-xs text-muted-foreground font-medium">Rata-rata Latensi</p>
                 <p className="text-2xl font-bold font-mono text-foreground ">
-                  {usageStats.data?.averageLatencyMs ?? 42} ms
+                  {usageStats.data?.averageLatencyMs == null
+                    ? "Belum diukur"
+                    : `${usageStats.data.averageLatencyMs} ms`}
                 </p>
-                <p className="text-[11px] text-muted-foreground">Waktu respons server</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Latensi API belum dicatat, jadi tidak ada angka yang ditampilkan.
+                </p>
               </Card>
             </div>
           )}

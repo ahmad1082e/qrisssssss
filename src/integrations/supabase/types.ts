@@ -309,6 +309,51 @@ export type Database = {
           },
         ]
       }
+      invoice_status_history: {
+        Row: {
+          created_at: string
+          from_status: string | null
+          id: string
+          invoice_id: string
+          merchant_id: string
+          note: string | null
+          to_status: string
+        }
+        Insert: {
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          invoice_id: string
+          merchant_id: string
+          note?: string | null
+          to_status: string
+        }
+        Update: {
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          invoice_id?: string
+          merchant_id?: string
+          note?: string | null
+          to_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_status_history_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_status_history_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       webhook_outbox: {
         Row: {
           attempts: number
