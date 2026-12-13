@@ -47,3 +47,31 @@ npm test
 # Build untuk server produksi
 npm run build:node
 ```
+
+---
+
+## Operasional server produksi
+
+Script cron di folder `scripts/` membaca `.env` aplikasi di server dan tidak
+pernah mencetak nilai secret:
+
+- `scripts/falyzx-backup.mjs` — backup logis harian tabel penting Supabase ke
+  `/var/backups/falyzx` (folder 0700, file 0600, retensi 14 hari). Isinya
+  sensitif, jangan masuk repo. Cek file backup:
+  `node scripts/falyzx-backup.mjs --verify <file.json.gz>`.
+- `scripts/falyzx-status-probe.mjs` — probe status tiap 5 menit, dicatat ke
+  `/var/lib/falyzx/status-history.jsonl` dan ditampilkan sebagai riwayat asli
+  di halaman `/status`.
+- `scripts/falyzx-webhook-worker.mjs` — mengirim ulang webhook merchant yang
+  gagal dari antrean `public.webhook_outbox` dengan backoff (1 menit sampai
+  24 jam, maksimal 8 percobaan worker). Butuh migration
+  `supabase/migrations/20261213000000_webhook_outbox.sql` dijalankan di
+  Supabase; sebelum itu webhook tetap dikirim 3 kali langsung seperti biasa.
+
+Contoh cron di server produksi (path aplikasi menyesuaikan):
+
+```cron
+17 2 * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-backup.mjs >> /var/log/falyzx-backup.log 2>&1
+*/5 * * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-status-probe.mjs >> /var/log/falyzx-status-probe.log 2>&1
+* * * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-webhook-worker.mjs >> /var/log/falyzx-webhook-worker.log 2>&1
+```
