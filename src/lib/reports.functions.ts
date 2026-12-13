@@ -8,8 +8,8 @@ import type { ReportDownloadItem } from "@/lib/reports.server";
 export type { ReportDownloadItem };
 
 /**
- * Server function Pusat Laporan. Merchant selalu dari sesi login
- * (ensureMerchant), semua query di reports.server terfilter merchant_id.
+ * Server function Pusat Laporan. Merchant efektif dari sesi login
+ * (pemilik atau anggota tim), semua query di reports.server terfilter merchant_id.
  * Riwayat unduhan degrade gracefully bila migration
  * 20261213050000_report_downloads belum dijalankan user.
  */
@@ -41,9 +41,9 @@ export const getReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => reportQuerySchema.parse(input))
   .handler(async ({ data, context }): Promise<GetReportResult> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { getReportForMerchant } = await import("@/lib/reports.server");
-    const merchant = await ensureMerchant(context.userId);
+    const { merchant } = await resolveEffectiveMerchant(context.userId);
     const { rows: _rows, ...report } = await getReportForMerchant(merchant.id, data);
     return report;
   });
@@ -68,9 +68,11 @@ export const exportReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => exportReportSchema.parse(input))
   .handler(async ({ data, context }): Promise<ExportReportResult> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { exportReportForMerchant } = await import("@/lib/reports.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "reports.export");
+    const merchant = access.merchant;
     return exportReportForMerchant(merchant.id, data);
   });
 
@@ -78,9 +80,9 @@ export const listReportDownloads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(
     async ({ context }): Promise<{ available: boolean; items: ReportDownloadItem[] }> => {
-      const { ensureMerchant } = await import("@/lib/merchant.server");
+      const { resolveEffectiveMerchant } = await import("@/lib/team.server");
       const { listReportDownloads: listDownloads } = await import("@/lib/reports.server");
-      const merchant = await ensureMerchant(context.userId);
+      const { merchant } = await resolveEffectiveMerchant(context.userId);
       return listDownloads(merchant.id);
     },
   );

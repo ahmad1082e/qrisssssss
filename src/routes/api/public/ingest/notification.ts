@@ -172,6 +172,18 @@ async function handleDeviceSignal(input: {
   if (result.status === "revoked") {
     return deviceRevokedResponse(input.correlationId, input.secHeaders);
   }
+  if (result.status === "limit_reached") {
+    return Response.json(
+      {
+        ok: false,
+        saved: false,
+        status: "DEVICE_LIMIT_REACHED",
+        error: result.reason,
+        ...base,
+      },
+      { status: 403, headers: input.secHeaders },
+    );
+  }
 
   return Response.json(
     {

@@ -76,6 +76,17 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   invoice_cancelled_manual: "Membatalkan tagihan manual",
   device_disconnected: "Memutuskan perangkat",
   device_restored: "Menyambungkan lagi perangkat",
+  team_invite_created: "Mengundang anggota tim",
+  team_invite_resent: "Mengirim ulang undangan tim",
+  team_invite_accepted: "Menerima undangan tim",
+  team_invite_revoked: "Mencabut undangan tim",
+  team_member_role_changed: "Mengubah role anggota tim",
+  team_member_revoked: "Mencabut anggota tim",
+  subscription_plan_changed: "Mengubah paket langganan",
+  support_ticket_created: "Membuat tiket bantuan",
+  support_ticket_replied: "Membalas tiket bantuan",
+  support_admin_replied: "Admin membalas tiket bantuan",
+  support_ticket_state_changed: "Mengubah status tiket bantuan",
 };
 
 export function auditActionLabel(action: string): string {

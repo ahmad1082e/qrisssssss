@@ -99,6 +99,7 @@ export function isDevicesTableMissing(error: DbError): boolean {
 export type HeartbeatResult =
   | { status: "recorded"; device: DeviceRow }
   | { status: "revoked" }
+  | { status: "limit_reached"; reason: string }
   | { status: "not_recorded"; reason: "migration_pending" | "error" };
 
 /**
@@ -126,6 +127,37 @@ export async function recordDeviceHeartbeat(
       };
     }
     if (decideDeviceAccess(existing) === "revoked") return { status: "revoked" };
+
+    // Perangkat BARU: tegakkan batas paket. Perangkat lama tidak pernah
+    // dimatikan karena paket; hanya penambahan di atas batas ditolak.
+    // Fail-open bila pemeriksaan paket gagal, supaya forwarder yang
+    // sudah jalan tidak terputus karena fitur paket.
+    if (!existing) {
+      try {
+        const { getSubscriptionState, countActiveDevices } = await import(
+          "@/lib/subscription.server"
+        );
+        const { decideDeviceAddition } = await import("@/lib/subscription-shared");
+        const [state, activeCount] = await Promise.all([
+          getSubscriptionState(merchantId),
+          countActiveDevices(merchantId),
+        ]);
+        if (activeCount !== null) {
+          const decision = decideDeviceAddition({
+            activeDeviceCount: activeCount,
+            limits: state.effective.limits,
+          });
+          if (!decision.allowed) {
+            return { status: "limit_reached", reason: decision.reason };
+          }
+        }
+      } catch (error) {
+        console.warn(
+          "[devices] Pemeriksaan batas paket gagal, heartbeat diteruskan:",
+          error instanceof Error ? error.message : "unknown error",
+        );
+      }
+    }
 
     // Pertahankan nilai lama bila APK versi lama tidak melaporkan
     // field tertentu (null dari payload tidak menimpa data nyata).

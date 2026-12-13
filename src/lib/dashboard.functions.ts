@@ -4,6 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type WorkspaceSummary = {
+  /** Role efektif sesi ini di toko (pemilik atau anggota tim). */
+  myRole: "owner" | "admin" | "developer" | "finance" | "viewer";
   merchant: {
     id: string;
     storeName: string;
@@ -34,14 +36,15 @@ export type WorkspaceSummary = {
 export const getWorkspace = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<WorkspaceSummary> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { maskSecretValue } = await import("@/lib/security.server");
 
-    const merchant = await ensureMerchant(
+    const access = await resolveEffectiveMerchant(
       context.userId,
       (context.claims as { email?: string } | null)?.email?.split("@")[0],
     );
+    const merchant = access.merchant;
 
     const { data: allKeys } = await supabaseAdmin
       .from("api_keys")
@@ -136,7 +139,10 @@ export const getWorkspace = createServerFn({ method: "GET" })
       };
     }
 
+    const { can } = await import("@/lib/team-shared");
+    const canSeeIntegrations = can(access.role, "integrations.manage");
     return {
+      myRole: access.role,
       merchant: {
         id: merchant.id,
         storeName: merchant.store_name,
@@ -145,7 +151,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
         uniqueCodeEnabled: merchant.unique_code_enabled,
         qrTtlMinutes: merchant.qr_ttl_minutes,
       },
-      apiKey: key
+      apiKey: canSeeIntegrations && key
         ? {
             id: key.id,
             label: key.label,
@@ -154,8 +160,11 @@ export const getWorkspace = createServerFn({ method: "GET" })
             lastUsedAt: latestLastUsedAt ?? key.last_used_at,
           }
         : null,
-      webhookSecretMasked: key?.webhook_secret ? maskSecretValue(key.webhook_secret, 6) : null,
-      hasWebhookSecret: Boolean(key?.webhook_secret),
+      webhookSecretMasked:
+        canSeeIntegrations && key?.webhook_secret
+          ? maskSecretValue(key.webhook_secret, 6)
+          : null,
+      hasWebhookSecret: canSeeIntegrations && Boolean(key?.webhook_secret),
       stats,
     };
   });
@@ -166,11 +175,13 @@ export const saveQrisPayload = createServerFn({ method: "POST" })
     z.object({ payload: z.string().min(30).max(1200) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { validateStaticQris, normalizeQrisInput } = await import("@/lib/qris");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
     const payload = normalizeQrisInput(data.payload);
     const info = validateStaticQris(payload);
 
@@ -195,9 +206,11 @@ export const updateMerchantSettings = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const { error } = await supabaseAdmin
       .from("merchants")
@@ -214,9 +227,10 @@ export const updateMerchantSettings = createServerFn({ method: "POST" })
 export const getMerchantBrandingAction = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { getBrandingForMerchant } = await import("@/lib/branding.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
     const branding = await getBrandingForMerchant(merchant.id);
     return {
       storeName: merchant.store_name,
@@ -254,10 +268,12 @@ export const saveMerchantBrandingAction = createServerFn({ method: "POST" })
         .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { saveBrandingForMerchant } = await import("@/lib/branding.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     // Update store_name in Supabase database
     const { error: dbError } = await supabaseAdmin
@@ -291,9 +307,11 @@ export const uploadLogoAction = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { uploadLogoToStorage } = await import("@/lib/branding.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const result = await uploadLogoToStorage(merchant.id, data.base64Data, data.mimeType);
     return result;
@@ -307,10 +325,13 @@ export const rotateLicenseKey = createServerFn({ method: "POST" })
     if (!limit.allowed) {
       throw new Error("Terlalu banyak permintaan rotasi API Key. Tunggu 1 menit.");
     }
-    const { ensureMerchant, createApiKeyForMerchant } = await import("@/lib/merchant.server");
+    const { createApiKeyForMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "api_keys.manage");
     const { data: previous } = await supabaseAdmin
       .from("api_keys")
       .select("id, webhook_url")
@@ -359,9 +380,11 @@ export type ApiKeyItem = {
 export const listApiKeys = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ApiKeyItem[]> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
 
     const { data } = await supabaseAdmin
       .from("api_keys")
@@ -397,8 +420,11 @@ export const createApiKey = createServerFn({ method: "POST" })
     if (!limit.allowed) {
       throw new Error("Terlalu banyak pembuatan API Key dalam 1 menit.");
     }
-    const { ensureMerchant, createApiKeyForMerchant } = await import("@/lib/merchant.server");
-    const merchant = await ensureMerchant(context.userId);
+    const { createApiKeyForMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "api_keys.manage");
     const env = data.environment ?? "live";
     const defaultLabel = env === "test" ? "Sandbox Test Key" : "Kunci Produksi";
     const label = data.label?.trim() || defaultLabel;
@@ -420,9 +446,11 @@ export const revokeApiKey = createServerFn({ method: "POST" })
     z.object({ apiKeyId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "api_keys.manage");
 
     const { data: existing } = await supabaseAdmin
       .from("api_keys")
@@ -486,9 +514,11 @@ export const listWebhookDeliveries = createServerFn({ method: "GET" })
         .parse(input ?? {}),
   )
   .handler(async ({ data, context }): Promise<WebhookDeliveryPage> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
 
     const page = data.page ?? 1;
     const pageSize = data.pageSize ?? 15;
@@ -544,9 +574,11 @@ export const resendWebhookDelivery = createServerFn({ method: "POST" })
     if (!limit.allowed) {
       throw new Error("Terlalu sering mengirim ulang webhook. Tunggu 1 menit.");
     }
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
 
     const { data: delivery } = await supabaseAdmin
       .from("webhook_deliveries")
@@ -643,9 +675,11 @@ export const listAuditLogs = createServerFn({ method: "GET" })
     async ({
       context,
     }): Promise<{ available: boolean; items: AuditLogItem[] }> => {
-      const { ensureMerchant } = await import("@/lib/merchant.server");
+      const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const merchant = await ensureMerchant(context.userId);
+      const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
       type SelectFn = (table: string) => {
         select: (cols: string) => {
@@ -691,7 +725,7 @@ export const saveWebhookUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { url: string }) => z.object({ url: z.string().max(500) }).parse(input))
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { validateWebhookUrl } = await import("@/lib/security.server");
 
@@ -703,7 +737,9 @@ export const saveWebhookUrl = createServerFn({ method: "POST" })
       }
     }
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
     const { error } = await supabaseAdmin
       .from("api_keys")
       .update({ webhook_url: trimmed || null })
@@ -725,11 +761,13 @@ export const rotateWebhookSecret = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { randomBytes } = await import("node:crypto");
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { maskSecretValue } = await import("@/lib/security.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
     const newSecret = randomBytes(24).toString("hex");
     const { error } = await supabaseAdmin
       .from("api_keys")
@@ -774,9 +812,10 @@ export const listInvoices = createServerFn({ method: "GET" })
     z.object({ status: z.string().optional() }).parse(input ?? {}),
   )
   .handler(async ({ data, context }): Promise<DashboardInvoice[]> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     let query = supabaseAdmin
       .from("invoices")
@@ -934,10 +973,11 @@ export const listTransactions = createServerFn({ method: "GET" })
       .parse(input ?? {}),
   )
   .handler(async ({ data, context }): Promise<TransactionListResult> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { resolveDateRange, sanitizeSearchTerm } = await import("@/lib/transactions-query");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     const page = data.page ?? 1;
     const pageSize = data.pageSize ?? 15;
@@ -1026,10 +1066,12 @@ export const exportTransactions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => transactionFilterSchema.parse(input ?? {}))
   .handler(async ({ data, context }): Promise<TransactionExportResult> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { resolveDateRange, sanitizeSearchTerm } = await import("@/lib/transactions-query");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "reports.export");
     const range = resolveDateRange(data.datePreset ?? "ALL", data.customStart, data.customEnd);
     const MAX_EXPORT = 10_000;
 
@@ -1120,11 +1162,12 @@ export const getTransactionDetail = createServerFn({ method: "GET" })
     z.object({ invoiceId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }): Promise<TransactionDetail> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { deriveStatusHistory } = await import("@/lib/transactions-query");
     const { maskNotificationText } = await import("@/lib/analytics-shared");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     const { data: row, error } = await supabaseAdmin
       .from("invoices")
@@ -1220,13 +1263,14 @@ export type OverviewSummary = {
 export const getOverviewSummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<OverviewSummary> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { wibDateString } = await import("@/lib/transactions-query");
-    const merchant = await ensureMerchant(
+    const access = await resolveEffectiveMerchant(
       context.userId,
       (context.claims as { email?: string } | null)?.email?.split("@")[0],
     );
+    const merchant = access.merchant;
 
     const todayWib = wibDateString(new Date());
     const [year, month] = todayWib.split("-").map(Number);
@@ -1320,10 +1364,12 @@ export const createInvoiceFromDashboard = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { createInvoice, notifyPendingInvoice } = await import("@/lib/invoices.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "transactions.write");
     const invoice = await createInvoice(merchant, {
       amountBase: data.amount,
       description: data.description ?? null,
@@ -1340,11 +1386,13 @@ export const markInvoicePaidManually = createServerFn({ method: "POST" })
     z.object({ invoiceId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { markInvoicePaid } = await import("@/lib/invoices.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "transactions.write");
     const { data: invoice } = await supabaseAdmin
       .from("invoices")
       .select("id, merchant_id")
@@ -1375,10 +1423,12 @@ export const cancelInvoiceManually = createServerFn({ method: "POST" })
     z.object({ invoiceId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { cancelInvoice } = await import("@/lib/invoices.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "transactions.write");
     const cancelled = await cancelInvoice(data.invoiceId, merchant.id);
     if (!cancelled) {
       throw new Error("Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa.");
@@ -1455,10 +1505,11 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
         .parse(input ?? {}),
   )
   .handler(async ({ data, context }): Promise<NotificationEventPage> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { maskNotificationText, escapeIlikeTerm } = await import("@/lib/analytics-shared");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     const page = data.page ?? 1;
     const pageSize = data.pageSize ?? 20;
@@ -1526,9 +1577,11 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
 export const clearTestNotifications = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
 
     const { error } = await supabaseAdmin
       .from("notification_events")
@@ -1547,11 +1600,13 @@ export const simulatePayment = createServerFn({ method: "POST" })
     z.object({ invoiceRef: z.string().min(5), channel: z.string().optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { markInvoicePaid } = await import("@/lib/invoices.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "playground.use");
     const { data: invoice } = await supabaseAdmin
       .from("invoices")
       .select("id, merchant_id, invoice_ref, status, amount_final, description, external_id")
@@ -1601,11 +1656,13 @@ export const testWebhook = createServerFn({ method: "POST" })
         .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { deliverInvoiceWebhook } = await import("@/lib/webhooks.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
     const { data: key } = await supabaseAdmin
       .from("api_keys")
       .select("webhook_url, webhook_secret")
@@ -1694,9 +1751,11 @@ export const executePlaygroundRequest = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }): Promise<PlaygroundResponseOutput> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "playground.use");
 
     const { data: keys } = await supabaseAdmin
       .from("api_keys")
@@ -2156,12 +2215,14 @@ export type ApiUsageStatsData = {
 export const getApiUsageStats = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ApiUsageStatsData> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { API_RATE_LIMITS, webhookSuccessRatePercent } = await import(
       "@/lib/developer-shared"
     );
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "integrations.manage");
 
     const now = new Date();
     const startOfDay = new Date(
@@ -2292,13 +2353,14 @@ async function fetchAllInvoicePages<T>(
 export const getTodaySummary = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<TodaySummary> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const merchant = await ensureMerchant(
+    const access = await resolveEffectiveMerchant(
       context.userId,
       (context.claims as { email?: string } | null)?.email?.split("@")[0],
     );
+    const merchant = access.merchant;
 
     const todayStr = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(
       new Date(),
@@ -2427,13 +2489,14 @@ export const getAdvancedAnalytics = createServerFn({ method: "GET" })
         .parse(input ?? {}),
   )
   .handler(async ({ data, context }): Promise<AdvancedAnalyticsData> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const merchant = await ensureMerchant(
+    const access = await resolveEffectiveMerchant(
       context.userId,
       (context.claims as { email?: string } | null)?.email?.split("@")[0],
     );
+    const merchant = access.merchant;
 
     const { data: allKeys } = await supabaseAdmin
       .from("api_keys")
@@ -2906,11 +2969,12 @@ export type TelegramSettingsSummary = {
 export const getTelegramSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<TelegramSettingsSummary> => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { getPreferences, getBotToken } = await import("@/lib/telegram.server");
 
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
     const { data } = await supabaseAdmin
       .from("merchants")
       .select("telegram_chat_id, telegram_link_token")
@@ -2960,9 +3024,11 @@ export const updateTelegramPreferences = createServerFn({ method: "POST" })
         .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { savePreferences } = await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const updated = savePreferences(merchant.id, data);
     return { ok: true, preferences: updated };
@@ -2979,9 +3045,11 @@ export const requestTelegramVerificationCode = createServerFn({ method: "POST" }
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { sendChatVerificationCode } = await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const result = await sendChatVerificationCode(
       merchant.id,
@@ -3001,9 +3069,11 @@ export const verifyTelegramCode = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: { code: string }) => z.object({ code: z.string().length(6) }).parse(input))
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { verifyAndBindChat } = await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const result = await verifyAndBindChat(merchant.id, data.code);
     if (!result.success) {
@@ -3024,10 +3094,12 @@ export const connectTelegramDirect = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { bindChatDirectly, sendTelegramNotification, formatTestNotificationMessage } =
       await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const bound = await bindChatDirectly(merchant.id, data.chatId, data.customBotToken);
     if (!bound.success) {
@@ -3046,9 +3118,11 @@ export const connectTelegramDirect = createServerFn({ method: "POST" })
 export const disconnectTelegram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { disconnectTelegramChat } = await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const result = await disconnectTelegramChat(merchant.id);
     if (!result.success) {
@@ -3061,10 +3135,12 @@ export const disconnectTelegram = createServerFn({ method: "POST" })
 export const sendTelegramTestNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { sendTelegramNotification, formatTestNotificationMessage } =
       await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const message = formatTestNotificationMessage(merchant.store_name);
     const result = await sendTelegramNotification(merchant.id, "notify_payment_verified", message);
@@ -3079,9 +3155,10 @@ export const sendTelegramTestNotification = createServerFn({ method: "POST" })
 export const listTelegramDeliveryLogs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { getTelegramDeliveryHistory } = await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     return getTelegramDeliveryHistory(merchant.id);
   });
@@ -3089,11 +3166,13 @@ export const listTelegramDeliveryLogs = createServerFn({ method: "GET" })
 export const sendDailySummaryNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { sendTelegramNotification, formatDailySummaryMessage } =
       await import("@/lib/telegram.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "settings.manage");
 
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
@@ -3145,9 +3224,10 @@ export const getSalesReportOverview = createServerFn({ method: "GET" })
       .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { computeSalesReport } = await import("@/lib/intelligence.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     const overview = await computeSalesReport(merchant.id, data.timeframe ?? "WEEKLY");
     return overview;
@@ -3164,9 +3244,10 @@ export const askSalesReport = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { askSalesReportChat } = await import("@/lib/intelligence.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     const answer = await askSalesReportChat(merchant.id, data.question, data.timeframe ?? "WEEKLY");
     return answer;
@@ -3193,10 +3274,11 @@ export const getSmartReconciliationData = createServerFn({ method: "GET" })
         .parse(input ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { getReconciliationSummary, listReconciliationItems } =
       await import("@/lib/reconciliation.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     const [summary, items] = await Promise.all([
       getReconciliationSummary(merchant.id),
@@ -3222,9 +3304,11 @@ export const verifyReconciliationItemAction = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { verifyReconciliationPayment } = await import("@/lib/reconciliation.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "transactions.write");
 
     const result = await verifyReconciliationPayment(
       merchant.id,
@@ -3240,9 +3324,11 @@ export const verifyReconciliationItemAction = createServerFn({ method: "POST" })
 export const batchVerifyMatchedCandidatesAction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { batchVerifyMatchedCandidates } = await import("@/lib/reconciliation.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "transactions.write");
 
     const result = await batchVerifyMatchedCandidates(merchant.id, "Merchant Dashboard (Batch)");
     return result;
@@ -3259,9 +3345,11 @@ export const linkInvoiceToEventAction = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { linkInvoiceToEvent } = await import("@/lib/reconciliation.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "transactions.write");
 
     const result = await linkInvoiceToEvent(merchant.id, data.eventId, data.invoiceId);
     return result;
@@ -3278,9 +3366,11 @@ export const dismissReconciliationItemAction = createServerFn({ method: "POST" }
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { dismissReconciliationItem } = await import("@/lib/reconciliation.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "transactions.write");
 
     const result = await dismissReconciliationItem(merchant.id, data.eventId, data.reason);
     return result;
@@ -3289,9 +3379,10 @@ export const dismissReconciliationItemAction = createServerFn({ method: "POST" }
 export const getReconciliationAuditLogsAction = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { listReconciliationAuditLogs } = await import("@/lib/reconciliation.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
 
     const logs = await listReconciliationAuditLogs(merchant.id);
     return logs;
@@ -3300,9 +3391,11 @@ export const getReconciliationAuditLogsAction = createServerFn({ method: "GET" }
 export const exportReconciliationReportCsvAction = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { generateReconciliationCsvReport } = await import("@/lib/reconciliation.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+    requirePermission(access.role, "reports.export");
 
     const csv = await generateReconciliationCsvReport(merchant.id);
     return { csv };

@@ -107,7 +107,9 @@ export async function countApiUsageThisMonth(merchantId: string): Promise<number
     .from("invoices")
     .select("id", { count: "exact", head: true })
     .eq("merchant_id", merchantId)
-    .gte("created_at", startIso);
+    .gte("created_at", startIso)
+    .or("description.is.null,description.not.ilike.%[SANDBOX]%")
+    .or("external_id.is.null,external_id.not.ilike.SANDBOX-%");
   if (error) throw new Error(error.message);
   return count ?? 0;
 }

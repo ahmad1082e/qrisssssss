@@ -17,9 +17,9 @@ export const listDevices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(
     async ({ context }): Promise<{ available: boolean; devices: DeviceListItem[] }> => {
-      const { ensureMerchant } = await import("@/lib/merchant.server");
+      const { resolveEffectiveMerchant } = await import("@/lib/team.server");
       const { listDevicesForMerchant } = await import("@/lib/devices.server");
-      const merchant = await ensureMerchant(context.userId);
+      const { merchant } = await resolveEffectiveMerchant(context.userId);
       return listDevicesForMerchant(merchant.id);
     },
   );
@@ -31,11 +31,13 @@ export const disconnectDevice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(deviceActionInput)
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { setDeviceRevoked } = await import("@/lib/devices.server");
     const { maskDeviceId } = await import("@/lib/device-shared");
     const { writeAuditLog } = await import("@/lib/audit.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "devices.manage");
+    const merchant = access.merchant;
     const row = await setDeviceRevoked(merchant.id, data.deviceId, true);
     if (!row) {
       throw new Error(
@@ -60,11 +62,30 @@ export const restoreDevice = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(deviceActionInput)
   .handler(async ({ data, context }) => {
-    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { setDeviceRevoked } = await import("@/lib/devices.server");
     const { maskDeviceId } = await import("@/lib/device-shared");
     const { writeAuditLog } = await import("@/lib/audit.server");
-    const merchant = await ensureMerchant(context.userId);
+    const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "devices.manage");
+    const merchant = access.merchant;
+    // Menyambungkan lagi perangkat yang diputuskan = penambahan kembali,
+    // jadi batas paket berlaku. Perangkat aktif lain tidak dimatikan.
+    const { getSubscriptionState, countActiveDevices } = await import(
+      "@/lib/subscription.server"
+    );
+    const { decideDeviceAddition } = await import("@/lib/subscription-shared");
+    const [subState, activeCount] = await Promise.all([
+      getSubscriptionState(merchant.id),
+      countActiveDevices(merchant.id),
+    ]);
+    if (activeCount !== null) {
+      const decision = decideDeviceAddition({
+        activeDeviceCount: activeCount,
+        limits: subState.effective.limits,
+      });
+      if (!decision.allowed) throw new Error(decision.reason);
+    }
     const row = await setDeviceRevoked(merchant.id, data.deviceId, false);
     if (!row) {
       throw new Error(

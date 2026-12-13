@@ -189,6 +189,20 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
+        // Kuota paket: hanya pembuatan tagihan live, dan hanya untuk
+        // paket yang sudah ditetapkan (lihat subscription-shared).
+        // Pembatalan dan pembacaan tidak pernah diblokir kuota.
+        if (!owner.isSandbox) {
+          const { checkApiQuotaForMerchant } = await import("@/lib/subscription.server");
+          const quota = await checkApiQuotaForMerchant(owner.merchantId);
+          if (!quota.allowed) {
+            return Response.json(
+              { error: quota.reason, code: "API_QUOTA_EXCEEDED" },
+              { status: 429, headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
+          }
+        }
+
         const { getMerchantById, createInvoice, notifyPendingInvoice } = await import(
           "@/lib/invoices.server"
         );
