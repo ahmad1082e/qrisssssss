@@ -374,7 +374,8 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 return@setOnClickListener
             }
             dbExecutor.execute {
-                val count = OfflineQueue.count(applicationContext)
+                val activeHash = QueueIdentity.keyHash(Prefs.getLicense(applicationContext))
+                val count = OfflineQueue.countForKey(applicationContext, activeHash)
                 if (count == 0) {
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
@@ -387,8 +388,10 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     toast(getString(R.string.toast_queue_sending, count))
                 }
-                OfflineQueue.requeueAllFailed(applicationContext)
-                val summary = NotificationDeliveryManager.flushPendingQueue(applicationContext, limit = 30)
+                OfflineQueue.requeueAllFailed(applicationContext, activeHash)
+                val summary = NotificationDeliveryManager.flushPendingQueue(
+                    applicationContext, limit = 30, force = true
+                )
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     btnQuickFlush.isEnabled = true
@@ -396,6 +399,9 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     val msg = when {
                         summary.pausedByAuthError -> getString(R.string.toast_queue_auth_failed)
                         summary.savedCount > 0 -> getString(R.string.toast_queue_saved, summary.savedCount, summary.attempted)
+                        summary.otherKeyCount > 0 -> getString(
+                            R.string.toast_queue_other_key, summary.otherKeyCount
+                        )
                         else -> getString(R.string.toast_queue_failed, summary.lastMessage)
                     }
                     toast(msg)
@@ -1271,9 +1277,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
         if (dbExecutor.isShutdown) return
         dbExecutor.execute {
-            val pendingCount = OfflineQueue.count(applicationContext)
+            val activeHash = QueueIdentity.keyHash(Prefs.getLicense(applicationContext))
+            val pendingCount = OfflineQueue.countForKey(applicationContext, activeHash)
+            val otherKeyCount = OfflineQueue.countOtherKey(applicationContext, activeHash)
             if (pendingCount > 0) {
-                OfflineQueue.requeueAllFailed(applicationContext)
+                OfflineQueue.requeueAllFailed(applicationContext, activeHash)
                 thread { NotificationDeliveryManager.flushPendingQueue(applicationContext) }
                 QueueSyncWorker.enqueue(applicationContext)
             }
@@ -1292,8 +1300,15 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                         getString(
                             R.string.dialog_key_updated_message,
                             verification.storeName,
-                            if (pendingCount > 0) getString(R.string.key_updated_pending, pendingCount)
-                            else getString(R.string.key_updated_ready)
+                            when {
+                                otherKeyCount > 0 -> getString(
+                                    R.string.key_updated_other_key, otherKeyCount
+                                )
+                                pendingCount > 0 -> getString(
+                                    R.string.key_updated_pending, pendingCount
+                                )
+                                else -> getString(R.string.key_updated_ready)
+                            }
                         )
                     )
                     .setPositiveButton(R.string.action_ok, null)
@@ -1314,19 +1329,116 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private fun showQueueAttentionDialog() {
         if (dbExecutor.isShutdown) return
         dbExecutor.execute {
-            val count = OfflineQueue.count(applicationContext)
+            val items = OfflineQueue.getAttentionItems(applicationContext, limit = 50)
+            val activeHash = QueueIdentity.keyHash(Prefs.getLicense(applicationContext))
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                if (items.isEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.queue_attention_title)
+                        .setMessage(R.string.toast_queue_clean)
+                        .setPositiveButton(R.string.action_close, null)
+                        .show()
+                    return@runOnUiThread
+                }
+                val labels = items.map { item ->
+                    val owner = when {
+                        QueueIdentity.belongsToKey(item.keyHash, activeHash) ->
+                            getString(R.string.queue_owner_current)
+                        item.keyHash.isBlank() -> getString(R.string.queue_owner_unknown)
+                        else -> getString(R.string.queue_owner_other)
+                    }
+                    val amount = TransactionUiFormatter.formatRupiah(
+                        this, item.amount, getString(R.string.amount_info)
+                    )
+                    val whenText = TransactionUiFormatter.formatTimestamp(
+                        if (item.notificationTime > 0L) item.notificationTime else item.createdAt
+                    )
+                    getString(
+                        R.string.queue_item_label,
+                        amount, item.status, owner, whenText,
+                        item.lastError.ifBlank { "-" }
+                    )
+                }.toTypedArray()
                 AlertDialog.Builder(this)
                     .setTitle(R.string.queue_attention_title)
-                    .setMessage(
-                        if (count == 0) getString(R.string.toast_queue_clean)
-                        else getString(R.string.queue_attention_count, count)
-                    )
-                    .setPositiveButton(R.string.action_close, null)
+                    .setItems(labels) { _, which ->
+                        showQueueItemActions(items[which], activeHash)
+                    }
+                    .setNegativeButton(R.string.action_close, null)
                     .show()
             }
         }
+    }
+
+    private fun showQueueItemActions(item: PendingNotification, activeHash: String) {
+        val ownKey = QueueIdentity.belongsToKey(item.keyHash, activeHash)
+        val unknownOwner = item.keyHash.isBlank()
+        val message = when {
+            ownKey -> getString(R.string.queue_item_own_message, item.status, item.lastError)
+            unknownOwner -> getString(R.string.queue_item_unknown_message)
+            else -> getString(R.string.queue_item_other_message)
+        }
+        val builder = AlertDialog.Builder(this)
+            .setTitle(R.string.queue_attention_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setNeutralButton(R.string.action_delete_queue_item) { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.queue_delete_title)
+                    .setMessage(R.string.queue_delete_message)
+                    .setPositiveButton(R.string.action_delete_queue_item) { _, _ ->
+                        if (!dbExecutor.isShutdown) {
+                            dbExecutor.execute {
+                                OfflineQueue.remove(applicationContext, item.id)
+                                runOnUiThread {
+                                    if (isFinishing || isDestroyed) return@runOnUiThread
+                                    toast(getString(R.string.toast_queue_item_deleted))
+                                    refreshAllData()
+                                }
+                            }
+                        }
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
+            }
+        if (ownKey || unknownOwner) {
+            builder.setPositiveButton(R.string.action_retry_queue_item) { _, _ ->
+                if (dbExecutor.isShutdown) return@setPositiveButton
+                dbExecutor.execute {
+                    // Item pemilik tidak diketahui hanya dialihkan ke
+                    // toko aktif atas pernyataan manual pengguna di
+                    // dialog ini; item key lain yang dikenal tidak.
+                    OfflineQueue.requeueItem(
+                        applicationContext, item.id,
+                        assignKeyHash = if (unknownOwner) activeHash else "",
+                        assignMerchantId = if (unknownOwner) {
+                            Prefs.getMerchantId(applicationContext)
+                        } else {
+                            ""
+                        }
+                    )
+                    val summary = NotificationDeliveryManager.flushPendingQueue(
+                        applicationContext, limit = 30, force = true
+                    )
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        toast(
+                            if (summary.savedCount > 0) {
+                                getString(
+                                    R.string.toast_queue_saved,
+                                    summary.savedCount, summary.attempted
+                                )
+                            } else {
+                                getString(R.string.toast_queue_failed, summary.lastMessage)
+                            }
+                        )
+                        refreshAllData()
+                    }
+                }
+            }
+        }
+        builder.show()
     }
 
     // ──────────────── CONNECTION MONITOR CALLBACK ────────────────

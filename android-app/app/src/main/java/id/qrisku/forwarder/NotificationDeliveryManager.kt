@@ -23,10 +23,14 @@ data class ServerIngestResponse(
     val correlationId: String,
     val message: String,
     val merchantId: String = "",
-    val storeName: String = ""
+    val storeName: String = "",
+    val retryAfterMs: Long = 0L
 ) {
     val isAuthFailure: Boolean get() = httpCode == 401 || httpCode == 403
-    val isPermanentBadRequest: Boolean get() = httpCode == 400 || httpCode == 422
+    /** Ditolak permanen: masuk dead-letter terlihat, tidak dicoba otomatis lagi. */
+    val isPermanentBadRequest: Boolean
+        get() = httpCode in setOf(400, 404, 405, 410, 413, 422)
+    val isRateLimited: Boolean get() = httpCode == 429
 }
 
 data class KeyVerificationResult(
@@ -44,7 +48,10 @@ data class FlushSummary(
     val pausedByAuthError: Boolean,
     val pausedByNetworkError: Boolean,
     val lastHttpCode: Int,
-    val lastMessage: String
+    val lastMessage: String,
+    /** Item milik key lain / pemilik tidak diketahui, tidak dikirim. */
+    val otherKeyCount: Int = 0,
+    val deadLetterCount: Int = 0
 )
 
 /**
@@ -151,22 +158,23 @@ object DeliveryResponseParser {
         val respCorrId = json.safeStr("correlation_id").ifBlank { fallbackCorrelationId }
         val amount = json.optLong("amount", 0L)
 
-        // Kritis: HTTP 200 TIDAK berarti MATCHED. Validasi field saved dan status sebenarnya.
-        val isSaved = json.optBoolean("saved", false) || eventId.isNotEmpty()
+        // Kritis: HTTP 200 TIDAK berarti MATCHED, dan event_id saja
+        // tidak berarti tersimpan. Antrean hanya dihapus bila server
+        // menyatakan ok dan saved; status tak dikenal tanpa saved
+        // dianggap belum tersimpan agar item tetap di antrean.
+        val isSaved = ok && json.optBoolean("saved", false)
         val resolvedStatus = when {
-            rawStatus == "DELIVERY_FAILED" -> "DELIVERY_FAILED"
-            !isSaved && rawStatus.isEmpty() -> "DELIVERY_FAILED"
+            !isSaved -> "DELIVERY_FAILED"
             matched || rawStatus == "MATCHED" -> "MATCHED"
             rawStatus == "NEEDS_VERIFICATION" || rawStatus == "NEEDS_REVIEW" -> "NEEDS_VERIFICATION"
             rawStatus == "UNMATCHED" -> "UNMATCHED"
-            rawStatus == "EVENT_RECEIVED" -> "EVENT_RECEIVED"
             else -> "EVENT_RECEIVED"
         }
 
         return ServerIngestResponse(
             httpCode = httpCode,
             ok = ok,
-            saved = isSaved && resolvedStatus != "DELIVERY_FAILED",
+            saved = isSaved,
             status = resolvedStatus,
             matched = matched && resolvedStatus == "MATCHED",
             invoiceRef = invoiceRef,
@@ -328,8 +336,12 @@ object NotificationDeliveryManager {
     }
 
     /**
-     * Mengirim notifikasi pembayaran ke backend menggunakan API Key terbaru dari Prefs.
-     * Menjamin antrean offline menyimpan event bila gagal, dan menghapusnya hanya setelah tersimpan permanen.
+     * Mengirim notifikasi pembayaran ke backend (outbox pattern):
+     * event diantrekan dulu terikat hash key aktif, lalu dicoba
+     * kirim. Item hanya dihapus setelah server menyatakan tersimpan;
+     * kegagalan apa pun (URL kosong, key kosong, jaringan, 4xx
+     * permanen) meninggalkan item terlihat di antrean/dead-letter,
+     * tidak hilang diam-diam.
      */
     fun deliverNotificationWithRetries(
         context: Context,
@@ -344,22 +356,68 @@ object NotificationDeliveryManager {
     ): ServerIngestResponse {
         val base = normalizeBaseUrl(Prefs.getBaseUrl(context))
         val license = Prefs.getLicense(context)
+        val keyHash = QueueIdentity.keyHash(license)
+        val merchantId = Prefs.getMerchantId(context)
+
+        val queueId = OfflineQueue.enqueue(
+            context = context,
+            license = "",
+            pkg = pkg,
+            payload = sanitizedPayload,
+            idempotencyKey = idempotencyKey,
+            correlationId = correlationId,
+            lastError = "",
+            status = "QUEUED",
+            keyHash = keyHash,
+            merchantId = merchantId,
+            amount = extractedAmount,
+            reference = transactionRef,
+            notificationTime = timestampMs
+        )
+        val enqueueFailed = queueId < 0L
+        if (enqueueFailed) {
+            NotificationDiagnostics.recordFailed(
+                context, pkg, appName,
+                NotificationDiagnostics.FilterReason.DELIVERY_FAILED,
+                correlationId,
+                "Gagal menyimpan antrean offline di HP; pengiriman langsung tetap dicoba."
+            )
+        }
+
+        fun finishQueued(message: String, httpCode: Int): ServerIngestResponse {
+            OfflineQueue.recordNotification(
+                context = context,
+                pkg = pkg,
+                amount = extractedAmount,
+                status = if (enqueueFailed) "DELIVERY_FAILED" else "QUEUED",
+                snippet = sanitizedPayload,
+                sourceName = appName,
+                reference = transactionRef,
+                eventKey = idempotencyKey,
+                timestampMs = timestampMs
+            )
+            return ServerIngestResponse(
+                httpCode, false, false,
+                if (enqueueFailed) "DELIVERY_FAILED" else "QUEUED",
+                false, "", extractedAmount, "", correlationId, message
+            )
+        }
 
         if (base.isBlank()) {
-            val msg = "URL Server Gateway belum dikonfigurasi."
+            val msg = "URL Server Gateway belum dikonfigurasi; transaksi tersimpan di antrean."
             NotificationDiagnostics.recordFailed(
-                context, pkg, appName, NotificationDiagnostics.FilterReason.DELIVERY_FAILED, correlationId, msg
+                context, pkg, appName,
+                NotificationDiagnostics.FilterReason.DELIVERY_FAILED, correlationId, msg
             )
-            return ServerIngestResponse(0, false, false, "DELIVERY_FAILED", false, "", 0L, "", correlationId, msg)
+            return finishQueued(msg, 0)
         }
 
         if (license.isBlank()) {
-            val msg = "API Key kosong atau gagal didekripsi."
-            OfflineQueue.enqueue(context, "", pkg, sanitizedPayload, idempotencyKey, correlationId, msg, "QUEUED")
+            val msg = "API Key kosong; transaksi tersimpan di antrean tanpa pemilik key."
             NotificationDiagnostics.recordFiltered(
                 context, pkg, appName, NotificationDiagnostics.FilterReason.API_KEY_MISSING, msg
             )
-            return ServerIngestResponse(401, false, false, "DELIVERY_FAILED", false, "", 0L, "", correlationId, msg)
+            return finishQueued(msg, 401)
         }
 
         val deviceId = DeviceManager.getDeviceId(context)
@@ -369,11 +427,18 @@ object NotificationDeliveryManager {
 
         val attempts = 1 + RETRY_DELAYS_MS.size
         for (attempt in 1..attempts) {
-            val currentLicense = Prefs.getLicense(context).ifBlank { license }
+            // Key diganti di tengah jalan: berhenti, item tetap
+            // milik key lama dan tidak terkirim memakai key baru.
+            if (QueueIdentity.keyHash(Prefs.getLicense(context)) != keyHash) {
+                return finishQueued(
+                    "API key diganti; transaksi tetap di antrean milik key sebelumnya.",
+                    lastResponse.httpCode
+                )
+            }
             lastResponse = executeSinglePost(
                 context = context,
                 baseUrl = base,
-                apiKey = currentLicense,
+                apiKey = license,
                 deviceId = deviceId,
                 pkg = pkg,
                 appName = appName,
@@ -385,7 +450,9 @@ object NotificationDeliveryManager {
                 timestampMs = timestampMs
             )
 
-            if (lastResponse.saved || lastResponse.isAuthFailure || lastResponse.isPermanentBadRequest) {
+            if (lastResponse.saved || lastResponse.isAuthFailure ||
+                lastResponse.isPermanentBadRequest || lastResponse.isRateLimited
+            ) {
                 break
             }
 
@@ -398,13 +465,13 @@ object NotificationDeliveryManager {
             }
         }
 
-        val parsedRef = lastResponse.invoiceRef.ifBlank {
-            ModularPaymentParser.extractTransactionReference(sanitizedPayload)
-        }
+        val parsedRef = lastResponse.invoiceRef.ifBlank { transactionRef }
+            .ifBlank { ModularPaymentParser.extractTransactionReference(sanitizedPayload) }
 
         if (lastResponse.saved) {
+            if (!enqueueFailed) OfflineQueue.remove(context, queueId)
             Prefs.setSessionValid(context, true)
-            Prefs.incrementProcessedCount(context)
+            if (lastResponse.status == "MATCHED") Prefs.incrementProcessedCount(context)
             OfflineQueue.recordNotification(
                 context = context,
                 pkg = pkg,
@@ -412,7 +479,9 @@ object NotificationDeliveryManager {
                 status = lastResponse.status,
                 snippet = sanitizedPayload,
                 sourceName = appName,
-                reference = parsedRef
+                reference = parsedRef,
+                eventKey = idempotencyKey,
+                timestampMs = timestampMs
             )
             NotificationDiagnostics.recordSent(
                 context = context,
@@ -431,29 +500,49 @@ object NotificationDeliveryManager {
                     "API Key ditolak server (HTTP ${lastResponse.httpCode}). Ganti API Key di Pengaturan."
                 )
             }
-
-            if (!lastResponse.isPermanentBadRequest) {
-                OfflineQueue.enqueue(
-                    context = context,
-                    license = Prefs.getLicense(context),
-                    pkg = pkg,
-                    payload = sanitizedPayload,
-                    idempotencyKey = idempotencyKey,
-                    correlationId = correlationId,
-                    lastError = lastResponse.message,
-                    status = "QUEUED"
-                )
+            if (!enqueueFailed) {
+                when {
+                    lastResponse.isPermanentBadRequest -> OfflineQueue.updateStatus(
+                        context, queueId, "FAILED_PERMANENT",
+                        "HTTP ${lastResponse.httpCode}: ${lastResponse.message}"
+                    )
+                    lastResponse.isRateLimited -> OfflineQueue.incrementRetry(
+                        context, queueId, 0,
+                        "HTTP 429: ${lastResponse.message}",
+                        nextRetryAt = System.currentTimeMillis() +
+                            lastResponse.retryAfterMs.coerceAtLeast(60_000L),
+                        status = "QUEUED"
+                    )
+                    lastResponse.isAuthFailure -> OfflineQueue.incrementRetry(
+                        context, queueId, 0,
+                        "HTTP ${lastResponse.httpCode}: ${lastResponse.message}",
+                        nextRetryAt = System.currentTimeMillis() + 5L * 60_000L,
+                        status = "QUEUED"
+                    )
+                    else -> OfflineQueue.incrementRetry(
+                        context, queueId, 0,
+                        "HTTP ${lastResponse.httpCode}: ${lastResponse.message}",
+                        nextRetryAt = System.currentTimeMillis() +
+                            QueueIdentity.backoffMs(0, queueId),
+                        status = "FAILED"
+                    )
+                }
                 QueueSyncWorker.enqueue(context)
             }
-
             OfflineQueue.recordNotification(
                 context = context,
                 pkg = pkg,
                 amount = extractedAmount,
-                status = "DELIVERY_FAILED",
+                status = when {
+                    enqueueFailed -> "DELIVERY_FAILED"
+                    lastResponse.isPermanentBadRequest -> "DELIVERY_FAILED"
+                    else -> "QUEUED"
+                },
                 snippet = sanitizedPayload,
                 sourceName = appName,
-                reference = parsedRef
+                reference = parsedRef,
+                eventKey = idempotencyKey,
+                timestampMs = timestampMs
             )
             NotificationDiagnostics.recordFailed(
                 context = context,
@@ -469,140 +558,239 @@ object NotificationDeliveryManager {
     }
 
     /**
-     * Menguras antrean offline SQLite secara eksklusif (thread-safe, tanpa duplikasi antara Listener & Worker).
-     * Selalu menggunakan API Key terbaru dari Prefs.getLicense(context).
+     * Menguras antrean offline secara eksklusif. Hanya item milik
+     * key aktif yang dikirim; item key lain / pemilik tidak diketahui
+     * tetap tersimpan dan dilaporkan jumlahnya. Item gagal diberi
+     * backoff per item dan dilewati, jadi satu item rusak tidak
+     * menghalangi pembayaran sesudahnya. [force] untuk kirim manual
+     * mengabaikan jadwal backoff (tetap hanya milik key aktif).
      */
-    fun flushPendingQueue(context: Context, limit: Int = 25): FlushSummary {
+    fun flushPendingQueue(
+        context: Context,
+        limit: Int = 25,
+        force: Boolean = false
+    ): FlushSummary {
         if (!isFlushingQueue.compareAndSet(false, true)) {
             return FlushSummary(0, 0, false, false, 0, "Sinkronisasi antrean sedang berjalan")
         }
 
         try {
-            val pendingList = OfflineQueue.getPending(context, limit = limit)
-            if (pendingList.isEmpty()) {
-                return FlushSummary(0, 0, false, false, 200, "Antrean kosong")
-            }
-
             val base = normalizeBaseUrl(Prefs.getBaseUrl(context))
-            val latestApiKey = Prefs.getLicense(context)
+            val activeKey = Prefs.getLicense(context)
+            val activeHash = QueueIdentity.keyHash(activeKey)
+            val otherKeyCount = OfflineQueue.countOtherKey(context, activeHash)
+            val deadLetterCount = OfflineQueue.countDeadLetter(context)
 
-            if (base.isBlank()) {
-                return FlushSummary(pendingList.size, 0, false, true, -1, "URL Server belum diatur")
-            }
-            if (latestApiKey.isBlank()) {
-                return FlushSummary(pendingList.size, 0, true, false, 401, "API Key belum diisi")
+            if (base.isBlank() || activeKey.isBlank()) {
+                val msg = if (base.isBlank()) "URL Server belum diatur" else "API Key belum diisi"
+                return FlushSummary(
+                    0, 0, activeKey.isBlank(), base.isBlank(),
+                    if (base.isBlank()) -1 else 401, msg,
+                    otherKeyCount, deadLetterCount
+                )
             }
 
             val deviceId = DeviceManager.getDeviceId(context)
+            var attempted = 0
             var savedCount = 0
             var pausedAuth = false
             var pausedNet = false
             var lastCode = 200
-            var lastMsg = ""
+            var lastMsg = "Antrean kosong"
+            var consecutiveNetFailures = 0
+            val maxTotal = maxOf(limit, 200)
 
-            for (item in pendingList) {
-                // Re-read API Key terbaru pada setiap item jika key baru saja diganti di tengah proses
-                val activeKey = Prefs.getLicense(context).ifBlank { item.license }
-                val corrId = item.correlationId.ifBlank { "sync_" + UUID.randomUUID().toString() }
-                val idempKey = item.idempotencyKey.ifBlank { "sync_${item.id}_${item.createdAt}" }
-                val appName = WhitelistManager.resolveAppName(context, item.pkg)
-                val parsedAmount = ModularPaymentParser.extractAmountDefault(item.payload)
-                val parsedRef = ModularPaymentParser.extractTransactionReference(item.payload)
-
-                val resp = executeSinglePost(
-                    context = context,
-                    baseUrl = base,
-                    apiKey = activeKey,
-                    deviceId = deviceId,
-                    pkg = item.pkg,
-                    appName = appName,
-                    amount = parsedAmount,
-                    transactionRef = parsedRef,
-                    payload = item.payload,
-                    correlationId = corrId,
-                    idempotencyKey = idempKey,
-                    timestampMs = item.createdAt
+            batchLoop@ while (attempted < maxTotal) {
+                val pendingList = OfflineQueue.getPending(
+                    context, limit = limit, keyHash = activeHash, force = force
                 )
+                if (pendingList.isEmpty()) break
 
-                lastCode = resp.httpCode
-                lastMsg = resp.message
+                for (item in pendingList) {
+                    if (attempted >= maxTotal) break@batchLoop
+                    // Key berubah di tengah flush: berhenti total.
+                    if (QueueIdentity.keyHash(Prefs.getLicense(context)) != activeHash) {
+                        lastMsg = "API key diganti saat sinkronisasi; antrean key lama ditahan."
+                        break@batchLoop
+                    }
+                    attempted++
 
-                if (resp.saved) {
-                    // Hapus lokal HANYA setelah server mengonfirmasi penyimpanan permanen
-                    OfflineQueue.remove(context, item.id)
-                    savedCount++
-                    Prefs.setSessionValid(context, true)
-                    Prefs.incrementProcessedCount(context)
+                    if (item.decryptFailed || item.payload.isBlank()) {
+                        OfflineQueue.updateStatus(
+                            context, item.id, "DECRYPT_FAILED",
+                            "Payload antrean gagal didekripsi; tidak dikirim kosong ke server."
+                        )
+                        NotificationDiagnostics.recordFailed(
+                            context, item.pkg, item.pkg,
+                            NotificationDiagnostics.FilterReason.DELIVERY_FAILED,
+                            item.correlationId,
+                            "Payload antrean gagal didekripsi (item ${item.id})."
+                        )
+                        continue
+                    }
 
-                    val amount = ModularPaymentParser.extractAmountDefault(item.payload)
-                    val effectiveRef = resp.invoiceRef.ifBlank { parsedRef }
-                    OfflineQueue.recordNotification(
+                    OfflineQueue.claimForSending(context, item.id)
+                    val corrId = item.correlationId.ifBlank { "sync_" + UUID.randomUUID().toString() }
+                    val idempKey = item.idempotencyKey.ifBlank { "sync_${item.id}_${item.createdAt}" }
+                    val appName = WhitelistManager.resolveAppName(context, item.pkg)
+                    val amount = if (item.amount > 0L) item.amount
+                        else ModularPaymentParser.extractAmountDefault(item.payload)
+                    val parsedRef = item.reference.ifBlank {
+                        ModularPaymentParser.extractTransactionReference(item.payload)
+                    }
+                    val eventTime = if (item.notificationTime > 0L) item.notificationTime
+                        else item.createdAt
+
+                    val resp = executeSinglePost(
                         context = context,
-                        pkg = item.pkg,
-                        amount = amount,
-                        status = resp.status,
-                        snippet = item.payload,
-                        sourceName = appName,
-                        reference = effectiveRef
-                    )
-                    NotificationDiagnostics.recordSent(
-                        context = context,
+                        baseUrl = base,
+                        apiKey = activeKey,
+                        deviceId = deviceId,
                         pkg = item.pkg,
                         appName = appName,
-                        serverStatus = resp.status,
+                        amount = amount,
+                        transactionRef = parsedRef,
+                        payload = item.payload,
                         correlationId = corrId,
-                        detail = "Offline sync OK (${resp.httpCode}, ${resp.status})"
+                        idempotencyKey = idempKey,
+                        timestampMs = eventTime
                     )
-                } else if (resp.isPermanentBadRequest) {
-                    OfflineQueue.updateStatus(context, item.id, "FAILED_PERMANENT", "HTTP ${resp.httpCode}: ${resp.message}")
-                    NotificationDiagnostics.recordFailed(
-                        context, item.pkg, appName,
-                        NotificationDiagnostics.FilterReason.DELIVERY_FAILED, corrId,
-                        "Permanent 4xx (${resp.httpCode}): ${resp.message}"
-                    )
-                } else if (resp.isAuthFailure) {
-                    // JANGAN hapus item antrean! Tandai sesi invalid agar user dapat ganti API key.
-                    pausedAuth = true
-                    Prefs.setSessionValid(
-                        context,
-                        false,
-                        "API Key ditolak saat sinkronisasi antrean (HTTP ${resp.httpCode}). Ganti API Key di Pengaturan."
-                    )
-                    OfflineQueue.incrementRetry(context, item.id, item.retryCount, "HTTP ${resp.httpCode}: ${resp.message}")
-                    NotificationDiagnostics.recordFailed(
-                        context, item.pkg, appName,
-                        NotificationDiagnostics.FilterReason.DELIVERY_FAILED, corrId,
-                        "HTTP ${resp.httpCode} Auth gagal (key ${Prefs.maskLicenseKey(activeKey)})"
-                    )
-                    break
-                } else {
-                    pausedNet = true
-                    OfflineQueue.incrementRetry(context, item.id, item.retryCount, "HTTP ${resp.httpCode}: ${resp.message}")
-                    NotificationDiagnostics.recordFailed(
-                        context, item.pkg, appName,
-                        NotificationDiagnostics.FilterReason.DELIVERY_FAILED, corrId,
-                        "Antrean ditahan (HTTP ${resp.httpCode}): ${resp.message}"
-                    )
-                    break
+
+                    lastCode = resp.httpCode
+                    lastMsg = resp.message
+
+                    when {
+                        resp.saved -> {
+                            OfflineQueue.remove(context, item.id)
+                            savedCount++
+                            consecutiveNetFailures = 0
+                            Prefs.setSessionValid(context, true)
+                            if (resp.status == "MATCHED") {
+                                Prefs.incrementProcessedCount(context)
+                            }
+                            OfflineQueue.recordNotification(
+                                context = context,
+                                pkg = item.pkg,
+                                amount = amount,
+                                status = resp.status,
+                                snippet = item.payload,
+                                sourceName = appName,
+                                reference = resp.invoiceRef.ifBlank { parsedRef },
+                                eventKey = idempKey,
+                                timestampMs = eventTime
+                            )
+                            NotificationDiagnostics.recordSent(
+                                context = context,
+                                pkg = item.pkg,
+                                appName = appName,
+                                serverStatus = resp.status,
+                                correlationId = corrId,
+                                detail = "Offline sync OK (${resp.httpCode}, ${resp.status})"
+                            )
+                        }
+                        resp.isPermanentBadRequest -> {
+                            // Dead-letter terlihat; lanjut ke item berikutnya.
+                            OfflineQueue.updateStatus(
+                                context, item.id, "FAILED_PERMANENT",
+                                "HTTP ${resp.httpCode}: ${resp.message}"
+                            )
+                            OfflineQueue.recordNotification(
+                                context = context,
+                                pkg = item.pkg,
+                                amount = amount,
+                                status = "DELIVERY_FAILED",
+                                snippet = item.payload,
+                                sourceName = appName,
+                                reference = parsedRef,
+                                eventKey = idempKey,
+                                timestampMs = eventTime
+                            )
+                            NotificationDiagnostics.recordFailed(
+                                context, item.pkg, appName,
+                                NotificationDiagnostics.FilterReason.DELIVERY_FAILED, corrId,
+                                "Permanent ${resp.httpCode}: ${resp.message}"
+                            )
+                        }
+                        resp.isAuthFailure -> {
+                            pausedAuth = true
+                            Prefs.setSessionValid(
+                                context,
+                                false,
+                                "API Key ditolak saat sinkronisasi antrean (HTTP ${resp.httpCode}). Ganti API Key di Pengaturan."
+                            )
+                            OfflineQueue.incrementRetry(
+                                context, item.id, item.retryCount,
+                                "HTTP ${resp.httpCode}: ${resp.message}",
+                                nextRetryAt = System.currentTimeMillis() + 5L * 60_000L,
+                                status = "QUEUED"
+                            )
+                            NotificationDiagnostics.recordFailed(
+                                context, item.pkg, appName,
+                                NotificationDiagnostics.FilterReason.DELIVERY_FAILED, corrId,
+                                "HTTP ${resp.httpCode} Auth gagal (key ${Prefs.maskLicenseKey(activeKey)})"
+                            )
+                            break@batchLoop
+                        }
+                        resp.isRateLimited -> {
+                            pausedNet = true
+                            OfflineQueue.incrementRetry(
+                                context, item.id, item.retryCount,
+                                "HTTP 429: ${resp.message}",
+                                nextRetryAt = System.currentTimeMillis() +
+                                    resp.retryAfterMs.coerceAtLeast(60_000L),
+                                status = "QUEUED"
+                            )
+                            break@batchLoop
+                        }
+                        else -> {
+                            // Backoff per item lalu lanjut; berhenti
+                            // setelah 3 kegagalan jaringan beruntun
+                            // agar server down tidak membakar baterai.
+                            OfflineQueue.incrementRetry(
+                                context, item.id, item.retryCount,
+                                "HTTP ${resp.httpCode}: ${resp.message}",
+                                nextRetryAt = System.currentTimeMillis() +
+                                    QueueIdentity.backoffMs(item.retryCount, item.id),
+                                status = "FAILED"
+                            )
+                            NotificationDiagnostics.recordFailed(
+                                context, item.pkg, appName,
+                                NotificationDiagnostics.FilterReason.DELIVERY_FAILED, corrId,
+                                "Antrean ditahan (HTTP ${resp.httpCode}): ${resp.message}"
+                            )
+                            consecutiveNetFailures++
+                            if (consecutiveNetFailures >= 3) {
+                                pausedNet = true
+                                break@batchLoop
+                            }
+                        }
+                    }
                 }
+                // Satu batch force bisa mengulang item yang sama bila
+                // semua gagal jaringan; backoff sudah dicatat, berhenti.
+                if (force) break
             }
 
-            if (savedCount > 0 || pendingList.isNotEmpty()) {
+            if (attempted > 0) {
                 val summaryMsg = when {
-                    savedCount == pendingList.size -> "Semua antrean tersimpan ($savedCount)"
-                    pausedAuth -> "$savedCount/${pendingList.size} terkirim · Terhenti: API Key ditolak (401)"
-                    else -> "$savedCount/${pendingList.size} tersimpan: $lastMsg"
+                    savedCount == attempted -> "Semua antrean tersimpan ($savedCount)"
+                    pausedAuth -> "$savedCount/$attempted terkirim · Terhenti: API Key ditolak (401)"
+                    else -> "$savedCount/$attempted tersimpan: $lastMsg"
                 }
                 OfflineQueue.recordSync(
                     context = context,
-                    batchCount = pendingList.size,
+                    batchCount = attempted,
                     successCount = savedCount,
                     statusCode = lastCode,
                     message = summaryMsg
                 )
             }
 
-            return FlushSummary(pendingList.size, savedCount, pausedAuth, pausedNet, lastCode, lastMsg)
+            return FlushSummary(
+                attempted, savedCount, pausedAuth, pausedNet, lastCode, lastMsg,
+                OfflineQueue.countOtherKey(context, activeHash),
+                OfflineQueue.countDeadLetter(context)
+            )
         } finally {
             isFlushingQueue.set(false)
         }
@@ -648,9 +836,17 @@ object NotificationDeliveryManager {
                 .build()
 
             ApiClient.client.newCall(req).execute().use { response ->
-                NotificationDiagnostics.setServerReachable(context, true)
-                val body = response.body?.string() ?: ""
-                DeliveryResponseParser.parseIngestResponse(response.code, body, correlationId)
+                NotificationDiagnostics.setServerReachable(context, response.code < 500)
+                val body = readBodyBounded(response)
+                val parsed = DeliveryResponseParser.parseIngestResponse(
+                    response.code, body, correlationId
+                )
+                val retryAfterSec = response.header("Retry-After")?.toLongOrNull() ?: 0L
+                if (retryAfterSec > 0L) {
+                    parsed.copy(retryAfterMs = retryAfterSec.coerceAtMost(3600L) * 1000L)
+                } else {
+                    parsed
+                }
             }
         } catch (e: Exception) {
             NotificationDiagnostics.setServerReachable(context, false, e.message ?: "Network error")
@@ -659,6 +855,20 @@ object NotificationDeliveryManager {
                 responseBody = e.message ?: "Network error",
                 fallbackCorrelationId = correlationId
             )
+        }
+    }
+
+    /** Baca body respons maksimum 64 KB agar respons raksasa tidak memenuhi memori. */
+    private fun readBodyBounded(response: okhttp3.Response): String {
+        val body = response.body ?: return ""
+        return try {
+            val source = body.source()
+            source.request(64L * 1024L)
+            val buffer = source.buffer
+            val size = minOf(buffer.size, 64L * 1024L)
+            buffer.readUtf8(size)
+        } catch (_: Exception) {
+            ""
         }
     }
 

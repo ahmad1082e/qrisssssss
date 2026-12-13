@@ -24,7 +24,16 @@ data class PendingNotification(
     val idempotencyKey: String = "",
     val correlationId: String = "",
     val lastError: String = "",
-    val status: String = "QUEUED"
+    val status: String = "QUEUED",
+    /** Awalan hash key pemilik item; kosong = pemilik tidak diketahui (data lama). */
+    val keyHash: String = "",
+    val merchantId: String = "",
+    val amount: Long = 0L,
+    val reference: String = "",
+    val notificationTime: Long = 0L,
+    val nextRetryAt: Long = 0L,
+    /** Payload tersimpan ada tetapi gagal didekripsi; jangan kirim kosong. */
+    val decryptFailed: Boolean = false
 )
 
 /**
@@ -82,7 +91,7 @@ data class TodayMetricsBreakdown(
 )
 
 class OfflineQueueHelper(context: Context) :
-    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 7) {
+    SQLiteOpenHelper(context, "factqris_forwarder.db", null, 8) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -97,7 +106,13 @@ class OfflineQueueHelper(context: Context) :
                 idempotency_key TEXT,
                 correlation_id TEXT,
                 last_error TEXT,
-                status TEXT NOT NULL DEFAULT 'QUEUED'
+                status TEXT NOT NULL DEFAULT 'QUEUED',
+                key_hash TEXT NOT NULL DEFAULT '',
+                merchant_id TEXT NOT NULL DEFAULT '',
+                amount INTEGER NOT NULL DEFAULT 0,
+                reference TEXT NOT NULL DEFAULT '',
+                notification_time INTEGER NOT NULL DEFAULT 0,
+                next_retry_at INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -112,7 +127,8 @@ class OfflineQueueHelper(context: Context) :
                 status TEXT NOT NULL,
                 snippet TEXT NOT NULL,
                 source_name TEXT NOT NULL,
-                reference TEXT NOT NULL DEFAULT ''
+                reference TEXT NOT NULL DEFAULT '',
+                event_key TEXT NOT NULL DEFAULT ''
             )
             """.trimIndent()
         )
@@ -241,12 +257,44 @@ class OfflineQueueHelper(context: Context) :
             )
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_dedup_created ON notification_dedup(created_at ASC)")
         }
+        if (oldVersion < 8) {
+            // v8: ikat antrean ke key/merchant pemiliknya, simpan
+            // nominal/referensi/waktu notifikasi, jadwal retry per
+            // item, dan kunci event riwayat agar satu pembayaran
+            // hanya punya satu baris riwayat. Item lama key_hash-nya
+            // kosong (pemilik tidak diketahui) dan tidak akan
+            // terkirim otomatis memakai key siapa pun; item itu
+            // tampil di daftar antrean untuk diputuskan manual.
+            val alters = listOf(
+                "ALTER TABLE pending_notifications ADD COLUMN key_hash TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE pending_notifications ADD COLUMN merchant_id TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE pending_notifications ADD COLUMN amount INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE pending_notifications ADD COLUMN reference TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE pending_notifications ADD COLUMN notification_time INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE pending_notifications ADD COLUMN next_retry_at INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE notification_history ADD COLUMN event_key TEXT NOT NULL DEFAULT ''"
+            )
+            for (sql in alters) {
+                try { db.execSQL(sql) } catch (_: Exception) {}
+            }
+            try {
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_pending_key_due ON pending_notifications(key_hash, status, next_retry_at)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_history_event_key ON notification_history(event_key)")
+            } catch (_: Exception) {}
+        }
+    }
+
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Kolom tambahan tidak mengganggu versi lama yang membaca
+        // kolom berdasarkan nama; jangan crash dan jangan hapus data.
     }
 }
 
 /**
  * Antrean persisten offline dan riwayat transaksi berbasis SQLite lokal.
- * Menjamin zero-drop mutasi saat koneksi terputus serta pencatatan diagnostik.
+ * Item belum terkirim tidak dihapus otomatis: item gagal permanen dan
+ * item milik key lain tetap tersimpan dan terlihat sampai pengguna
+ * memutuskan mencoba lagi atau menghapusnya.
  */
 object OfflineQueue {
     private var helper: OfflineQueueHelper? = null
@@ -270,7 +318,12 @@ object OfflineQueue {
         idempotencyKey: String = "",
         correlationId: String = "",
         lastError: String = "",
-        status: String = "QUEUED"
+        status: String = "QUEUED",
+        keyHash: String = "",
+        merchantId: String = "",
+        amount: Long = 0L,
+        reference: String = "",
+        notificationTime: Long = 0L
     ): Long {
         return try {
             val db = getDb(context)
@@ -296,7 +349,9 @@ object OfflineQueue {
             val encryptedPayload = KeystoreManager.encrypt(payload)
             val cv = ContentValues().apply {
                 put("created_at", System.currentTimeMillis())
-                // Kredensial API Key tidak disimpan di SQLite; selalu dibaca dari Android Keystore (Prefs) saat sinkronisasi
+                // Key mentah tidak disimpan di SQLite; hanya awalan
+                // hash-nya untuk memastikan item hanya terkirim
+                // memakai key pemiliknya.
                 put("license", "")
                 put("pkg", pkg)
                 put("payload", encryptedPayload)
@@ -305,6 +360,12 @@ object OfflineQueue {
                 put("correlation_id", correlationId)
                 put("last_error", lastError.take(200))
                 put("status", status)
+                put("key_hash", keyHash)
+                put("merchant_id", merchantId)
+                put("amount", amount)
+                put("reference", reference.take(80))
+                put("notification_time", notificationTime)
+                put("next_retry_at", 0L)
             }
             db.insert("pending_notifications", null, cv)
         } catch (e: Exception) {
@@ -313,52 +374,105 @@ object OfflineQueue {
         }
     }
 
-    @Synchronized
-    fun getPending(context: Context, limit: Int = 25): List<PendingNotification> {
+    private fun readPendingCursor(c: Cursor): List<PendingNotification> {
         val list = mutableListOf<PendingNotification>()
-        try {
+        fun idx(name: String) = c.getColumnIndex(name)
+        val idIdx = c.getColumnIndexOrThrow("id")
+        val caIdx = c.getColumnIndexOrThrow("created_at")
+        val pkgIdx = c.getColumnIndexOrThrow("pkg")
+        val payIdx = c.getColumnIndexOrThrow("payload")
+        val retIdx = c.getColumnIndexOrThrow("retry_count")
+        val idmIdx = idx("idempotency_key")
+        val cidIdx = idx("correlation_id")
+        val errIdx = idx("last_error")
+        val stIdx = idx("status")
+        val khIdx = idx("key_hash")
+        val midIdx = idx("merchant_id")
+        val amtIdx = idx("amount")
+        val refIdx = idx("reference")
+        val ntIdx = idx("notification_time")
+        val nrIdx = idx("next_retry_at")
+
+        while (c.moveToNext()) {
+            val rawPayload = c.getString(payIdx) ?: ""
+            val decryptedPayload = KeystoreManager.decrypt(rawPayload)
+            list.add(
+                PendingNotification(
+                    id = c.getLong(idIdx),
+                    createdAt = c.getLong(caIdx),
+                    license = "",
+                    pkg = c.getString(pkgIdx),
+                    payload = decryptedPayload,
+                    retryCount = c.getInt(retIdx),
+                    idempotencyKey = if (idmIdx >= 0) (c.getString(idmIdx) ?: "") else "",
+                    correlationId = if (cidIdx >= 0) (c.getString(cidIdx) ?: "") else "",
+                    lastError = if (errIdx >= 0) (c.getString(errIdx) ?: "") else "",
+                    status = if (stIdx >= 0) (c.getString(stIdx) ?: "QUEUED") else "QUEUED",
+                    keyHash = if (khIdx >= 0) (c.getString(khIdx) ?: "") else "",
+                    merchantId = if (midIdx >= 0) (c.getString(midIdx) ?: "") else "",
+                    amount = if (amtIdx >= 0) c.getLong(amtIdx) else 0L,
+                    reference = if (refIdx >= 0) (c.getString(refIdx) ?: "") else "",
+                    notificationTime = if (ntIdx >= 0) c.getLong(ntIdx) else 0L,
+                    nextRetryAt = if (nrIdx >= 0) c.getLong(nrIdx) else 0L,
+                    decryptFailed = rawPayload.isNotBlank() && decryptedPayload.isBlank()
+                )
+            )
+        }
+        return list
+    }
+
+    /**
+     * Item yang boleh dikirim sekarang: milik [keyHash] aktif dan
+     * sudah waktunya dicoba lagi (atau [force] untuk kirim manual).
+     * Item milik key lain / pemilik tidak diketahui tidak pernah
+     * ikut terkirim memakai key aktif.
+     */
+    @Synchronized
+    fun getPending(
+        context: Context,
+        limit: Int = 25,
+        keyHash: String,
+        force: Boolean = false,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<PendingNotification> {
+        return try {
+            val db = getDb(context)
+            val selection: String
+            val args: Array<String>
+            if (force) {
+                selection = "status IN ('QUEUED', 'FAILED', 'SENDING') AND key_hash = ?"
+                args = arrayOf(keyHash)
+            } else {
+                selection =
+                    "status IN ('QUEUED', 'FAILED', 'SENDING') AND key_hash = ? AND next_retry_at <= ?"
+                args = arrayOf(keyHash, nowMs.toString())
+            }
+            val cursor = db.query(
+                "pending_notifications", null, selection, args,
+                null, null, "next_retry_at ASC, id ASC", limit.toString()
+            )
+            cursor.use { c -> readPendingCursor(c) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Semua item belum terkirim untuk daftar perhatian pengguna. */
+    @Synchronized
+    fun getAttentionItems(context: Context, limit: Int = 50): List<PendingNotification> {
+        return try {
             val db = getDb(context)
             val cursor = db.query(
-                "pending_notifications",
-                null,
-                "status IN ('QUEUED', 'FAILED', 'SENDING')",
-                null,
-                null,
-                null,
-                "id ASC",
+                "pending_notifications", null,
+                "status IN ('QUEUED', 'FAILED', 'SENDING', 'FAILED_PERMANENT', 'DECRYPT_FAILED')",
+                null, null, null,
+                "CASE WHEN status IN ('FAILED_PERMANENT', 'DECRYPT_FAILED') THEN 0 ELSE 1 END, id ASC",
                 limit.toString()
             )
-            cursor.use { c ->
-                val idIdx = c.getColumnIndexOrThrow("id")
-                val caIdx = c.getColumnIndexOrThrow("created_at")
-                val pkgIdx = c.getColumnIndexOrThrow("pkg")
-                val payIdx = c.getColumnIndexOrThrow("payload")
-                val retIdx = c.getColumnIndexOrThrow("retry_count")
-                val idmIdx = c.getColumnIndex("idempotency_key")
-                val cidIdx = c.getColumnIndex("correlation_id")
-                val errIdx = c.getColumnIndex("last_error")
-                val stIdx = c.getColumnIndex("status")
-
-                while (c.moveToNext()) {
-                    val decryptedPayload = KeystoreManager.decrypt(c.getString(payIdx) ?: "")
-                    list.add(
-                        PendingNotification(
-                            id = c.getLong(idIdx),
-                            createdAt = c.getLong(caIdx),
-                            license = "",
-                            pkg = c.getString(pkgIdx),
-                            payload = decryptedPayload,
-                            retryCount = c.getInt(retIdx),
-                            idempotencyKey = if (idmIdx >= 0) (c.getString(idmIdx) ?: "") else "",
-                            correlationId = if (cidIdx >= 0) (c.getString(cidIdx) ?: "") else "",
-                            lastError = if (errIdx >= 0) (c.getString(errIdx) ?: "") else "",
-                            status = if (stIdx >= 0) (c.getString(stIdx) ?: "QUEUED") else "QUEUED"
-                        )
-                    )
-                }
-            }
-        } catch (_: Exception) {}
-        return list
+            cursor.use { c -> readPendingCursor(c) }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     @Synchronized
@@ -375,16 +489,70 @@ object OfflineQueue {
         } catch (_: Exception) {}
     }
 
+    /**
+     * Coba lagi sekarang item gagal milik key aktif saja, termasuk
+     * yang gagal permanen. Item key lain tidak disentuh.
+     */
     @Synchronized
-    fun requeueAllFailed(context: Context) {
+    fun requeueAllFailed(context: Context, keyHash: String) {
+        if (keyHash.isBlank()) return
         try {
             val db = getDb(context)
             val cv = ContentValues().apply {
                 put("status", "QUEUED")
                 put("retry_count", 0)
+                put("next_retry_at", 0L)
             }
-            db.update("pending_notifications", cv, "status IN ('FAILED', 'SENDING')", null)
+            db.update(
+                "pending_notifications", cv,
+                "status IN ('FAILED', 'SENDING', 'FAILED_PERMANENT') AND key_hash = ?",
+                arrayOf(keyHash)
+            )
         } catch (_: Exception) {}
+    }
+
+    /** Klaim item sebelum dikirim; lease lewat next_retry_at. */
+    @Synchronized
+    fun claimForSending(context: Context, id: Long) {
+        try {
+            val db = getDb(context)
+            val cv = ContentValues().apply {
+                put("status", "SENDING")
+                put("next_retry_at", System.currentTimeMillis() + 120_000L)
+            }
+            db.update("pending_notifications", cv, "id = ?", arrayOf(id.toString()))
+        } catch (_: Exception) {}
+    }
+
+    /**
+     * Antrekan ulang satu item atas keputusan manual pengguna.
+     * [assignKeyHash] hanya untuk item pemilik tidak diketahui yang
+     * pengguna nyatakan milik toko aktif; item key lain yang dikenal
+     * tidak boleh dialihkan.
+     */
+    @Synchronized
+    fun requeueItem(
+        context: Context,
+        id: Long,
+        assignKeyHash: String = "",
+        assignMerchantId: String = ""
+    ): Boolean {
+        return try {
+            val db = getDb(context)
+            val cv = ContentValues().apply {
+                put("status", "QUEUED")
+                put("retry_count", 0)
+                put("next_retry_at", 0L)
+                put("last_error", "")
+                if (assignKeyHash.isNotBlank()) {
+                    put("key_hash", assignKeyHash)
+                    put("merchant_id", assignMerchantId)
+                }
+            }
+            db.update("pending_notifications", cv, "id = ?", arrayOf(id.toString())) > 0
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Synchronized
@@ -399,12 +567,20 @@ object OfflineQueue {
      * Mencatat kegagalan retry tanpa menghapus event yang belum tersimpan di server.
      */
     @Synchronized
-    fun incrementRetry(context: Context, id: Long, currentRetry: Int, errorMsg: String = "") {
+    fun incrementRetry(
+        context: Context,
+        id: Long,
+        currentRetry: Int,
+        errorMsg: String = "",
+        nextRetryAt: Long = 0L,
+        status: String = "FAILED"
+    ) {
         try {
             val db = getDb(context)
             val cv = ContentValues().apply {
                 put("retry_count", currentRetry + 1)
-                put("status", "FAILED")
+                put("status", status)
+                put("next_retry_at", nextRetryAt)
                 if (errorMsg.isNotEmpty()) {
                     put("last_error", errorMsg.take(200))
                 }
@@ -413,13 +589,51 @@ object OfflineQueue {
         } catch (_: Exception) {}
     }
 
+    /** Semua item belum terkirim, termasuk gagal permanen. */
     @Synchronized
     fun count(context: Context): Int {
+        return countWhere(
+            context,
+            "status IN ('QUEUED', 'FAILED', 'SENDING', 'FAILED_PERMANENT', 'DECRYPT_FAILED')",
+            null
+        )
+    }
+
+    @Synchronized
+    fun countForKey(context: Context, keyHash: String): Int {
+        if (keyHash.isBlank()) return 0
+        return countWhere(
+            context,
+            "status IN ('QUEUED', 'FAILED', 'SENDING', 'FAILED_PERMANENT', 'DECRYPT_FAILED') AND key_hash = ?",
+            arrayOf(keyHash)
+        )
+    }
+
+    /** Item milik key lain atau pemilik tidak diketahui. */
+    @Synchronized
+    fun countOtherKey(context: Context, keyHash: String): Int {
+        return countWhere(
+            context,
+            "status IN ('QUEUED', 'FAILED', 'SENDING', 'FAILED_PERMANENT', 'DECRYPT_FAILED') AND key_hash != ?",
+            arrayOf(keyHash)
+        )
+    }
+
+    @Synchronized
+    fun countDeadLetter(context: Context): Int {
+        return countWhere(
+            context,
+            "status IN ('FAILED_PERMANENT', 'DECRYPT_FAILED')",
+            null
+        )
+    }
+
+    private fun countWhere(context: Context, where: String, args: Array<String>?): Int {
         return try {
             val db = getDb(context)
             val cursor = db.rawQuery(
-                "SELECT COUNT(*) FROM pending_notifications WHERE status IN ('QUEUED', 'FAILED', 'SENDING')",
-                null
+                "SELECT COUNT(*) FROM pending_notifications WHERE $where",
+                args
             )
             cursor.use {
                 if (it.moveToFirst()) it.getInt(0) else 0
@@ -455,8 +669,8 @@ object OfflineQueue {
     fun checkAndRecordDedup(
         context: Context,
         dedupKey: String,
-        windowMs: Long = 5_000L,
-        ttlMs: Long = 60_000L,
+        windowMs: Long = 2L * 60_000L,
+        ttlMs: Long = 60L * 60_000L,
         maxRows: Int = 500
     ): Boolean {
         return try {
@@ -504,6 +718,11 @@ object OfflineQueue {
 
     // ──────────────── RIWAYAT NOTIFIKASI ────────────────
 
+    /**
+     * Satu baris riwayat per event: bila [eventKey] sama, status
+     * baris lama diperbarui (mis. QUEUED lalu MATCHED setelah
+     * sinkron), bukan menambah baris kedua yang terhitung dobel.
+     */
     @Synchronized
     fun recordNotification(
         context: Context,
@@ -512,7 +731,9 @@ object OfflineQueue {
         status: String,
         snippet: String,
         sourceName: String,
-        reference: String = ""
+        reference: String = "",
+        eventKey: String = "",
+        timestampMs: Long = System.currentTimeMillis()
     ) {
         try {
             val db = getDb(context)
@@ -527,14 +748,33 @@ object OfflineQueue {
                     "[REDACTED]"
                 }
             }
+            if (eventKey.isNotBlank()) {
+                val update = ContentValues().apply {
+                    put("status", status)
+                    if (amount > 0L) put("amount", amount)
+                    if (reference.isNotBlank()) put("reference", reference.take(80))
+                    if (safeSnippet.isNotEmpty()) put("snippet", safeSnippet)
+                    put("source_name", sourceName.take(60))
+                }
+                val updated = try {
+                    db.update(
+                        "notification_history", update,
+                        "event_key = ?", arrayOf(eventKey)
+                    )
+                } catch (_: Exception) {
+                    0
+                }
+                if (updated > 0) return
+            }
             val cv = ContentValues().apply {
-                put("timestamp", System.currentTimeMillis())
+                put("timestamp", timestampMs)
                 put("pkg", pkg)
                 put("amount", amount)
                 put("status", status)
                 put("snippet", safeSnippet)
                 put("source_name", sourceName.take(60))
                 put("reference", reference.take(80))
+                put("event_key", eventKey)
             }
             db.insert("notification_history", null, cv)
             db.execSQL("DELETE FROM notification_history WHERE id NOT IN (SELECT id FROM notification_history ORDER BY id DESC LIMIT 200)")
