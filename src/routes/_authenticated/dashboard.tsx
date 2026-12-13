@@ -7,10 +7,12 @@ import {
   ArrowLeftRight,
   BookOpen,
   Code2,
+  CreditCard,
   FileCheck2,
   FileText,
   Globe,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   Menu,
   QrCode,
@@ -19,6 +21,7 @@ import {
   Smartphone,
   Sparkles,
   Store,
+  Users,
   X,
 } from "lucide-react";
 
@@ -43,6 +46,9 @@ const NAV = [
   { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
   { to: "/dashboard/integrations", label: "Developer & API", icon: Code2 },
   { to: "/dashboard/status", label: "Kelola Status", icon: Activity },
+  { to: "/dashboard/team", label: "Tim", icon: Users },
+  { to: "/dashboard/subscription", label: "Paket", icon: CreditCard },
+  { to: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
   { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },
 ] as const;
 
