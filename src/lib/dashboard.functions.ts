@@ -1316,6 +1316,114 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
     };
   });
 
+export type TodaySummary = {
+  /** Tanggal hari ini menurut Asia/Jakarta (WIB), format YYYY-MM-DD. */
+  date: string;
+  timezone: "Asia/Jakarta";
+  /** Pemasukan lunas hari ini: jumlah amount_final tagihan PAID dengan paid_at hari ini (WIB). */
+  revenueToday: number;
+  paidCountToday: number;
+  /** Jumlah tagihan yang dibuat hari ini (WIB), semua status. */
+  transactionCountToday: number;
+};
+
+/**
+ * Ambil semua baris hasil query baca secara berhalaman. PostgREST membatasi
+ * satu respons (umumnya 1000 baris), jadi tanpa ini angka hari yang ramai
+ * bisa terhitung kurang. Error dilempar agar pemanggil tidak menampilkan
+ * angka 0 palsu.
+ */
+async function fetchAllInvoicePages<T>(
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const pageSize = 1000;
+  const rows: T[] = [];
+  // Maju sebanyak baris yang benar-benar diterima, bukan selalu pageSize:
+  // bila batas baris server (max-rows) lebih kecil dari pageSize, halaman
+  // pertama yang pendek bukan berarti data sudah habis.
+  for (let from = 0; ; ) {
+    const { data, error } = await fetchPage(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    const page = data ?? [];
+    if (page.length === 0) return rows;
+    rows.push(...page);
+    from += page.length;
+  }
+}
+
+/**
+ * Ringkasan khusus hari ini untuk kartu teratas dashboard.
+ *
+ * Query baca terpisah dari analitik periode: hasilnya tidak tergantung
+ * filter periode yang sedang dipilih (periode kustom yang tidak mencakup
+ * hari ini sebelumnya membuat pemasukan hari ini tampil 0). Batas hari
+ * memakai Asia/Jakarta (WIB), sama seperti rentang "Hari Ini" pada
+ * getAdvancedAnalytics dan intelligence.server.ts — bukan zona waktu
+ * browser pengguna atau zona waktu server.
+ */
+export const getTodaySummary = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<TodaySummary> => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const merchant = await ensureMerchant(
+      context.userId,
+      (context.claims as { email?: string } | null)?.email?.split("@")[0],
+    );
+
+    const todayStr = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(
+      new Date(),
+    );
+    const startOfToday = new Date(`${todayStr}T00:00:00+07:00`);
+    // Akhir hari eksklusif (00:00 WIB besok) agar tidak ada celah milidetik
+    // seperti pada batas 23:59:59.999.
+    const startOfTomorrow = new Date(startOfToday.getTime() + 86_400_000);
+    const startIso = startOfToday.toISOString();
+    const endIso = startOfTomorrow.toISOString();
+
+    const isLiveInvoice = (row: { description: string | null; external_id: string | null }) =>
+      !row.description?.includes("[SANDBOX]") && !row.external_id?.startsWith("SANDBOX-");
+
+    const [paidRows, createdRows] = await Promise.all([
+      fetchAllInvoicePages((from, to) =>
+        supabaseAdmin
+          .from("invoices")
+          .select("id, amount_final, description, external_id")
+          .eq("merchant_id", merchant.id)
+          .eq("status", "PAID")
+          .gte("paid_at", startIso)
+          .lt("paid_at", endIso)
+          .order("paid_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+      fetchAllInvoicePages((from, to) =>
+        supabaseAdmin
+          .from("invoices")
+          .select("id, description, external_id")
+          .eq("merchant_id", merchant.id)
+          .gte("created_at", startIso)
+          .lt("created_at", endIso)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      ),
+    ]);
+
+    const paidToday = paidRows.filter(isLiveInvoice);
+    return {
+      date: todayStr,
+      timezone: "Asia/Jakarta",
+      revenueToday: paidToday.reduce((sum, row) => sum + row.amount_final, 0),
+      paidCountToday: paidToday.length,
+      transactionCountToday: createdRows.filter(isLiveInvoice).length,
+    };
+  });
+
 export type AdvancedAnalyticsData = {
   merchant: {
     id: string;

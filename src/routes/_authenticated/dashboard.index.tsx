@@ -63,7 +63,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   createInvoiceFromDashboard,
   getAdvancedAnalytics,
-  type AdvancedAnalyticsData,
+  getTodaySummary,
 } from "@/lib/dashboard.functions";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -84,6 +84,7 @@ type ChartGranularity = "DAILY" | "WEEKLY" | "MONTHLY";
 function DashboardOverview() {
   const queryClient = useQueryClient();
   const fetchAnalytics = useServerFn(getAdvancedAnalytics);
+  const fetchTodaySummary = useServerFn(getTodaySummary);
   const createInvoice = useServerFn(createInvoiceFromDashboard);
 
   // Timeframe & Filter State
@@ -127,6 +128,16 @@ function DashboardOverview() {
     refetchInterval: 30_000,
   });
 
+  // Ringkasan hari ini: query terpisah, tidak tergantung filter periode di
+  // atas. Batas harinya dihitung server menurut WIB (Asia/Jakarta), jadi
+  // periode kustom yang tidak mencakup hari ini tidak lagi membuat angka
+  // hari ini tampil 0.
+  const todayQuery = useQuery({
+    queryKey: ["today-summary"],
+    queryFn: () => fetchTodaySummary(),
+    refetchInterval: 30_000,
+  });
+
   // Realtime Supabase Subscription
   useEffect(() => {
     const channel = supabase
@@ -136,6 +147,7 @@ function DashboardOverview() {
         { event: "*", schema: "public", table: "invoices" },
         () => {
           void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
+          void queryClient.invalidateQueries({ queryKey: ["today-summary"] });
           void queryClient.invalidateQueries({ queryKey: ["workspace"] });
           void queryClient.invalidateQueries({ queryKey: ["invoices"] });
         },
@@ -165,6 +177,7 @@ function DashboardOverview() {
       setDescription("");
       setCustomerName("");
       void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
+      void queryClient.invalidateQueries({ queryKey: ["today-summary"] });
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (error) =>
@@ -288,14 +301,9 @@ function DashboardOverview() {
 
   const { merchant, apiKey, stats, charts, invoices, periodLabel } = analyticsQuery.data;
   const recent = invoices.slice(0, 8);
-  // Ringkasan hari ini dihitung dari daftar tagihan yang sudah dimuat halaman ini.
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const paidToday = invoices.filter(
-    (inv) => inv.status === "PAID" && inv.paidAt && new Date(inv.paidAt) >= startOfToday,
-  );
-  const todayRevenue = paidToday.reduce((sum, inv) => sum + inv.amountFinal, 0);
-  const todayCount = invoices.filter((inv) => new Date(inv.createdAt) >= startOfToday).length;
+  // Angka hari ini berasal dari query terpisah (todayQuery), bukan dari
+  // daftar tagihan periode terpilih di atas.
+  const today = todayQuery.data;
   const lastActiveAgo = apiKey?.lastUsedAt
     ? Math.round((Date.now() - new Date(apiKey.lastUsedAt).getTime()) / 60_000)
     : null;
@@ -382,17 +390,74 @@ function DashboardOverview() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="col-span-2 rounded-lg border border-border bg-card p-4 sm:col-span-1">
             <p className="text-xs font-medium text-muted-foreground">Pemasukan hari ini</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight nums">{formatIDR(todayRevenue)}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              <span className="nums">{paidToday.length}</span> tagihan lunas hari ini
-            </p>
+            {today ? (
+              <>
+                <p className="mt-1 text-2xl font-bold tracking-tight nums">
+                  {formatIDR(today.revenueToday)}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {today.paidCountToday > 0 ? (
+                    <>
+                      <span className="nums">{today.paidCountToday}</span> tagihan lunas hari ini
+                      (WIB)
+                    </>
+                  ) : (
+                    "Belum ada tagihan lunas hari ini (WIB)."
+                  )}
+                </p>
+              </>
+            ) : todayQuery.isError ? (
+              <>
+                <p className="mt-1 text-2xl font-bold tracking-tight nums">—</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Angka hari ini gagal dimuat.{" "}
+                  <button
+                    type="button"
+                    onClick={() => void todayQuery.refetch()}
+                    className="font-semibold text-foreground underline"
+                  >
+                    Coba lagi
+                  </button>
+                </p>
+              </>
+            ) : (
+              <>
+                <Skeleton className="mt-1 h-8 w-32" />
+                <p className="mt-1 text-[11px] text-muted-foreground">Memuat angka hari ini…</p>
+              </>
+            )}
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs font-medium text-muted-foreground">Transaksi hari ini</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight nums">{todayCount}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              <span className="nums">{stats.pendingCount}</span> menunggu pembayaran ({periodLabel})
-            </p>
+            {today ? (
+              <>
+                <p className="mt-1 text-2xl font-bold tracking-tight nums">
+                  {today.transactionCountToday}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {today.transactionCountToday > 0 ? (
+                    <>
+                      <span className="nums">{stats.pendingCount}</span> menunggu pembayaran (
+                      {periodLabel})
+                    </>
+                  ) : (
+                    "Belum ada transaksi dibuat hari ini (WIB)."
+                  )}
+                </p>
+              </>
+            ) : todayQuery.isError ? (
+              <>
+                <p className="mt-1 text-2xl font-bold tracking-tight nums">—</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Angka hari ini gagal dimuat.
+                </p>
+              </>
+            ) : (
+              <>
+                <Skeleton className="mt-1 h-8 w-16" />
+                <p className="mt-1 text-[11px] text-muted-foreground">Memuat angka hari ini…</p>
+              </>
+            )}
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs font-medium text-muted-foreground">HP forwarder</p>
