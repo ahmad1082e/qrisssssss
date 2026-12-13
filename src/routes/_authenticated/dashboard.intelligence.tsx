@@ -60,7 +60,7 @@ export const Route = createFileRoute("/_authenticated/dashboard/intelligence")({
       {
         name: "description",
         content:
-          "Analisis performa bisnis, pola transaksi, deteksi anomali, dan rekomendasi berbasis AI berdasarkan data transaksi terverifikasi.",
+          "Pola transaksi, temuan yang bisa kamu periksa, dan ringkasan otomatis dari data transaksi toko kamu.",
       },
     ],
   }),
@@ -285,11 +285,11 @@ function SalesReportPage() {
             <div className="flex items-center gap-2">
               <span className="flex size-2 rounded-full bg-primary " />
               <span className="text-xs font-semibold tracking-wide uppercase text-primary-strong">
-                Ringkasan • {overview?.periodLabel || "Periode Aktif"}
+                Ringkasan otomatis • {overview?.periodLabel || "Periode Aktif"}
               </span>
             </div>
             <span className="text-[11px] text-muted-foreground">
-              Analisis matematis komparatif terhadap{" "}
+              Dihitung dari data transaksi kamu dengan aturan tetap, dibandingkan{" "}
               {overview?.comparisonLabel || "periode sebelumnya"}
             </span>
           </div>
@@ -300,9 +300,16 @@ function SalesReportPage() {
               <Skeleton className="h-5 w-4/5 bg-muted" />
             </div>
           ) : (
-            <p className="text-sm md:text-base leading-relaxed text-muted-foreground font-normal">
-              {overview?.executiveSummary}
-            </p>
+            <div className="space-y-1.5 text-sm md:text-base leading-relaxed text-muted-foreground font-normal">
+              {(overview?.autoSummary?.length
+                ? overview.autoSummary
+                : [overview?.executiveSummary ?? ""]
+              )
+                .filter(Boolean)
+                .map((lineText, i) => (
+                  <p key={i}>{lineText}</p>
+                ))}
+            </div>
           )}
 
           {/* Quick Metric Snapshot Cards */}
@@ -799,10 +806,10 @@ function SalesReportPage() {
                 </div>
                 <div>
                   <CardTitle className="text-base font-semibold text-foreground ">
-                    Deteksi Anomali & Risiko
+                    Temuan transaksi
                   </CardTitle>
                   <CardDescription className="text-xs text-muted-foreground ">
-                    Pemantauan deviasi abnormal, invoice pending, dan lonjakan expired
+                    Duplikat, nominal tidak konsisten, notifikasi belum tersinkronisasi, dan aktivitas tidak biasa dari data toko kamu.
                   </CardDescription>
                 </div>
               </div>
@@ -811,7 +818,7 @@ function SalesReportPage() {
                 variant="outline"
                 className="text-xs font-semibold px-2 py-0.5 border-warning/30 text-warning  bg-warning/5"
               >
-                {overview?.anomalyDetection.length ?? 0} Temuan Terdeteksi
+                {overview?.findings.length ?? 0} temuan
               </Badge>
             </div>
           </CardHeader>
@@ -822,56 +829,89 @@ function SalesReportPage() {
                 <Skeleton className="h-16 w-full" />
                 <Skeleton className="h-16 w-full" />
               </div>
-            ) : overview?.anomalyDetection && overview.anomalyDetection.length > 0 ? (
-              overview.anomalyDetection.map((anomaly) => (
+            ) : overview?.findings && overview.findings.length > 0 ? (
+              overview.findings.map((finding) => (
                 <div
-                  key={anomaly.id}
+                  key={finding.id}
                   className={cn(
-                    "p-3.5 rounded-xl border transition-colors",
-                    anomaly.severity === "HIGH"
-                      ? "bg-destructive/10  border-destructive/30  text-destructive "
-                      : anomaly.severity === "MEDIUM"
-                        ? "bg-warning/10  border-warning/30  text-warning "
-                        : anomaly.severity === "INFO"
-                          ? "bg-success/10  border-success/30  text-success "
-                          : "bg-muted  border-border  text-foreground ",
+                    "p-3.5 rounded-lg border",
+                    finding.severity === "HIGH"
+                      ? "bg-destructive/10 border-destructive/30"
+                      : finding.severity === "MEDIUM"
+                        ? "bg-warning/10 border-warning/30"
+                        : "bg-muted border-border",
                   )}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1">
                     <div className="flex items-center gap-1.5 font-semibold text-xs md:text-sm">
-                      {anomaly.severity === "HIGH" ? (
-                        <AlertCircle className="size-4 text-destructive  shrink-0" />
-                      ) : anomaly.severity === "MEDIUM" ? (
-                        <AlertTriangle className="size-4 text-warning  shrink-0" />
+                      {finding.severity === "HIGH" ? (
+                        <AlertCircle className="size-4 text-destructive shrink-0" />
+                      ) : finding.severity === "MEDIUM" ? (
+                        <AlertTriangle className="size-4 text-warning shrink-0" />
                       ) : (
-                        <CheckCircle2 className="size-4 text-success  shrink-0" />
+                        <Info className="size-4 text-muted-foreground shrink-0" />
                       )}
-                      <span>{anomaly.title}</span>
+                      <span>{finding.title}</span>
                     </div>
-
                     <Badge
                       variant="outline"
-                      className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0 border-current"
+                      className="text-[10px] font-semibold px-1.5 py-0 rounded-md"
                     >
-                      {anomaly.severity}
+                      {finding.severity === "HIGH"
+                        ? "Tingkat tinggi"
+                        : finding.severity === "MEDIUM"
+                          ? "Tingkat sedang"
+                          : "Tingkat rendah"}
                     </Badge>
                   </div>
-
-                  <p className="text-xs leading-relaxed opacity-90 pl-5 mb-2">
-                    {anomaly.description}
+                  <p className="text-xs leading-relaxed text-muted-foreground pl-5 mb-2">
+                    {finding.reason}
                   </p>
-
-                  <div className="text-[11px] font-medium opacity-80 pl-5 flex items-center gap-1">
+                  {finding.evidence.length > 0 && (
+                    <ul className="pl-5 mb-2 space-y-1 text-[11px] text-muted-foreground">
+                      {finding.evidence.map((ev, i) => (
+                        <li key={i} className="flex flex-wrap gap-x-2">
+                          <span>{ev.label}</span>
+                          {ev.invoiceRef && (
+                            <span className="font-medium text-foreground">{ev.invoiceRef}</span>
+                          )}
+                          {ev.at && <span className="nums">{formatDateTime(ev.at)}</span>}
+                          {ev.amount !== undefined && (
+                            <span className="nums font-medium text-foreground">
+                              {formatIDR(ev.amount)}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                      {finding.evidenceTotal > finding.evidence.length && (
+                        <li>
+                          +{(finding.evidenceTotal - finding.evidence.length).toLocaleString("id-ID")}{" "}
+                          bukti lain
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                  {finding.evidence.length === 0 && finding.evidenceTotal > 0 && (
+                    <p className="pl-5 mb-2 text-[11px] text-muted-foreground nums">
+                      {finding.evidenceTotal.toLocaleString("id-ID")} data terkait pada periode ini.
+                    </p>
+                  )}
+                  <div className="text-[11px] font-medium text-muted-foreground pl-5 flex items-center gap-1">
                     <Compass className="size-3 shrink-0" />
-                    <span>Langkah: {anomaly.actionableTip}</span>
+                    <span>Langkah: {finding.tip}</span>
                   </div>
                 </div>
               ))
             ) : (
               <div className="text-center py-6 text-xs text-muted-foreground">
-                Tidak ada anomali terdeteksi pada periode ini.
+                Tidak ditemukan duplikat, nominal tidak konsisten, notifikasi belum
+                tersinkronisasi, atau aktivitas tidak biasa pada periode ini.
               </div>
             )}
+            <p className="text-[11px] text-muted-foreground">
+              Temuan hanya untuk kamu periksa. Status dan nominal transaksi tidak diubah dari
+              halaman ini.
+            </p>
           </CardContent>
         </Card>
 

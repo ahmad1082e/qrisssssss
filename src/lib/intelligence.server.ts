@@ -1,5 +1,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTime, formatIDR } from "@/lib/format";
+import type {
+  FindingNotification,
+  TransactionFinding,
+} from "@/lib/transaction-intelligence";
 
 export type SalesReportTimeframe = "DAILY" | "WEEKLY" | "MONTHLY";
 
@@ -86,6 +90,8 @@ export type SalesReportOverview = {
     };
   };
   anomalyDetection: AnomalyItem[];
+  findings: TransactionFinding[];
+  autoSummary: string[];
   businessRecommendations: RecommendationItem[];
   quota: SalesReportAiQuota;
   /** Sumber angka + penanda pemotongan batas memori (jujur di UI). */
@@ -222,6 +228,31 @@ export async function computeSalesReport(
 
   const rpc = await fetchAnalyticsRpcSummary(merchantId, period);
   const MEMORY_LIMIT = 3000;
+
+  // Fetch notifications for finding detection (Batch A Task 1)
+  let currentNotifications: FindingNotification[] = [];
+  try {
+    const { data: rawNotifs, error: notifError } = await supabaseAdmin
+      .from("notification_events")
+      .select("id, source, parsed_amount, match_result, matched_invoice_id, created_at")
+      .eq("merchant_id", merchantId)
+      .gte("created_at", currentStart.toISOString())
+      .lt("created_at", currentEnd.toISOString())
+      .order("created_at", { ascending: false })
+      .limit(3001);
+
+    if (notifError) throw notifError;
+    currentNotifications = (rawNotifs ?? []).map((n) => ({
+      id: n.id,
+      source: n.source,
+      parsedAmount: n.parsed_amount,
+      matchResult: n.match_result,
+      matchedInvoiceId: n.matched_invoice_id,
+      createdAt: n.created_at,
+    }));
+  } catch (err) {
+    console.error("Error querying notifications for SalesReport findings:", err);
+  }
 
   // Baris untuk pola jam/hari/ukuran tiket. Pada jalur RPC angka ringkasan
   // penuh dari database; baris ini hanya untuk pola. Pada fallback angka
@@ -441,62 +472,54 @@ export async function computeSalesReport(
   if (revenueDeltaPct >= 10) growthVelocity = "ACCELERATING";
   else if (revenueDeltaPct <= -10) growthVelocity = "DECLINING";
 
-  // Anomaly Detection Engine
-  const anomalies: AnomalyItem[] = [];
+  // Batch A: Findings & Auto Summary logic (pure logic integration)
+  const { detectTransactionFindings, buildAutoSummary } = await import("@/lib/transaction-intelligence");
+  const findings = detectTransactionFindings({
+    invoices: currentInvoices.map((inv) => ({
+      id: inv.id,
+      invoiceRef: inv.invoice_ref,
+      externalId: inv.external_id,
+      amountBase: inv.amount_base,
+      uniqueCode: inv.unique_code,
+      amountFinal: inv.amount_final,
+      status: inv.status,
+      paidVia: inv.paid_via,
+      createdAt: inv.created_at,
+      paidAt: inv.paid_at,
+      expiresAt: inv.expires_at,
+    })),
+    notifications: currentNotifications,
+    now,
+    currentRevenue,
+    previousRevenue: prevRevenue,
+  });
 
-  // Anomaly 1: Pending Invoices backlog
-  if (pendingCount > 0) {
-    anomalies.push({
-      id: "anom_pending",
-      severity: pendingCount >= 3 ? "MEDIUM" : "LOW",
-      title: "Beberapa invoice belum terselesaikan",
-      description: `Terdapat ${pendingCount} tagihan aktif senilai ${formatIDR(pendingExposure)} yang belum diselesaikan oleh pelanggan.`,
-      metricAffected: "Pending Exposure",
-      actionableTip:
-        "Periksa batas waktu pembayaran (TTL) atau hubungi pelanggan melalui reminder pesan otomatis.",
-    });
-  }
+  const autoSummary = buildAutoSummary({
+    periodLabel,
+    currentRevenue,
+    previousRevenue: prevRevenue,
+    paidCount,
+    totalInvoices,
+    pendingCount,
+    expiredCount,
+    successRate,
+    averageOrderValue,
+    peakHourWindow,
+    busiestDayName,
+    findings,
+  });
 
-  // Anomaly 2: High Expiration Rate
+  // Anomaly Detection Engine (Batch A: Replaced with findings derivative)
+  const anomalies: AnomalyItem[] = findings.map((f) => ({
+    id: f.id,
+    severity: f.severity === "HIGH" ? "HIGH" : f.severity === "MEDIUM" ? "MEDIUM" : "LOW",
+    title: f.title,
+    description: f.reason,
+    metricAffected: f.kind,
+    actionableTip: f.tip,
+  }));
+
   const expiredRate = totalInvoices > 0 ? (expiredCount / totalInvoices) * 100 : 0;
-  if (expiredRate >= 20 && totalInvoices >= 3) {
-    anomalies.push({
-      id: "anom_expired",
-      severity: expiredRate >= 40 ? "HIGH" : "MEDIUM",
-      title: "Rasio Tagihan Kedaluwarsa Tinggi",
-      description: `Rasio tagihan expired mencapai ${expiredRate.toFixed(1)}% (${expiredCount} dari ${totalInvoices} tagihan). Menunjukkan indikasi drop-off pada tahap transfer QRIS.`,
-      metricAffected: "Success Rate",
-      actionableTip:
-        "Perpanjang QRIS TTL pada menu Pengaturan (misal 30 menit) atau sederhanakan instruksi checkout pada pelanggan.",
-    });
-  }
-
-  // Anomaly 3: Revenue Contraction Alert
-  if (revenueDeltaPct <= -20 && prevRevenue > 0) {
-    anomalies.push({
-      id: "anom_revenue_drop",
-      severity: "MEDIUM",
-      title: "Penurunan Momentum Pendapatan",
-      description: `Omset terverifikasi mengalami kontraksi sebesar ${Math.abs(revenueDeltaPct).toFixed(1)}% dibandingkan periode sebelumnya (${formatIDR(prevRevenue)} vs ${formatIDR(currentRevenue)}).`,
-      metricAffected: "Verified Revenue",
-      actionableTip:
-        "Tinjau ketersediaan promosi dan jadwalkan kampanye penjualan bertepatan dengan jam transaksi aktif.",
-    });
-  }
-
-  // Default Healthy Anomaly if clean
-  if (anomalies.length === 0) {
-    anomalies.push({
-      id: "anom_healthy",
-      severity: "INFO",
-      title: "Kondisi Operasional Prima",
-      description:
-        "Tidak ditemukan anomali atau deviasi abnormal pada transaksi periode ini. Konversi settlement QRIS stabil.",
-      metricAffected: "Sistem Transaksi",
-      actionableTip:
-        "Pertahankan performa dan pastikan FALYZX Gateway Forwarder Android terus terhubung.",
-    });
-  }
 
   // Business Recommendations Engine
   const recommendations: RecommendationItem[] = [];
@@ -629,6 +652,8 @@ export async function computeSalesReport(
     },
     anomalyDetection: anomalies,
     businessRecommendations: recommendations,
+    findings,
+    autoSummary,
     quota,
     dataQuality,
     statusDistribution,
@@ -678,7 +703,7 @@ DATA TRANSAKSI TEROTORISASI:
 - Jam Paling Aktif: ${data.transactionPatternAnalysis.peakHourWindow} (${data.transactionPatternAnalysis.peakHourSharePct}% volume)
 - Hari Paling Sibuk: ${data.transactionPatternAnalysis.busiestDayName}
 - Outstanding Pending: ${data.metrics.pendingCount} invoice senilai ${formatIDR(data.metrics.pendingExposure)}
-- Anomali: ${data.anomalyDetection.map((a) => `${a.title} (${a.description})`).join("; ")}
+- Temuan transaksi: ${data.findings.length > 0 ? data.findings.map((f) => `${f.title} (${f.reason})`).join("; ") : "tidak ada temuan pada periode ini"}
 - Rekomendasi Utama: ${data.businessRecommendations.map((r) => r.title).join("; ")}
 
 INSTRUKSI KHUSUS:
