@@ -19,7 +19,7 @@ export const MEMBER_ROLE_LABELS: Record<EffectiveRole, string> = {
 };
 
 export const MEMBER_ROLE_DESCRIPTIONS: Record<MemberRole, string> = {
-  admin: "Kelola tim, API key, dan pengaturan toko.",
+  admin: "Kelola transaksi, perangkat, dan pengaturan toko. QRIS, API key, tim, paket, dan backup khusus pemilik.",
   developer: "Integrasi, webhook, dan playground API.",
   finance: "Transaksi, laporan, dan export data penjualan.",
   viewer: "Baca saja, tanpa mengubah apa pun.",
@@ -33,6 +33,7 @@ export const PERMISSIONS = [
   "playground.use",
   "api_keys.manage",
   "settings.manage",
+  "qris.manage",
   "team.manage",
   "subscription.manage",
   "devices.manage",
@@ -43,7 +44,18 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 const ROLE_PERMISSIONS: Record<EffectiveRole, readonly Permission[]> = {
   owner: PERMISSIONS,
-  admin: PERMISSIONS,
+  // Admin merchant BUKAN owner: QRIS tujuan, API key, tim, paket, dan
+  // backup global khusus pemilik (audit H-05).
+  admin: [
+    "read",
+    "transactions.write",
+    "reports.export",
+    "integrations.manage",
+    "playground.use",
+    "settings.manage",
+    "devices.manage",
+    "support.write",
+  ],
   developer: ["read", "integrations.manage", "playground.use", "support.write"],
   finance: ["read", "transactions.write", "reports.export", "support.write"],
   viewer: ["read"],

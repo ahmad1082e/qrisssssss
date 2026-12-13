@@ -270,9 +270,24 @@ export function redactSensitiveLogText(text: string): string {
     .replace(/\b(?:\d{4}[ -]?){3}\d{4}\b/g, "****-****-****-****");
 }
 
+/**
+ * IP klien dari header yang ditulis nginx di depan aplikasi.
+ * Nginx wajib: proxy_set_header X-Real-IP $remote_addr; dan
+ * proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+ * (atau menimpa XFF dengan $remote_addr). Karena itu X-Real-IP
+ * didahulukan dan entri TERAKHIR XFF yang dipercaya (ditulis nginx),
+ * bukan entri pertama yang bisa dipalsukan klien. Aplikasi tidak
+ * boleh terekspos langsung tanpa nginx.
+ */
 export function extractClientIp(request: Request | null | undefined): string {
   if (!request?.headers) return "unknown-ip";
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const realIp = request.headers.get("x-real-ip")?.trim();
-  return forwarded || realIp || "unknown-ip";
+  if (realIp && isIP(realIp) !== 0) return realIp;
+  const parts = (request.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const last = parts[parts.length - 1];
+  if (last && isIP(last) !== 0) return last;
+  return "unknown-ip";
 }

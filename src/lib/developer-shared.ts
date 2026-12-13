@@ -16,11 +16,20 @@ export const API_RATE_LIMITS = {
   ipGetPerMinute: 120,
 } as const;
 
-/** Baris tagihan sandbox ditandai di deskripsi/external_id, bukan kolom khusus. */
+/**
+ * Tagihan sandbox ditentukan kolom server `environment` bila ada;
+ * marker teks hanya fallback baris lama sebelum migration
+ * 20261214000000. Input live dibersihkan dari marker itu di server,
+ * jadi marker tidak lagi bisa dipalsukan pengguna.
+ */
 export function isSandboxInvoiceRow(row: {
+  environment?: string | null;
   description?: string | null;
   external_id?: string | null;
 }): boolean {
+  const col = (row.environment ?? "").trim().toLowerCase();
+  if (col === "sandbox" || col === "test") return true;
+  if (col === "live") return false;
   return (
     Boolean(row.description?.includes("[SANDBOX]")) ||
     Boolean(row.external_id?.startsWith("SANDBOX-")) ||

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { keyHasScope, type ResolvedKeyAccess } from "@/lib/api-key-scope";
 
 const postBodySchema = z.object({
   text: z.string().min(3).max(2000),
@@ -30,7 +31,8 @@ async function resolveIngestOwner(
   correlationId: string,
   secHeaders: Record<string, string>,
 ): Promise<
-  { ok: true; owner: { merchantId: string; apiKeyId: string } } | { ok: false; response: Response }
+  | { ok: true; owner: { merchantId: string; apiKeyId: string; access: ResolvedKeyAccess } }
+  | { ok: false; response: Response }
 > {
   const { hashLicenseKey } = await import("@/lib/keys.server");
   const { resolveMerchantByLicenseKey, isSupabaseAdminAuthError } =
@@ -89,6 +91,26 @@ function deviceRevokedResponse(correlationId: string, secHeaders: Record<string,
     },
     { status: 403, headers: secHeaders },
   );
+}
+
+function scopeDeniedResponse(correlationId: string, secHeaders: Record<string, string>) {
+  return Response.json(
+    {
+      ok: false,
+      saved: false,
+      status: "DELIVERY_FAILED",
+      correlation_id: correlationId,
+      error: "API key ini tidak punya izin mengirim notifikasi. Gunakan key live forwarder.",
+    },
+    { status: 403, headers: secHeaders },
+  );
+}
+
+/** Batas per-key persisten (fallback in-memory bila migration belum jalan). */
+async function checkIngestKeyRateLimit(apiKeyId: string): Promise<boolean> {
+  const { checkRateLimitPersistent } = await import("@/lib/ratelimit.server");
+  const result = await checkRateLimitPersistent(`ingest_key:${apiKeyId}`, 120, 60);
+  return result.allowed;
 }
 
 /**
@@ -218,7 +240,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
       GET: async ({ request }) => {
         const { readBearerKey } = await import("@/lib/keys.server");
         const { ingestNotification } = await import("@/lib/matching.server");
-        const { checkRateLimit } = await import("@/lib/ratelimit.server");
+        const { checkRateLimitPersistent } = await import("@/lib/ratelimit.server");
+        const { extractClientIp } = await import("@/lib/security-helpers.server");
 
         const secHeaders = {
           "X-Content-Type-Options": "nosniff",
@@ -229,9 +252,11 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           "Keep-Alive": "timeout=60, max=1000",
         };
 
-        const clientIp =
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
-        const limit = checkRateLimit(`ingest_get:${clientIp}`, { max: 120, windowMs: 60 * 1000 });
+        const limit = await checkRateLimitPersistent(
+          `ingest_get:${extractClientIp(request)}`,
+          120,
+          60,
+        );
 
         if (!limit.allowed) {
           return Response.json(
@@ -283,6 +308,15 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const authResult = await resolveIngestOwner(licenseKey, correlationId, secHeaders);
         if (!authResult.ok) return authResult.response;
         const owner = authResult.owner;
+        if (owner.access.environment !== "live") {
+          return scopeDeniedResponse(correlationId, secHeaders);
+        }
+        if (!(await checkIngestKeyRateLimit(owner.apiKeyId))) {
+          return Response.json(
+            { ok: false, saved: false, status: "DELIVERY_FAILED", correlation_id: correlationId, error: "Terlalu banyak permintaan. Silakan coba lagi nanti." },
+            { status: 429, headers: secHeaders },
+          );
+        }
 
         const upperSource = source?.toUpperCase() ?? "";
         if (
@@ -298,6 +332,12 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
             return Number.isFinite(parsed) ? parsed : Number.NaN;
           };
           const permissionParam = url.searchParams.get("notification_permission");
+          if (!keyHasScope(owner.access, "device:heartbeat")) {
+            return scopeDeniedResponse(correlationId, secHeaders);
+          }
+          if (owner.access.deviceId && deviceId && owner.access.deviceId !== deviceId) {
+            return deviceRevokedResponse(correlationId, secHeaders);
+          }
           return handleDeviceSignal({
             action: upperSource,
             merchantId: owner.merchantId,
@@ -336,8 +376,14 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
 
         // Perangkat yang diputuskan dari dashboard ditolak; tanpa
         // baris perangkat (jalur lama) tetap diizinkan.
+        if (!keyHasScope(owner.access, "ingest:write")) {
+          return scopeDeniedResponse(correlationId, secHeaders);
+        }
+        if (owner.access.deviceId && owner.access.deviceId !== (deviceId ?? "")) {
+          return deviceRevokedResponse(correlationId, secHeaders);
+        }
         const { checkDeviceAccess, touchDeviceActivity } = await import("@/lib/devices.server");
-        if ((await checkDeviceAccess(owner.merchantId, deviceId)) === "revoked") {
+        if ((await checkDeviceAccess(owner.merchantId, deviceId, owner)) === "revoked") {
           return deviceRevokedResponse(correlationId, secHeaders);
         }
 
@@ -372,7 +418,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
       POST: async ({ request }) => {
         const { readBearerKey } = await import("@/lib/keys.server");
         const { ingestNotification } = await import("@/lib/matching.server");
-        const { checkRateLimit } = await import("@/lib/ratelimit.server");
+        const { checkRateLimitPersistent } = await import("@/lib/ratelimit.server");
+        const { extractClientIp } = await import("@/lib/security-helpers.server");
 
         const secHeaders = {
           "X-Content-Type-Options": "nosniff",
@@ -383,9 +430,11 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           "Keep-Alive": "timeout=60, max=1000",
         };
 
-        const clientIp =
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
-        const limit = checkRateLimit(`ingest_post:${clientIp}`, { max: 120, windowMs: 60 * 1000 });
+        const limit = await checkRateLimitPersistent(
+          `ingest_post:${extractClientIp(request)}`,
+          120,
+          60,
+        );
 
         if (!limit.allowed) {
           return Response.json(
@@ -462,6 +511,15 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const authResult = await resolveIngestOwner(licenseKey, correlationId, secHeaders);
         if (!authResult.ok) return authResult.response;
         const owner = authResult.owner;
+        if (owner.access.environment !== "live") {
+          return scopeDeniedResponse(correlationId, secHeaders);
+        }
+        if (!(await checkIngestKeyRateLimit(owner.apiKeyId))) {
+          return Response.json(
+            { ok: false, saved: false, status: "DELIVERY_FAILED", correlation_id: correlationId, error: "Terlalu banyak permintaan. Silakan coba lagi nanti." },
+            { status: 429, headers: secHeaders },
+          );
+        }
 
         const deviceId = parsed.device_id || request.headers.get("x-device-id") || undefined;
         const idempotencyKey =
@@ -474,6 +532,12 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           upperPostSource === "DEVICE_REGISTER" ||
           upperPostSource === "DEVICE_REVOKE"
         ) {
+          if (!keyHasScope(owner.access, "device:heartbeat")) {
+            return scopeDeniedResponse(correlationId, secHeaders);
+          }
+          if (owner.access.deviceId && deviceId && owner.access.deviceId !== deviceId) {
+            return deviceRevokedResponse(correlationId, secHeaders);
+          }
           return handleDeviceSignal({
             action: upperPostSource,
             merchantId: owner.merchantId,
@@ -493,8 +557,14 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         // Perangkat yang diputuskan dari dashboard ditolak; tanpa
         // baris perangkat (jalur lama) tetap diizinkan. Logika
         // pencocokan pembayaran tidak berubah.
+        if (!keyHasScope(owner.access, "ingest:write")) {
+          return scopeDeniedResponse(correlationId, secHeaders);
+        }
+        if (owner.access.deviceId && owner.access.deviceId !== (deviceId ?? "")) {
+          return deviceRevokedResponse(correlationId, secHeaders);
+        }
         const { checkDeviceAccess, touchDeviceActivity } = await import("@/lib/devices.server");
-        if ((await checkDeviceAccess(owner.merchantId, deviceId)) === "revoked") {
+        if ((await checkDeviceAccess(owner.merchantId, deviceId, owner)) === "revoked") {
           return deviceRevokedResponse(correlationId, secHeaders);
         }
 

@@ -1,6 +1,13 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { generateLicenseKey } from "@/lib/keys.server";
 import type { MerchantRow } from "@/lib/invoices.server";
+import {
+  defaultScopesFor,
+  isKeyExpired,
+  resolveKeyAccess,
+  type ApiKeyScope,
+  type ResolvedKeyAccess,
+} from "@/lib/api-key-scope";
 
 const MERCHANT_SELECT =
   "id, user_id, store_name, qris_static, qris_merchant_name, unique_code_enabled, qr_ttl_minutes, telegram_chat_id, telegram_link_token, created_at";
@@ -70,62 +77,161 @@ export async function ensureMerchant(userId: string, fallbackName?: string): Pro
   return created as FullMerchant;
 }
 
+export type CreateApiKeyOptions = {
+  scopes?: ApiKeyScope[];
+  expiresAt?: string | null;
+  deviceId?: string | null;
+};
+
+/** Kolom scope/environment belum ada (migration 20261214000000 belum jalan). */
+export function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    /column .* does not exist|could not find the .* column/i.test(error.message ?? "")
+  );
+}
+
 export async function createApiKeyForMerchant(
   merchantId: string,
   label: string,
   environment: "live" | "test" = "live",
+  options: CreateApiKeyOptions = {},
 ): Promise<{ key: string; prefix: string }> {
   const { key, prefix, hash } = generateLicenseKey(environment);
-  const { error } = await supabaseAdmin.from("api_keys").insert({
+  const cleanLabel = label.trim() || (environment === "test" ? "Sandbox Key" : "Default");
+  const baseRow = {
     merchant_id: merchantId,
-    label: label.trim() || (environment === "test" ? "Sandbox Key" : "Default"),
+    label: cleanLabel,
     key_prefix: prefix,
     key_hash: hash,
     last_used_at: new Date().toISOString(),
-  });
+  };
+  const envName = environment === "test" ? "sandbox" : "live";
+  const extendedRow = {
+    ...baseRow,
+    environment: envName,
+    scopes: options.scopes ?? defaultScopesFor(envName, cleanLabel),
+    expires_at: options.expiresAt ?? null,
+    device_id: options.deviceId ?? null,
+  };
+  // Cast sempit: kolom baru belum ada di types.ts hasil generate.
+  const insertRow = async (row: Record<string, unknown>) =>
+    (supabaseAdmin.from("api_keys") as unknown as {
+      insert: (r: Record<string, unknown>) => PromiseLike<{
+        error: { code?: string; message: string } | null;
+      }>;
+    }).insert(row);
+  let { error } = await insertRow(extendedRow);
+  if (error && isMissingColumnError(error)) {
+    // Degrade: scope tetap ditegakkan dari prefix/label server (api-key-scope).
+    ({ error } = await insertRow(baseRow));
+  }
   if (error) throw toMerchantDbError(error);
   return { key, prefix };
 }
 
-type KeyCacheItem = {
+export type ResolvedLicenseKey = {
   merchantId: string;
   apiKeyId: string;
+  access: ResolvedKeyAccess;
+};
+
+type KeyCacheItem = ResolvedLicenseKey & {
   cachedAt: number;
   lastUsedUpdated: number;
 };
 
 const keyCache = new Map<string, KeyCacheItem>();
-const CACHE_TTL_MS = 60_000; // 60 seconds TTL
+const CACHE_TTL_MS = 15_000; // pendek supaya revoke/rotasi cepat berlaku
 const LAST_USED_THROTTLE_MS = 60_000; // write to DB at most once per minute
+
+/** Buang cache resolusi key (dipanggil saat revoke/rotasi/disconnect). */
+export function invalidateLicenseKeyCache(apiKeyId?: string): void {
+  if (!apiKeyId) {
+    keyCache.clear();
+    return;
+  }
+  for (const [hash, item] of keyCache.entries()) {
+    if (item.apiKeyId === apiKeyId) keyCache.delete(hash);
+  }
+}
+
+function touchLastUsed(apiKeyId: string): void {
+  // PostgrestBuilder lazy: wajib .then() agar request benar-benar jalan.
+  void supabaseAdmin
+    .from("api_keys")
+    .update({ last_used_at: new Date().toISOString() })
+    .eq("id", apiKeyId)
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
+type ApiKeySelectRow = {
+  id: string;
+  merchant_id: string;
+  is_active: boolean;
+  key_prefix: string;
+  label: string;
+  environment?: string | null;
+  scopes?: unknown;
+  expires_at?: string | null;
+  device_id?: string | null;
+};
+
+async function selectApiKeyByHash(keyHash: string): Promise<ApiKeySelectRow | null> {
+  const run = async (cols: string) =>
+    (supabaseAdmin.from("api_keys") as unknown as {
+      select: (c: string) => {
+        eq: (col: string, val: string) => {
+          maybeSingle: () => PromiseLike<{
+            data: ApiKeySelectRow | null;
+            error: { code?: string; message: string } | null;
+          }>;
+        };
+      };
+    })
+      .select(cols)
+      .eq("key_hash", keyHash)
+      .maybeSingle();
+  let { data, error } = await run(
+    "id, merchant_id, is_active, key_prefix, label, environment, scopes, expires_at, device_id",
+  );
+  if (error && isMissingColumnError(error)) {
+    ({ data, error } = await run("id, merchant_id, is_active, key_prefix, label"));
+  }
+  if (error && error.code !== "PGRST116") throw toMerchantDbError(error);
+  return data;
+}
 
 export async function resolveMerchantByLicenseKey(
   keyHash: string,
-): Promise<{ merchantId: string; apiKeyId: string } | null> {
+): Promise<ResolvedLicenseKey | null> {
   const now = Date.now();
   const cached = keyCache.get(keyHash);
 
   if (cached && now - cached.cachedAt < CACHE_TTL_MS) {
+    if (isKeyExpired(cached.access, new Date(now))) {
+      keyCache.delete(keyHash);
+      return null;
+    }
     if (now - cached.lastUsedUpdated > LAST_USED_THROTTLE_MS) {
       cached.lastUsedUpdated = now;
-      void supabaseAdmin
-        .from("api_keys")
-        .update({ last_used_at: new Date().toISOString() })
-        .eq("id", cached.apiKeyId);
+      touchLastUsed(cached.apiKeyId);
     }
-    return { merchantId: cached.merchantId, apiKeyId: cached.apiKeyId };
+    return { merchantId: cached.merchantId, apiKeyId: cached.apiKeyId, access: cached.access };
   }
 
-  const { data, error } = await supabaseAdmin
-    .from("api_keys")
-    .select("id, merchant_id, is_active")
-    .eq("key_hash", keyHash)
-    .maybeSingle();
-
-  if (error && error.code !== "PGRST116") {
-    throw toMerchantDbError(error);
-  }
-
+  const data = await selectApiKeyByHash(keyHash);
   if (!data || !data.is_active) {
+    keyCache.delete(keyHash);
+    return null;
+  }
+  const access = resolveKeyAccess(data);
+  if (isKeyExpired(access, new Date(now))) {
     keyCache.delete(keyHash);
     return null;
   }
@@ -133,15 +239,10 @@ export async function resolveMerchantByLicenseKey(
   keyCache.set(keyHash, {
     merchantId: data.merchant_id,
     apiKeyId: data.id,
+    access,
     cachedAt: now,
     lastUsedUpdated: now,
   });
-
-  // Non-blocking fire-and-forget update to eliminate delay
-  void supabaseAdmin
-    .from("api_keys")
-    .update({ last_used_at: new Date().toISOString() })
-    .eq("id", data.id);
-
-  return { merchantId: data.merchant_id, apiKeyId: data.id };
+  touchLastUsed(data.id);
+  return { merchantId: data.merchant_id, apiKeyId: data.id, access };
 }

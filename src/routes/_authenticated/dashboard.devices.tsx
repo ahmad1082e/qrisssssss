@@ -129,8 +129,8 @@ function DevicesPage() {
     onSuccess: (_result, input) => {
       toast.success(
         input.action === "disconnect"
-          ? "Perangkat diputuskan. Heartbeat dan notifikasi berikutnya dari HP itu ditolak."
-          : "Perangkat disambungkan lagi. HP itu bisa mengirim heartbeat dan notifikasi lagi.",
+          ? "Perangkat diputuskan dan key forwarder-nya dicabut. HP itu harus login lagi untuk menyambung."
+          : "Perangkat boleh menyambung lagi. Login ulang di APK HP itu untuk key baru.",
       );
       setConfirmTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["devices"] });
@@ -319,8 +319,8 @@ function DevicesPage() {
             </DialogTitle>
             <DialogDescription className="text-xs">
               {confirmTarget?.action === "disconnect"
-                ? `HP ${confirmTarget.device.deviceName ?? "forwarder"} (${confirmTarget.device.deviceIdMasked}) tidak bisa lagi mengirim heartbeat dan notifikasi pembayaran ke toko kamu. API key toko tetap berlaku untuk perangkat lain. Kamu bisa menyambungkannya lagi dari halaman ini.`
-                : `HP ${confirmTarget?.device.deviceName ?? "forwarder"} (${confirmTarget?.device.deviceIdMasked}) bisa mengirim heartbeat dan notifikasi pembayaran lagi.`}
+                ? `HP ${confirmTarget.device.deviceName ?? "forwarder"} (${confirmTarget.device.deviceIdMasked}) tidak bisa lagi mengirim heartbeat dan notifikasi pembayaran ke toko kamu, dan key forwarder HP itu dicabut (tidak bisa dilewati dengan mengganti identitas perangkat). Key perangkat lain tetap berlaku.`
+                : `HP ${confirmTarget?.device.deviceName ?? "forwarder"} (${confirmTarget?.device.deviceIdMasked}) boleh menyambung lagi, tapi key lamanya sudah dicabut. Login ulang di APK HP itu untuk mendapat key baru.`}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">

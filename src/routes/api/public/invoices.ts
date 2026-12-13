@@ -2,6 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { checkRateLimitPersistent } from "@/lib/ratelimit.server";
 import { API_RATE_LIMITS } from "@/lib/developer-shared";
+import {
+  invoiceEnvironment,
+  keyCanAccessInvoice,
+  keyHasScope,
+  type ApiKeyScope,
+  type ResolvedKeyAccess,
+} from "@/lib/api-key-scope";
+import { extractClientIp } from "@/lib/security-helpers.server";
 
 const createSchema = z.object({
   amount: z.number().int().min(100).max(500_000_000),
@@ -21,7 +29,12 @@ async function authenticate(
 ): Promise<
   | {
       ok: true;
-      owner: { merchantId: string; apiKeyId: string; licenseKey: string; isSandbox: boolean };
+      owner: {
+        merchantId: string;
+        apiKeyId: string;
+        isSandbox: boolean;
+        access: ResolvedKeyAccess;
+      };
     }
   | { ok: false; response: Response }
 > {
@@ -50,19 +63,18 @@ async function authenticate(
         ),
       };
     }
-    const isSandbox = licenseKey.startsWith("csk_test_");
-    return { ok: true, owner: { ...resolved, licenseKey, isSandbox } };
+    // Environment/scope dari baris key di server, bukan prefix teks key.
+    return {
+      ok: true,
+      owner: { ...resolved, isSandbox: resolved.access.environment === "sandbox" },
+    };
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Kesalahan database server.";
     console.error("[invoices] auth error:", msg);
     return {
       ok: false,
       response: Response.json(
-        {
-          error: isSupabaseAdminAuthError(err)
-            ? "Konfigurasi SUPABASE_SERVICE_ROLE_KEY server bermasalah."
-            : "Terjadi kesalahan internal pada server API.",
-        },
+        { error: "Terjadi kesalahan internal pada server API." },
         { status: 500, headers: baseHeaders },
       ),
     };
@@ -87,11 +99,24 @@ function buildHeaders(
 }
 
 function getClientIp(request: Request): string {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "unknown-ip"
+  return extractClientIp(request);
+}
+
+function scopeDenied(
+  rateLimit: { limit: number; remaining: number; resetSeconds: number },
+  isSandbox: boolean,
+): Response {
+  return Response.json(
+    { error: "API key ini tidak punya izin untuk tindakan tersebut." },
+    { status: 403, headers: buildHeaders(rateLimit, isSandbox) },
   );
+}
+
+export function requireScope(
+  access: ResolvedKeyAccess,
+  scope: ApiKeyScope,
+): boolean {
+  return keyHasScope(access, scope);
 }
 
 export const Route = createFileRoute("/api/public/invoices")({
@@ -166,6 +191,9 @@ export const Route = createFileRoute("/api/public/invoices")({
             : null;
 
         if (rawObj && (rawObj["action"] === "cancel" || rawObj["action"] === "batal")) {
+          if (!keyHasScope(owner.access, "invoices:cancel")) {
+            return scopeDenied(rateLimit, owner.isSandbox);
+          }
           const parsedCancel = cancelSchema.safeParse(rawObj);
           const ref = parsedCancel.success
             ? parsedCancel.data.invoice_ref || parsedCancel.data.invoice_id
@@ -177,8 +205,19 @@ export const Route = createFileRoute("/api/public/invoices")({
             );
           }
 
-          const { cancelInvoice } = await import("@/lib/invoices.server");
-          const cancelled = await cancelInvoice(ref.trim().toUpperCase(), owner.merchantId);
+          const { cancelInvoice, getInvoiceEnvironmentRow } =
+            await import("@/lib/invoices.server");
+          const refUpper = ref.trim().toUpperCase();
+          const envRow = await getInvoiceEnvironmentRow(refUpper, owner.merchantId).catch(
+            () => null,
+          );
+          if (!envRow || !keyCanAccessInvoice(owner.access, envRow)) {
+            return Response.json(
+              { error: "Invoice tidak ditemukan." },
+              { status: 404, headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
+          }
+          const cancelled = await cancelInvoice(refUpper, owner.merchantId);
           if (!cancelled) {
             return Response.json(
               { error: "Invoice tidak dapat dibatalkan atau sudah selesai/kadaluwarsa." },
@@ -197,6 +236,9 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
+        if (!keyHasScope(owner.access, "invoices:create")) {
+          return scopeDenied(rateLimit, owner.isSandbox);
+        }
         let body: z.infer<typeof createSchema>;
         try {
           body = createSchema.parse(rawBody);
@@ -232,24 +274,14 @@ export const Route = createFileRoute("/api/public/invoices")({
         }
 
         try {
-          // If in sandbox mode, tag invoice to guarantee safety isolation from production banking
-          const desc = owner.isSandbox
-            ? body.description?.includes("[SANDBOX]")
-              ? body.description
-              : `[SANDBOX] ${body.description || "Sandbox Payment Test"}`
-            : (body.description ?? null);
-
-          const extId = owner.isSandbox
-            ? body.external_id?.startsWith("SANDBOX-")
-              ? body.external_id
-              : `SANDBOX-${body.external_id || Date.now()}`
-            : (body.external_id ?? null);
-
+          // Environment dari key di server; marker teks input dibersihkan
+          // atau ditandai server di createInvoice, tidak dipercaya.
           const invoice = await createInvoice(merchant, {
             amountBase: body.amount,
-            description: desc,
+            description: body.description ?? null,
             customerName: body.customer_name ?? null,
-            externalId: extId,
+            externalId: body.external_id ?? null,
+            environment: owner.access.environment,
           });
           await notifyPendingInvoice(merchant, invoice);
 
@@ -273,7 +305,12 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         } catch (error) {
           return Response.json(
-            { error: error instanceof Error ? error.message : "Gagal membuat invoice." },
+            {
+              error:
+                error instanceof Error && !/supabase|postgres|relation|column/i.test(error.message)
+                  ? error.message
+                  : "Gagal membuat invoice. Coba lagi sebentar.",
+            },
             { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
           );
         }
@@ -338,24 +375,62 @@ export const Route = createFileRoute("/api/public/invoices")({
         const amountParam = url.searchParams.get("amount");
         const action = url.searchParams.get("action");
 
-        // 1. Balance check
-        if (action === "balance" || url.searchParams.has("balance")) {
+        // 1. Balance check (hanya action=balance yang eksplisit)
+        if (action === "balance") {
+          if (!keyHasScope(owner.access, "balance:read")) {
+            return scopeDenied(rateLimit, owner.isSandbox);
+          }
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data } = await supabaseAdmin
-            .from("invoices")
-            .select("amount_final, description, external_id")
-            .eq("merchant_id", owner.merchantId)
-            .eq("status", "PAID");
-          const isSandboxRow = (row: {
-            description?: string | null;
-            external_id?: string | null;
-          }) =>
-            Boolean(row.description?.includes("[SANDBOX]")) ||
-            Boolean(row.external_id?.startsWith("SANDBOX-"));
-          const filtered = (data ?? []).filter((row) =>
-            owner.isSandbox ? isSandboxRow(row) : !isSandboxRow(row),
-          );
-          const total = filtered.reduce((acc, row) => acc + (row.amount_final || 0), 0);
+          const { isMissingColumnError } = await import("@/lib/merchant.server");
+          type BalanceRow = {
+            amount_final: number;
+            environment?: string | null;
+            description: string | null;
+            external_id: string | null;
+          };
+          const fetchPage = async (cols: string, from: number) =>
+            (supabaseAdmin.from("invoices") as unknown as {
+              select: (c: string) => {
+                eq: (col: string, val: string) => {
+                  eq: (col: string, val: string) => {
+                    order: (col: string) => {
+                      range: (a: number, b: number) => PromiseLike<{
+                        data: BalanceRow[] | null;
+                        error: { code?: string; message: string } | null;
+                      }>;
+                    };
+                  };
+                };
+              };
+            })
+              .select(cols)
+              .eq("merchant_id", owner.merchantId)
+              .eq("status", "PAID")
+              .order("created_at")
+              .range(from, from + 999);
+          let cols = "amount_final, environment, description, external_id";
+          let total = 0;
+          for (let from = 0; ; from += 1000) {
+            let { data, error } = await fetchPage(cols, from);
+            if (error && isMissingColumnError(error)) {
+              cols = "amount_final, description, external_id";
+              ({ data, error } = await fetchPage(cols, from));
+            }
+            if (error) {
+              console.error("[invoices] balance query gagal:", error.message);
+              return Response.json(
+                { error: "Gagal memuat saldo. Coba lagi sebentar." },
+                { status: 500, headers: buildHeaders(rateLimit, owner.isSandbox) },
+              );
+            }
+            const rows = data ?? [];
+            for (const row of rows) {
+              if (invoiceEnvironment(row) === owner.access.environment) {
+                total += row.amount_final || 0;
+              }
+            }
+            if (rows.length < 1000) break;
+          }
           return Response.json(
             { balance: total, environment: owner.isSandbox ? "sandbox" : "live" },
             { headers: buildHeaders(rateLimit, owner.isSandbox) },
@@ -386,8 +461,30 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
-        const { getInvoiceByRef } = await import("@/lib/invoices.server");
-        const invoice = await getInvoiceByRef(ref.trim().toUpperCase());
+        if (!keyHasScope(owner.access, "invoices:read")) {
+          return scopeDenied(rateLimit, owner.isSandbox);
+        }
+        const { getInvoiceByRef, getInvoiceEnvironmentRow } =
+          await import("@/lib/invoices.server");
+        const refUpper = ref.trim().toUpperCase();
+        const envRow = await getInvoiceEnvironmentRow(refUpper, owner.merchantId).catch(
+          () => null,
+        );
+        if (!envRow || !keyCanAccessInvoice(owner.access, envRow)) {
+          return Response.json(
+            { error: "Invoice tidak ditemukan." },
+            { status: 404, headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
+        }
+        let invoice;
+        try {
+          invoice = await getInvoiceByRef(refUpper);
+        } catch {
+          return Response.json(
+            { error: "Gagal memuat invoice. Coba lagi sebentar." },
+            { status: 500, headers: buildHeaders(rateLimit, owner.isSandbox) },
+          );
+        }
 
         if (!invoice || invoice.merchant_id !== owner.merchantId) {
           return Response.json(
@@ -407,7 +504,7 @@ export const Route = createFileRoute("/api/public/invoices")({
             status: invoice.status.toLowerCase(),
             paid_at: invoice.paid_at,
             paid_via: invoice.paid_via,
-            environment: owner.isSandbox ? "sandbox" : "live",
+            environment: invoiceEnvironment(envRow),
             qris_image: `${origin}/pay/${invoice.invoice_ref}`,
             pay_url: `${origin}/pay/${invoice.invoice_ref}`,
             expired_at: invoice.expires_at,

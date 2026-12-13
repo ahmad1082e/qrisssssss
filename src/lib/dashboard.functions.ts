@@ -180,7 +180,7 @@ export const saveQrisPayload = createServerFn({ method: "POST" })
 
     const access = await resolveEffectiveMerchant(context.userId);
     const merchant = access.merchant;
-    requirePermission(access.role, "settings.manage");
+    requirePermission(access.role, "qris.manage");
     const payload = normalizeQrisInput(data.payload);
     const info = validateStaticQris(payload);
 
@@ -1616,10 +1616,12 @@ export const simulatePayment = createServerFn({ method: "POST" })
     if (invoice.status === "PAID") {
       throw new Error("Invoice ini sudah berstatus LUNAS.");
     }
-    const isSandboxInvoice =
-      Boolean(invoice.description?.includes("[SANDBOX]")) ||
-      Boolean(invoice.external_id?.startsWith("SANDBOX"));
-    if (!isSandboxInvoice) {
+    const { getInvoiceEnvironmentRow } = await import("@/lib/invoices.server");
+    const { isSandboxInvoice } = await import("@/lib/api-key-scope");
+    const envRow = await getInvoiceEnvironmentRow(invoice.invoice_ref, merchant.id).catch(
+      () => null,
+    );
+    if (!envRow || !isSandboxInvoice(envRow)) {
       throw new Error(
         "Simulasi pembayaran dilarang untuk invoice LIVE produksi. Buat invoice Sandbox terlebih dahulu dengan API Key csk_test_.",
       );
@@ -1847,18 +1849,12 @@ async function runPlaygroundRequest(
         const rawCust =
           typeof body["customer_name"] === "string" ? body["customer_name"] : undefined;
 
-        const desc = rawDesc?.includes("[SANDBOX]")
-          ? rawDesc.slice(0, 160)
-          : `[SANDBOX] ${(rawDesc || "Simulasi Tagihan Playground").slice(0, 150)}`;
-        const extId = rawExtId?.startsWith("SANDBOX-")
-          ? rawExtId.slice(0, 80)
-          : `SANDBOX-${(rawExtId || String(Date.now())).slice(0, 70)}`;
-
         const inv = await createInvoice(merchant, {
           amountBase: amount,
-          description: desc,
+          description: (rawDesc || "Simulasi Tagihan Playground").slice(0, 150),
           customerName: rawCust?.slice(0, 80) ?? "Sandbox Tester",
-          externalId: extId,
+          externalId: rawExtId?.slice(0, 70) ?? null,
+          environment: "sandbox",
         });
         await notifyPendingInvoice(merchant, inv);
 
@@ -1921,16 +1917,49 @@ async function runPlaygroundRequest(
       const ref = q["invoice_ref"] || q["invoice_id"];
 
       if (action === "balance") {
-        const { data: invRows } = await supabaseAdmin
-          .from("invoices")
-          .select("amount_final, description, external_id")
-          .eq("merchant_id", merchant.id)
-          .eq("status", "PAID");
-        const isSandboxRow = (row: { description?: string | null; external_id?: string | null }) =>
-          Boolean(row.description?.includes("[SANDBOX]")) ||
-          Boolean(row.external_id?.startsWith("SANDBOX-"));
-        const filtered = (invRows ?? []).filter((row) => isSandboxRow(row));
-        const total = filtered.reduce((acc, row) => acc + (row.amount_final || 0), 0);
+        const { isSandboxInvoice } = await import("@/lib/api-key-scope");
+        const { isMissingColumnError } = await import("@/lib/merchant.server");
+        type BalanceRow = {
+          amount_final: number;
+          environment?: string | null;
+          description: string | null;
+          external_id: string | null;
+        };
+        const fetchPage = async (cols: string, from: number) =>
+          (supabaseAdmin.from("invoices") as unknown as {
+            select: (c: string) => {
+              eq: (col: string, val: string) => {
+                eq: (col: string, val: string) => {
+                  order: (col: string) => {
+                    range: (a: number, b: number) => PromiseLike<{
+                      data: BalanceRow[] | null;
+                      error: { code?: string; message: string } | null;
+                    }>;
+                  };
+                };
+              };
+            };
+          })
+            .select(cols)
+            .eq("merchant_id", merchant.id)
+            .eq("status", "PAID")
+            .order("created_at")
+            .range(from, from + 999);
+        let cols = "amount_final, environment, description, external_id";
+        let total = 0;
+        for (let from = 0; ; from += 1000) {
+          let { data: invRows, error: balError } = await fetchPage(cols, from);
+          if (balError && isMissingColumnError(balError)) {
+            cols = "amount_final, description, external_id";
+            ({ data: invRows, error: balError } = await fetchPage(cols, from));
+          }
+          if (balError) throw new Error("Gagal memuat saldo sandbox. Coba lagi sebentar.");
+          const rows = invRows ?? [];
+          for (const row of rows) {
+            if (isSandboxInvoice(row)) total += row.amount_final || 0;
+          }
+          if (rows.length < 1000) break;
+        }
         const latencyMs = Math.round(performance.now() - startTime);
         return {
           status: 200,
@@ -1970,8 +1999,12 @@ async function runPlaygroundRequest(
           };
         }
 
-        const { isSandboxInvoiceRow } = await import("@/lib/developer-shared");
-        if (!isSandboxInvoiceRow(invoice)) {
+        const { getInvoiceEnvironmentRow } = await import("@/lib/invoices.server");
+        const { isSandboxInvoice } = await import("@/lib/api-key-scope");
+        const envRow = await getInvoiceEnvironmentRow(invoice.invoice_ref, merchant.id).catch(
+          () => null,
+        );
+        if (!envRow || !isSandboxInvoice(envRow)) {
           return {
             status: 403,
             statusText: "Forbidden",
@@ -2005,7 +2038,7 @@ async function runPlaygroundRequest(
             status: invoice.status.toLowerCase(),
             paid_at: invoice.paid_at,
             paid_via: invoice.paid_via,
-            environment: invoice.description?.includes("[SANDBOX]") ? "sandbox" : "live",
+            environment: "sandbox",
             pay_url: `/pay/${invoice.invoice_ref}`,
             expired_at: invoice.expires_at,
             created_at: invoice.created_at,
@@ -2088,10 +2121,12 @@ async function runPlaygroundRequest(
           };
         }
 
-        const isSandboxInv =
-          Boolean(inv.description?.includes("[SANDBOX]")) ||
-          Boolean(inv.external_id?.startsWith("SANDBOX"));
-        if (!isSandboxInv) {
+        const { getInvoiceEnvironmentRow } = await import("@/lib/invoices.server");
+        const { isSandboxInvoice } = await import("@/lib/api-key-scope");
+        const envRow = await getInvoiceEnvironmentRow(inv.invoice_ref, merchant.id).catch(
+          () => null,
+        );
+        if (!envRow || !isSandboxInvoice(envRow)) {
           const latencyMs = Math.round(performance.now() - startTime);
           return {
             status: 403,

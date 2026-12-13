@@ -33,11 +33,15 @@ const {
 
 const NOW = new Date("2026-12-13T12:00:00Z");
 
-test("permission: pemilik dan admin boleh semua", () => {
+test("permission: pemilik boleh semua; admin bukan owner untuk aksi sensitif", () => {
   for (const permission of PERMISSIONS) {
     assert.equal(can("owner", permission), true, permission);
-    assert.equal(can("admin", permission), true, permission);
   }
+  for (const permission of ["qris.manage", "api_keys.manage", "team.manage", "subscription.manage", "backup.view"]) {
+    assert.equal(can("admin", permission), false, permission);
+  }
+  assert.equal(can("admin", "settings.manage"), true);
+  assert.equal(can("admin", "devices.manage"), true);
 });
 
 test("permission: developer integrasi dan playground, bukan tim/API key/pengaturan", () => {

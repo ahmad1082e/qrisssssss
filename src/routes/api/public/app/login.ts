@@ -18,9 +18,13 @@ export const Route = createFileRoute("/api/public/app/login")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { checkRateLimit } = await import("@/lib/ratelimit.server");
-        const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
-        const limit = checkRateLimit(`login:${clientIp}`, { max: 10, windowMs: 60 * 1000 });
+        const { checkRateLimitPersistent } = await import("@/lib/ratelimit.server");
+        const { extractClientIp } = await import("@/lib/security-helpers.server");
+        const limit = await checkRateLimitPersistent(
+          `login_ip:${extractClientIp(request)}`,
+          10,
+          60,
+        );
 
         const secHeaders = {
           "X-Content-Type-Options": "nosniff",
@@ -41,6 +45,20 @@ export const Route = createFileRoute("/api/public/app/login")({
           parsed = bodySchema.parse(await request.json());
         } catch {
           return Response.json({ error: "Email dan password wajib diisi." }, { status: 400, headers: secHeaders });
+        }
+
+        // Batas per-email (persisten) menahan credential stuffing
+        // walau IP berganti-ganti.
+        const emailLimit = await checkRateLimitPersistent(
+          `login_email:${parsed.email.trim().toLowerCase()}`,
+          5,
+          300,
+        );
+        if (!emailLimit.allowed) {
+          return Response.json(
+            { error: "Terlalu banyak percobaan login untuk email ini. Silakan tunggu beberapa menit." },
+            { status: 429, headers: { ...secHeaders, "Retry-After": String(emailLimit.resetSeconds) } },
+          );
         }
 
         try {

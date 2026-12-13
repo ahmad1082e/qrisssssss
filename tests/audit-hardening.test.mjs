@@ -1,0 +1,124 @@
+/**
+ * Regresi audit 2026-12-14: scope API key, isolasi sandbox, permission,
+ * rate limit IP tepercaya, persistensi (logika murni).
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const {
+  resolveKeyAccess,
+  keyHasScope,
+  keyCanAccessInvoice,
+  invoiceEnvironment,
+  stripSandboxMarkers,
+  sandboxTaggedFields,
+  isKeyExpired,
+} = await import("../src/lib/api-key-scope.ts");
+const { can } = await import("../src/lib/team-shared.ts");
+
+test("key sandbox tidak punya scope ingest dan tidak bisa menyentuh invoice live", () => {
+  const access = resolveKeyAccess({ key_prefix: "csk_test_ab", label: "Sandbox Key" });
+  assert.equal(access.environment, "sandbox");
+  assert.equal(keyHasScope(access, "ingest:write"), false);
+  assert.equal(keyHasScope(access, "device:heartbeat"), false);
+  assert.equal(
+    keyCanAccessInvoice(access, { environment: "live", description: "order", external_id: "X1" }),
+    false,
+  );
+  assert.equal(
+    keyCanAccessInvoice(access, { environment: "sandbox", description: null, external_id: null }),
+    true,
+  );
+  // Kolom scopes jahat pun tidak memberi ingest ke sandbox.
+  const evil = resolveKeyAccess({
+    key_prefix: "csk_test_ab",
+    label: "x",
+    environment: "sandbox",
+    scopes: ["ingest:write", "invoices:read"],
+  });
+  assert.equal(keyHasScope(evil, "ingest:write"), false);
+});
+
+test("key forwarder Android hanya ingest+heartbeat; key live lama tetap penuh", () => {
+  const fwd = resolveKeyAccess({ key_prefix: "csk_live_ab", label: "Android: Samsung SM-A" });
+  assert.deepEqual(fwd.scopes.sort(), ["device:heartbeat", "ingest:write"]);
+  assert.equal(keyHasScope(fwd, "invoices:create"), false);
+  assert.equal(keyHasScope(fwd, "balance:read"), false);
+  const live = resolveKeyAccess({ key_prefix: "csk_live_cd", label: "Default" });
+  assert.equal(keyHasScope(live, "invoices:create"), true);
+  assert.equal(keyHasScope(live, "ingest:write"), true);
+});
+
+test("environment invoice dari kolom server menang atas marker teks", () => {
+  assert.equal(
+    invoiceEnvironment({ environment: "live", description: "[SANDBOX] palsu", external_id: "SANDBOX-1" }),
+    "live",
+  );
+  assert.equal(
+    invoiceEnvironment({ environment: "sandbox", description: "biasa", external_id: "ORD-1" }),
+    "sandbox",
+  );
+  // Baris lama tanpa kolom: marker lama tetap terbaca.
+  assert.equal(invoiceEnvironment({ description: "[SANDBOX] lama" }), "sandbox");
+  assert.equal(invoiceEnvironment({ description: "order biasa" }), "live");
+});
+
+test("marker sandbox dari input live dibersihkan; penanda sandbox dari server", () => {
+  const clean = stripSandboxMarkers({
+    description: "[SANDBOX] Order asli",
+    externalId: "SANDBOX-ORD-9",
+  });
+  assert.equal(clean.hadMarker, true);
+  assert.equal(clean.description, "Order asli");
+  assert.equal(clean.externalId, "ORD-9");
+  const tagged = sandboxTaggedFields({
+    description: "[SANDBOX] [SANDBOX] tes",
+    externalId: "SANDBOX-x",
+    fallbackSuffix: "1",
+  });
+  assert.equal(tagged.description, "[SANDBOX] tes");
+  assert.equal(tagged.externalId, "SANDBOX-x");
+});
+
+test("key kedaluwarsa ditolak", () => {
+  const access = resolveKeyAccess({
+    key_prefix: "csk_live_ab",
+    label: "Android: HP",
+    expires_at: "2020-01-01T00:00:00Z",
+  });
+  assert.equal(isKeyExpired(access, new Date("2026-12-14T00:00:00Z")), true);
+  const fresh = resolveKeyAccess({ key_prefix: "csk_live_ab", label: "Default" });
+  assert.equal(isKeyExpired(fresh), false);
+});
+
+test("admin merchant bukan owner untuk aksi sensitif", () => {
+  assert.equal(can("admin", "subscription.manage"), false);
+  assert.equal(can("admin", "backup.view"), false);
+  assert.equal(can("admin", "api_keys.manage"), false);
+  assert.equal(can("admin", "team.manage"), false);
+  assert.equal(can("owner", "subscription.manage"), true);
+  assert.equal(can("viewer", "settings.manage"), false);
+});
+
+test("ingest dan API invoice menegakkan scope di kode (bukan hanya UI)", () => {
+  const ingest = fs.readFileSync("src/routes/api/public/ingest/notification.ts", "utf8");
+  assert.match(ingest, /owner\.access\.environment !== "live"/);
+  assert.match(ingest, /keyHasScope\(owner\.access, "ingest:write"\)/);
+  const invoices = fs.readFileSync("src/routes/api/public/invoices.ts", "utf8");
+  assert.match(invoices, /keyHasScope\(owner\.access, "invoices:cancel"\)/);
+  assert.match(invoices, /keyCanAccessInvoice\(owner\.access, envRow\)/);
+  assert.doesNotMatch(invoices, /licenseKey\.startsWith\("csk_test_"\)/);
+});
+
+test("last_used_at dieksekusi dengan .then (builder Supabase lazy)", () => {
+  const merchant = fs.readFileSync("src/lib/merchant.server.ts", "utf8");
+  assert.match(merchant, /touchLastUsed/);
+  assert.match(merchant, /\.eq\("id", apiKeyId\)\s*\n\s*\.then\(/);
+});
+
+test("login Android signOut scope local", () => {
+  const appLogin = fs.readFileSync("src/lib/appLogin.server.ts", "utf8");
+  assert.doesNotMatch(appLogin, /signOut\(\)/);
+  assert.match(appLogin, /signOut\(\{ scope: "local" \}\)/);
+});

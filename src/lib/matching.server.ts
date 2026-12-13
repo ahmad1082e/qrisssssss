@@ -1,5 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { markInvoicePaid } from "@/lib/invoices.server";
+import { isSandboxInvoice } from "@/lib/api-key-scope";
+import { isMissingColumnError } from "@/lib/merchant.server";
 
 const SOURCE_HINTS: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /gopay|gojek/i, label: "GoPay" },
@@ -582,13 +584,45 @@ export async function ingestNotification(
 
   // 6. Cari kandidat invoice PENDING yang masih berlaku (nominal & merchant_id cocok)
   const nowIso = new Date().toISOString();
-  const { data: matchingInvoices, error: invQueryError } = await supabaseAdmin
-    .from("invoices")
-    .select("id, invoice_ref, amount_final, status, expires_at, description, external_id, created_at")
-    .eq("merchant_id", merchantId)
-    .eq("amount_final", amount)
-    .eq("status", "PENDING")
-    .gt("expires_at", nowIso);
+  type CandidateRow = {
+    id: string;
+    invoice_ref: string;
+    amount_final: number;
+    status: string;
+    expires_at: string;
+    description: string | null;
+    external_id: string | null;
+    created_at: string;
+    environment?: string | null;
+  };
+  const fetchCandidates = async (cols: string) =>
+    (supabaseAdmin.from("invoices") as unknown as {
+      select: (c: string) => {
+        eq: (col: string, val: string) => {
+          eq: (col: string, val: number) => {
+            eq: (col: string, val: string) => {
+              gt: (col: string, val: string) => PromiseLike<{
+                data: CandidateRow[] | null;
+                error: { code?: string; message: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+    })
+      .select(cols)
+      .eq("merchant_id", merchantId)
+      .eq("amount_final", amount)
+      .eq("status", "PENDING")
+      .gt("expires_at", nowIso);
+  let { data: matchingInvoices, error: invQueryError } = await fetchCandidates(
+    "id, invoice_ref, amount_final, status, expires_at, description, external_id, created_at, environment",
+  );
+  if (invQueryError && isMissingColumnError(invQueryError)) {
+    ({ data: matchingInvoices, error: invQueryError } = await fetchCandidates(
+      "id, invoice_ref, amount_final, status, expires_at, description, external_id, created_at",
+    ));
+  }
 
   if (invQueryError) {
     console.error(`[INGEST][${correlationId}] Database error saat query invoices:`, invQueryError);
@@ -605,8 +639,37 @@ export async function ingestNotification(
     };
   }
 
+  // Kandidat sandbox tidak ikut pencocokan live dan tidak membuat
+  // invoice live ambigu; environment dari kolom server bila ada.
+  const allCandidates = matchingInvoices ?? [];
+  const sandboxCandidates = allCandidates.filter((inv) => isSandboxInvoice(inv));
+  let resolvedMatching = allCandidates.filter((inv) => !isSandboxInvoice(inv));
+  if (resolvedMatching.length === 0 && sandboxCandidates.length > 0) {
+    const invoice = sandboxCandidates[0]!;
+    const { id: eventId, error } = await recordNotificationEvent(
+      merchantId,
+      source,
+      rawText,
+      amount,
+      "SANDBOX_PROTECTED_IGNORED",
+      invoice.id,
+    );
+    return {
+      ok: error === null,
+      saved: error === null,
+      status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
+      matched: false,
+      invoiceRef: invoice.invoice_ref,
+      amount,
+      eventId,
+      correlationId,
+      reason: error
+        ? "Gagal menyimpan mutasi ke server."
+        : "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
+    };
+  }
+
   // ── AMBIGUITY CHECK + DISAMBIGUATION VIA REFERENSI ──
-  let resolvedMatching = matchingInvoices ?? [];
   if (resolvedMatching.length > 1 && trxRef) {
     const refUpper = trxRef.toUpperCase();
     const byRef = resolvedMatching.filter(
@@ -651,33 +714,6 @@ export async function ingestNotification(
   // ── EXACT SINGLE MATCH FOUND ──
   if (resolvedMatching.length === 1 && resolvedMatching[0]) {
     const invoice = resolvedMatching[0];
-
-    // Isolasi Sandbox: Notifikasi mutasi riil perbankan tidak boleh menyelesaikan invoice sandbox
-    if (
-      invoice.description?.includes("[SANDBOX]") ||
-      invoice.external_id?.startsWith("SANDBOX")
-    ) {
-      const { id: eventId, error } = await recordNotificationEvent(
-        merchantId,
-        source,
-        rawText,
-        amount,
-        "SANDBOX_PROTECTED_IGNORED",
-        invoice.id,
-      );
-      console.log(`[INGEST][${correlationId}] Invoice sandbox (${invoice.invoice_ref}) dilindungi dari mutasi bank riil.`);
-      return {
-        ok: error === null,
-        saved: error === null,
-        status: error ? "DELIVERY_FAILED" : "NEEDS_VERIFICATION",
-        matched: false,
-        invoiceRef: invoice.invoice_ref,
-        amount,
-        eventId,
-        correlationId,
-        reason: error ? `Gagal menyimpan mutasi ke server.` : "Invoice sandbox dilindungi dari mutasi bank riil. Gunakan simulator sandbox untuk menguji.",
-      };
-    }
 
     // Cek apakah invoice ini sudah pernah diverifikasi lunas sebelumnya (mencegah double-credit)
     const { data: priorVerified, error: pvErr } = await supabaseAdmin

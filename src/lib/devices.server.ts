@@ -214,8 +214,14 @@ export async function recordDeviceHeartbeat(
 export async function checkDeviceAccess(
   merchantId: string,
   deviceId: string | undefined | null,
+  key?: { access: { deviceId: string | null; isForwarder: boolean } },
 ): Promise<"allow" | "revoked"> {
   const id = deviceId?.trim();
+  // Key yang terikat perangkat tidak bisa melewati disconnect dengan
+  // menghilangkan/mengganti device_id.
+  if (key?.access.deviceId) {
+    if (!id || id !== key.access.deviceId) return "revoked";
+  }
   if (!id) return "allow";
   try {
     const { data, error } = await devicesTable()
@@ -326,5 +332,59 @@ export async function setDeviceRevoked(
     if (isDevicesTableMissing(error)) return null;
     throw new Error(error.message);
   }
+  if (data && revoked) {
+    await revokeDeviceApiKeys(merchantId, data);
+  }
   return data;
+}
+
+/**
+ * Disconnect = cabut akses: nonaktifkan key forwarder perangkat ini
+ * (terikat device_id bila kolom ada, atau label "Android: <nama>"
+ * untuk key lama) dan buang cache resolusi. Menyambungkan lagi tidak
+ * menghidupkan key lama; HP login ulang untuk key baru.
+ */
+export async function revokeDeviceApiKeys(
+  merchantId: string,
+  device: DeviceRow,
+): Promise<number> {
+  const { invalidateLicenseKeyCache, isMissingColumnError } =
+    await import("@/lib/merchant.server");
+  let revokedCount = 0;
+  const run = async (col: string, val: string) =>
+    (supabaseAdmin.from("api_keys") as unknown as {
+      update: (r: Record<string, unknown>) => {
+        eq: (c: string, v: string) => {
+          eq: (c: string, v: string) => {
+            eq: (c: string, v: boolean) => {
+              select: (c: string) => PromiseLike<{
+                data: { id: string }[] | null;
+                error: { code?: string; message: string } | null;
+              }>;
+            };
+          };
+        };
+      };
+    })
+      .update({ is_active: false })
+      .eq("merchant_id", merchantId)
+      .eq(col, val)
+      .eq("is_active", true)
+      .select("id");
+  const byDevice = await run("device_id", device.device_id);
+  if (byDevice.error && !isMissingColumnError(byDevice.error)) {
+    console.warn("[devices] cabut key per device_id gagal:", byDevice.error.message);
+  } else {
+    revokedCount += byDevice.data?.length ?? 0;
+  }
+  if (device.device_name) {
+    const byLabel = await run("label", `Android: ${device.device_name.slice(0, 40)}`);
+    if (byLabel.error) {
+      console.warn("[devices] cabut key per label gagal:", byLabel.error.message);
+    } else {
+      revokedCount += byLabel.data?.length ?? 0;
+    }
+  }
+  invalidateLicenseKeyCache();
+  return revokedCount;
 }
