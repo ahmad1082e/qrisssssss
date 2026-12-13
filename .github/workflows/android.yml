@@ -41,13 +41,24 @@ jobs:
           set +o pipefail
           yes 2>/dev/null | sdkmanager --licenses > /dev/null 2>&1 || true
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
-
       - name: Run Android unit tests
-        run: gradle testDebugUnitTest --no-daemon --stacktrace
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Require release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name belum diset; build release dibatalkan agar tidak menghasilkan APK debug-signed."
+              missing=1
+            fi
+          done
+          exit $missing
 
       - name: Build release APK
         env:
@@ -61,7 +72,18 @@ jobs:
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/falyzx-release.jks
             export ANDROID_KEYSTORE_PATH="/tmp/falyzx-release.jks"
           fi
-          gradle assembleRelease --no-daemon --stacktrace
+          FALYZX_REQUIRE_RELEASE_SIGNING=true ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signature is not debug
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apksigner.txt
+          if grep -qi "CN=Android Debug" /tmp/apksigner.txt; then
+            echo "::error::APK release tertandatangani debug key."
+            exit 1
+          fi
+          ls -l "$APK"
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4

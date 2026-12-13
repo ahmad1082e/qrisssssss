@@ -65,10 +65,10 @@ object DeviceManager {
 
     fun getAppVersion(context: Context): String {
         return try {
-            val ver = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.3.6"
+            val ver = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "2.3.7"
             if (ver.startsWith("v")) ver else "v$ver"
         } catch (_: Exception) {
-            "v2.3.6"
+            "v2.3.7"
         }
     }
 

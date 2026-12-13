@@ -11,8 +11,8 @@ android {
         applicationId = "id.qrisku.forwarder"
         minSdk = 24
         targetSdk = 34
-        versionCode = 20
-        versionName = "2.3.6"
+        versionCode = 21
+        versionName = "2.3.7"
     }
 
     val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()
@@ -47,7 +47,25 @@ android {
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
-                println("WARNING: Release signing secrets belum diset atau file keystore tidak ditemukan. APK release ditandatangani dengan debug key.")
+                // Di CI, release tanpa signing secret wajib GAGAL,
+                // bukan diam-diam debug-signed (APK seperti itu tidak
+                // bisa dipasang sebagai update dan bisa ditandatangani
+                // siapa pun). Lokal tetap boleh untuk pengembangan.
+                val requireReleaseSigning =
+                    System.getenv("FALYZX_REQUIRE_RELEASE_SIGNING") == "true" ||
+                        System.getenv("CI") == "true"
+                val isReleaseTask = gradle.startParameter.taskNames.any {
+                    it.contains("Release")
+                }
+                if (requireReleaseSigning && isReleaseTask) {
+                    throw GradleException(
+                        "Signing secret release tidak lengkap di CI " +
+                            "(ANDROID_KEYSTORE_PATH/PASSWORD, ANDROID_KEY_ALIAS, " +
+                            "ANDROID_KEY_PASSWORD). Build release dibatalkan agar " +
+                            "tidak menghasilkan APK debug-signed."
+                    )
+                }
+                println("WARNING: Release signing secrets belum diset atau file keystore tidak ditemukan. APK release lokal ditandatangani dengan debug key.")
                 signingConfig = signingConfigs.getByName("debug")
             }
         }

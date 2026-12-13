@@ -42,6 +42,18 @@ export const RELEASE_NOTES: Array<{
   notes: string[];
 }> = [
   {
+    version: "2.3.7",
+    versionCode: 21,
+    date: "2026-12-13",
+    notes: [
+      "Tombol uji transaksi dummy dihapus agar tidak bisa menandai invoice lunas.",
+      "Status belum cocok tidak lagi tampil sebagai lunas; total hari ini hanya pembayaran lunas.",
+      "Antrean offline terikat toko pemiliknya dan tidak terkirim memakai API key toko lain.",
+      "Transaksi gagal permanen terlihat di antrean dan bisa dicoba lagi atau dihapus manual.",
+      "Keluar akun menghentikan penangkapan notifikasi; cabut perangkat melaporkan hasil server apa adanya.",
+    ],
+  },
+  {
     version: "2.3.6",
     versionCode: 20,
     date: "2026-12-13",
