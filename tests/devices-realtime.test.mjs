@@ -205,14 +205,14 @@ test("realtime terfilter merchant, dedupe, backoff, indikator; tanpa langganan l
   }
 });
 
-test("APK v2.3.6: heartbeat lengkap, sinkronisasi jujur, pilihan manual utuh", () => {
+test("APK v2.3.7: heartbeat lengkap, sinkronisasi jujur, pilihan manual utuh", () => {
   const gradle = read("android-app/app/build.gradle.kts");
-  assert.match(gradle, /versionCode = 20/);
-  assert.match(gradle, /versionName = "2\.3\.6"/);
+  assert.match(gradle, /versionCode = 21/);
+  assert.match(gradle, /versionName = "2\.3\.7"/);
   assert.match(gradle, /applicationId = "id\.qrisku\.forwarder"/);
   const appVersion = read("src/lib/appVersion.ts");
-  assert.match(appVersion, /APP_VERSION = "2\.3\.6"/);
-  assert.match(appVersion, /APP_VERSION_CODE = 20/);
+  assert.match(appVersion, /APP_VERSION = "2\.3\.7"/);
+  assert.match(appVersion, /APP_VERSION_CODE = 21/);
 
   const deviceManager = read(
     "android-app/app/src/main/java/id/qrisku/forwarder/DeviceManager.kt",

@@ -559,7 +559,7 @@ test("16. DiagnosticActivity includes all 10 telemetry fields and filter reason 
   }
 });
 
-test("17. Android UI redesign preserves dashboard telemetry, unified history formatter, DayNight parity, and DB v7 reference column + persistent dedup table", async () => {
+test("17. Android UI redesign preserves dashboard telemetry, unified history formatter, DayNight parity, and DB v8 key-bound queue + persistent dedup table", async () => {
   const { readFileSync } = await import("node:fs");
   const bottomNav = readFileSync("android-app/app/src/main/res/menu/bottom_nav_menu.xml", "utf8");
   const stringsXml = readFileSync("android-app/app/src/main/res/values/strings.xml", "utf8");
@@ -601,7 +601,9 @@ test("17. Android UI redesign preserves dashboard telemetry, unified history for
   assert.ok(mainKt.includes("TransactionUiFormatter.bindHistoryCard"));
 
   const queueKt = readFileSync("android-app/app/src/main/java/id/qrisku/forwarder/OfflineQueue.kt", "utf8");
-  assert.ok(queueKt.includes('SQLiteOpenHelper(context, "factqris_forwarder.db", null, 7)'));
+  assert.ok(queueKt.includes('SQLiteOpenHelper(context, "factqris_forwarder.db", null, 8)'));
+  assert.ok(queueKt.includes("ADD COLUMN key_hash"));
+  assert.ok(queueKt.includes("ADD COLUMN next_retry_at"));
   assert.ok(queueKt.includes("CREATE TABLE IF NOT EXISTS notification_dedup"));
   assert.ok(queueKt.includes("ALTER TABLE notification_history ADD COLUMN reference TEXT"));
 

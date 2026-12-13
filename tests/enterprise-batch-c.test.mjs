@@ -39,10 +39,10 @@ test("versi: banding semver dan status update perangkat", () => {
   assert.equal(deviceUpdateState("aneh", "2.3.6"), "unknown");
 });
 
-test("catatan rilis: v2.3.6 terbaru, urut menurun, tanpa versi karangan", () => {
-  assert.equal(RELEASE_NOTES[0].version, "2.3.6");
+test("catatan rilis: v2.3.7 terbaru, urut menurun, tanpa versi karangan", () => {
+  assert.equal(RELEASE_NOTES[0].version, "2.3.7");
   const versions = RELEASE_NOTES.map((r) => r.version);
-  assert.deepEqual(versions, ["2.3.6", "2.3.5", "2.3.4", "2.3.3", "2.3.2"]);
+  assert.deepEqual(versions, ["2.3.7", "2.3.6", "2.3.5", "2.3.4", "2.3.3", "2.3.2"]);
   for (const release of RELEASE_NOTES) assert.ok(release.notes.length > 0);
 });
 
