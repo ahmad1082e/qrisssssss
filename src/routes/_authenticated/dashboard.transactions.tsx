@@ -134,6 +134,13 @@ function TransactionsPage() {
   const [copiedRef, setCopiedRef] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [exporting, setExporting] = useState<"csv" | "xls" | null>(null);
+  // Log notifikasi: pagination + filter di server.
+  const [eventPage, setEventPage] = useState(1);
+  const [eventMatchResult, setEventMatchResult] = useState("ALL");
+  const [eventSource, setEventSource] = useState("");
+  const [eventSearch, setEventSearch] = useState("");
+  const [debouncedEventSearch, setDebouncedEventSearch] = useState("");
+  const [debouncedEventSource, setDebouncedEventSource] = useState("");
 
   // Pagination server-side: halaman dan ukuran dikirim ke server.
   const [page, setPage] = useState(1);
@@ -143,6 +150,15 @@ function TransactionsPage() {
     const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
     return () => clearTimeout(t);
   }, [searchQuery]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedEventSearch(eventSearch.trim());
+      setDebouncedEventSource(eventSource.trim());
+      setEventPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [eventSearch, eventSource]);
 
   const filterInput = {
     ...(debouncedSearch ? { search: debouncedSearch } : {}),
@@ -169,10 +185,18 @@ function TransactionsPage() {
     enabled: Boolean(selectedInvoice),
   });
 
+  const eventFilterInput = {
+    page: eventPage,
+    pageSize: 20,
+    ...(eventMatchResult !== "ALL" ? { matchResult: eventMatchResult } : {}),
+    ...(debouncedEventSource ? { source: debouncedEventSource } : {}),
+    ...(debouncedEventSearch ? { search: debouncedEventSearch } : {}),
+  };
   const events = useQuery({
-    queryKey: ["notification-events"],
-    queryFn: () => fetchEvents({}),
+    queryKey: ["notification-events", eventFilterInput],
+    queryFn: () => fetchEvents({ data: eventFilterInput }),
     refetchInterval: 30_000,
+    placeholderData: (prev) => prev,
   });
 
   // Supabase Realtime
@@ -397,7 +421,7 @@ function TransactionsPage() {
             )}
           >
             <Clock className="size-4" />
-            <span>Log notifikasi ({events.data?.length ?? 0})</span>
+            <span>Log notifikasi ({events.data?.total ?? 0})</span>
           </button>
         </div>
       </div>
@@ -795,7 +819,8 @@ function TransactionsPage() {
                 Log Mutasi Masuk dari Forwarder
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Pencatatan mentah sinyal notifikasi masuk dari aplikasi mobile dan perbankan.
+                Sinyal notifikasi masuk dari aplikasi mobile dan perbankan. Isi notifikasi
+                disamarkan: nomor panjang dan kode OTP tidak ditampilkan utuh.
               </CardDescription>
             </div>
             <Button
@@ -809,6 +834,52 @@ function TransactionsPage() {
               <span>Bersihkan Notifikasi Tes</span>
             </Button>
           </CardHeader>
+          <div className="flex flex-col gap-2 border-b border-border p-4 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+              <Input
+                value={eventSearch}
+                onChange={(e) => setEventSearch(e.target.value)}
+                placeholder="Cari isi, sumber, atau hasil..."
+                aria-label="Cari log notifikasi"
+                className="pl-9 h-8.5 text-xs bg-muted/60 border-border"
+              />
+            </div>
+            <Input
+              value={eventSource}
+              onChange={(e) => setEventSource(e.target.value)}
+              placeholder="Sumber aplikasi, mis. DANA"
+              aria-label="Filter sumber notifikasi"
+              className="h-8.5 w-full max-w-52 text-xs bg-muted/60 border-border"
+            />
+            <select
+              value={eventMatchResult}
+              onChange={(e) => {
+                setEventMatchResult(e.target.value);
+                setEventPage(1);
+              }}
+              aria-label="Filter hasil pencocokan"
+              className="h-8.5 rounded-md border border-border bg-muted/60 px-2 text-xs text-foreground"
+            >
+              <option value="ALL">Semua hasil</option>
+              <option value="VERIFIED">Terverifikasi (VERIFIED)</option>
+              <option value="MATCHED">Cocok (MATCHED)</option>
+              <option value="UNMATCHED">Tidak cocok (UNMATCHED)</option>
+              <option value="NEEDS_REVIEW">Perlu ditinjau (NEEDS_REVIEW)</option>
+              <option value="NEEDS_VERIFICATION">Perlu verifikasi (NEEDS_VERIFICATION)</option>
+              <option value="NO_AMOUNT">Nominal tidak terbaca (NO_AMOUNT)</option>
+              <option value="ALREADY_PAID">Sudah lunas (ALREADY_PAID)</option>
+              <option value="DUPLICATE_CANDIDATE">Kandidat dobel (DUPLICATE_CANDIDATE)</option>
+              <option value="SECURITY_IGNORED">Diabaikan keamanan (SECURITY_IGNORED)</option>
+              <option value="FAILED_TX_IGNORED">Transaksi gagal diabaikan</option>
+              <option value="OUTGOING_IGNORED">Keluar diabaikan</option>
+              <option value="PROMO_IGNORED">Promo diabaikan</option>
+              <option value="NON_PAYMENT_IGNORED">Bukan pembayaran diabaikan</option>
+            </select>
+            <span className="text-xs text-muted-foreground">
+              {events.data ? `${events.data.total.toLocaleString("id-ID")} catatan` : ""}
+            </span>
+          </div>
           <CardContent className="p-0">
             {events.isPending ? (
               <div className="p-4 space-y-2" role="status" aria-label="Memuat log notifikasi">
@@ -827,14 +898,16 @@ function TransactionsPage() {
                   Coba lagi
                 </Button>
               </div>
-            ) : (events.data ?? []).length === 0 ? (
+            ) : (events.data?.items ?? []).length === 0 ? (
               <div className="p-8 text-center text-xs text-muted-foreground">
-                Belum ada notifikasi masuk. Notifikasi dari HP forwarder akan muncul di sini.
+                {eventSearch || eventSource || eventMatchResult !== "ALL"
+                  ? "Tidak ada catatan yang cocok dengan filter kamu."
+                  : "Belum ada notifikasi masuk. Notifikasi dari HP forwarder akan muncul di sini."}
               </div>
             ) : (
-              <div className="divide-y divide-border  max-h-[600px] overflow-y-auto">
-                {(events.data ?? []).map((ev) => {
-                  const isMatched = ev.matchResult === "MATCHED";
+              <div className="divide-y divide-border">
+                {(events.data?.items ?? []).map((ev) => {
+                  const isMatched = ev.matchResult === "MATCHED" || ev.matchResult === "VERIFIED";
                   return (
                     <div
                       key={ev.id}
@@ -858,7 +931,7 @@ function TransactionsPage() {
                           </span>
                         </div>
                         <p className="text-muted-foreground  font-mono text-[11px] break-all">
-                          {ev.rawText}
+                          {ev.maskedText}
                         </p>
                       </div>
 
@@ -880,6 +953,34 @@ function TransactionsPage() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {events.data && events.data.totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-4 text-xs">
+                <span className="text-muted-foreground">
+                  Halaman {events.data.page} dari {events.data.totalPages} ·{" "}
+                  {events.data.total.toLocaleString("id-ID")} catatan
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    disabled={eventPage <= 1}
+                    onClick={() => setEventPage((prev) => Math.max(1, prev - 1))}
+                  >
+                    <ChevronLeft className="size-3.5" /> Sebelumnya
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    disabled={eventPage >= events.data.totalPages}
+                    onClick={() => setEventPage((prev) => prev + 1)}
+                  >
+                    Berikutnya <ChevronRight className="size-3.5" />
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
@@ -1063,7 +1164,7 @@ function TransactionsPage() {
                                 · hasil pencocokan: {n.matchResult}
                               </p>
                               <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
-                                {n.rawText}
+                                {n.maskedText}
                               </p>
                             </li>
                           ))}

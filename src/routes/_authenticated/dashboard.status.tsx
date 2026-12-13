@@ -164,6 +164,27 @@ function getStatusBadge(status: ServiceStatus) {
           Pemeliharaan
         </Badge>
       );
+    case "ERROR":
+      return (
+        <Badge
+          variant="outline"
+          className="bg-destructive/10 text-destructive border-destructive/30 text-[11px] gap-1 font-medium"
+        >
+          <XCircle className="size-3" />
+          Pengecekan gagal
+        </Badge>
+      );
+    case "UNKNOWN":
+    default:
+      return (
+        <Badge
+          variant="outline"
+          className="bg-muted text-muted-foreground border-border text-[11px] gap-1 font-medium"
+        >
+          <Clock className="size-3" />
+          Belum dicek
+        </Badge>
+      );
   }
 }
 
@@ -368,7 +389,7 @@ function DashboardStatusPage() {
   const scheduledMaintenances = statusData?.scheduledMaintenances ?? [];
   const resolvedIncidents = statusData?.resolvedIncidents ?? [];
   const services = statusData?.services ?? [];
-  const overallStatus = statusData?.overallStatus ?? "OPERATIONAL";
+  const overallStatus = statusData?.overallStatus ?? "UNKNOWN";
 
   if (isLoading && !statusData) {
     return (
@@ -386,7 +407,10 @@ function DashboardStatusPage() {
 
   if (isError && !statusData) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+      <div
+        className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center"
+        role="alert"
+      >
         <p className="text-sm font-semibold">Status sistem gagal dimuat</p>
         <p className="mt-1 text-xs text-muted-foreground">
           {error instanceof Error ? error.message : "Coba lagi sebentar lagi."}
@@ -458,7 +482,7 @@ function DashboardStatusPage() {
           </div>
           <div className="mt-2 flex items-center gap-2">{getStatusBadge(overallStatus)}</div>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {statusData?.statusHeadline ?? "Semua sistem normal"}
+            {statusData?.statusHeadline ?? "Hasil pengecekan belum tersedia"}
           </p>
         </Card>
 
@@ -472,7 +496,9 @@ function DashboardStatusPage() {
               ? "Tidak diukur"
               : `${statusData.systemMetrics.averageLatencyMs} ms`}
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Dari komponen yang benar-benar diukur</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Dari komponen yang benar-benar diukur
+          </p>
         </Card>
 
         <Card className="p-4 bg-card  border-border  shadow-xs">
@@ -492,13 +518,17 @@ function DashboardStatusPage() {
 
         <Card className="p-4 bg-card  border-border  shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Pemeliharaan Terjadwal</span>
+            <span className="text-xs font-medium text-muted-foreground">
+              Pemeliharaan Terjadwal
+            </span>
             <Wrench className="size-4 text-primary-strong" />
           </div>
           <div className="mt-2 text-2xl font-bold tracking-tight text-foreground nums">
             {scheduledMaintenances.length}
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground">Rencana perbaikan & optimasi database</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Rencana perbaikan & optimasi database
+          </p>
         </Card>
       </div>
 
@@ -542,9 +572,8 @@ function DashboardStatusPage() {
                             : `(${service.responseLatencyMs}ms)`}
                         </span>
                       </div>
-                      <p className="text-xs text-muted-foreground  mt-0.5">
-                        {service.description}
-                      </p>
+                      <p className="text-xs text-muted-foreground  mt-0.5">{service.description}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{service.checkNote}</p>
                     </div>
                   </div>
 
@@ -555,6 +584,49 @@ function DashboardStatusPage() {
               );
             })}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Kesehatan antrean webhook keluar */}
+      <Card className="bg-card border-border shadow-xs">
+        <CardHeader className="p-4 sm:p-5 border-b border-border">
+          <CardTitle className="text-base font-semibold">Antrean webhook keluar</CardTitle>
+          <CardDescription className="text-xs text-muted-foreground">
+            Pengiriman callback yang menunggu kirim ulang di server.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-5 text-xs">
+          {statusData?.outbox.available ? (
+            <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div>
+                <dt className="text-muted-foreground">Menunggu kirim ulang</dt>
+                <dd className="nums mt-1 text-lg font-bold">{statusData.outbox.pending}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Sedang diproses</dt>
+                <dd className="nums mt-1 text-lg font-bold">{statusData.outbox.processing}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Gagal, akan dicoba lagi</dt>
+                <dd className="nums mt-1 text-lg font-bold">{statusData.outbox.failed}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Berhenti setelah percobaan habis</dt>
+                <dd className="nums mt-1 text-lg font-bold">{statusData.outbox.dead}</dd>
+              </div>
+              {statusData.outbox.oldestPendingAt && (
+                <p className="nums col-span-2 text-muted-foreground lg:col-span-4">
+                  Antrean tertua menunggu sejak {formatDateTime(statusData.outbox.oldestPendingAt)}.
+                </p>
+              )}
+            </dl>
+          ) : (
+            <p className="text-muted-foreground">
+              {statusData && !statusData.outbox.available
+                ? statusData.outbox.note
+                : "Kesehatan antrean webhook belum diukur."}
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -888,10 +960,8 @@ function DashboardStatusPage() {
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Layanan:{" "}
-                        <strong className="text-foreground ">
-                          {incident.serviceName}
-                        </strong>{" "}
-                        • Dimulai: {formatDateTime(incident.createdAt)}
+                        <strong className="text-foreground ">{incident.serviceName}</strong> •
+                        Dimulai: {formatDateTime(incident.createdAt)}
                       </p>
                     </div>
 
@@ -1041,9 +1111,7 @@ function DashboardStatusPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm text-foreground ">
-                        {maint.title}
-                      </span>
+                      <span className="font-semibold text-sm text-foreground ">{maint.title}</span>
                       <Badge variant="outline" className="text-[10px]">
                         {maint.serviceName}
                       </Badge>
@@ -1096,9 +1164,7 @@ function DashboardStatusPage() {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-xs text-foreground ">
-                        {inc.title}
-                      </span>
+                      <span className="font-semibold text-xs text-foreground ">{inc.title}</span>
                       <Badge variant="outline" className="text-[10px]">
                         {inc.serviceName}
                       </Badge>

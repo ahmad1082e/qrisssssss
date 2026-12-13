@@ -50,7 +50,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { askSalesReport, getSalesReportOverview } from "@/lib/dashboard.functions";
-import { formatDateTime, formatIDR } from "@/lib/format";
+import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/intelligence")({
@@ -182,9 +182,7 @@ function SalesReportPage() {
             <Badge
               variant="outline"
               className="border-success/30 text-success  bg-success/5 font-semibold text-[11px] px-2 py-0.5"
-            >
-              
-            </Badge>
+            ></Badge>
           </div>
           <p className="text-xs md:text-sm text-muted-foreground ">
             Ringkasan penjualan toko kamu dari transaksi QRIS yang masuk.
@@ -198,10 +196,8 @@ function SalesReportPage() {
               <div className="size-2 rounded-full bg-success animate-pulse" />
               <span>
                 Kuota tanya:{" "}
-                <strong className="text-foreground  font-semibold">
-                  {quota.remaining}
-                </strong>
-                /{quota.limit} tersisa
+                <strong className="text-foreground  font-semibold">{quota.remaining}</strong>/
+                {quota.limit} tersisa
               </span>
             </div>
           )}
@@ -220,7 +216,10 @@ function SalesReportPage() {
       </div>
 
       {isError && !overview && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
+        <div
+          className="rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center"
+          role="alert"
+        >
           <p className="text-sm font-semibold">Laporan penjualan gagal dimuat</p>
           <p className="mt-1 text-xs text-muted-foreground">
             {error instanceof Error ? error.message : "Coba lagi sebentar lagi."}
@@ -281,8 +280,6 @@ function SalesReportPage() {
 
       {/* AI Business Executive Summary Hero */}
       <Card className="border border-border  shadow-xs bg-card text-foreground overflow-hidden relative">
-        
-
         <CardContent className="p-5 md:p-6 relative z-10 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div className="flex items-center gap-2">
@@ -311,7 +308,9 @@ function SalesReportPage() {
           {/* Quick Metric Snapshot Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2">
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <div className="text-[11px] font-medium text-muted-foreground mb-1">Omset Terverifikasi</div>
+              <div className="text-[11px] font-medium text-muted-foreground mb-1">
+                Omset Terverifikasi
+              </div>
               <div className="text-base md:text-lg font-bold text-foreground tracking-tight nums">
                 {isLoading ? (
                   <Skeleton className="h-6 w-24 bg-muted" />
@@ -330,12 +329,16 @@ function SalesReportPage() {
                     {metrics?.revenueDeltaPct}%
                   </span>
                 )}
-                <span className="text-muted-foreground truncate">vs {overview?.comparisonLabel}</span>
+                <span className="text-muted-foreground truncate">
+                  vs {overview?.comparisonLabel}
+                </span>
               </div>
             </div>
 
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <div className="text-[11px] font-medium text-muted-foreground mb-1">Rasio Keberhasilan</div>
+              <div className="text-[11px] font-medium text-muted-foreground mb-1">
+                Rasio Keberhasilan
+              </div>
               <div className="text-base md:text-lg font-bold text-foreground tracking-tight nums">
                 {isLoading ? (
                   <Skeleton className="h-6 w-16 bg-muted" />
@@ -349,7 +352,9 @@ function SalesReportPage() {
             </div>
 
             <div className="p-3 rounded-lg bg-muted border border-border">
-              <div className="text-[11px] font-medium text-muted-foreground mb-1">Jam Transaksi Aktif</div>
+              <div className="text-[11px] font-medium text-muted-foreground mb-1">
+                Jam Transaksi Aktif
+              </div>
               <div className="text-sm md:text-base font-bold text-foreground tracking-tight nums">
                 {isLoading ? (
                   <Skeleton className="h-6 w-24 bg-muted" />
@@ -357,7 +362,9 @@ function SalesReportPage() {
                   (overview?.transactionPatternAnalysis.peakHourWindow ?? "19.00–21.00 WIB")
                 )}
               </div>
-              <div className="text-[11px] text-muted-foreground mt-1">Konsentrasi transaksi tertinggi</div>
+              <div className="text-[11px] text-muted-foreground mt-1">
+                Konsentrasi transaksi tertinggi
+              </div>
             </div>
 
             <div className="p-3 rounded-lg bg-muted border border-border">
@@ -434,16 +441,6 @@ function SalesReportPage() {
                     data={overview?.revenueTrendAnalysis.trendPoints ?? []}
                     margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                   >
-                    <defs>
-                      <linearGradient id="colorCurrent" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#007BFF" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#007BFF" stopOpacity={0} />
-                      </linearGradient>
-                      <linearGradient id="colorPrev" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--muted-foreground)" stopOpacity={0.2} />
-                        <stop offset="95%" stopColor="var(--muted-foreground)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
@@ -498,8 +495,8 @@ function SalesReportPage() {
                       stroke="var(--muted-foreground)"
                       strokeWidth={1.5}
                       strokeDasharray="4 4"
-                      fillOpacity={1}
-                      fill="url(#colorPrev)"
+                      fillOpacity={0.08}
+                      fill="var(--muted-foreground)"
                       name="Periode Sebelumnya"
                     />
                     <Area
@@ -507,8 +504,8 @@ function SalesReportPage() {
                       dataKey="current"
                       stroke="#007BFF"
                       strokeWidth={2}
-                      fillOpacity={1}
-                      fill="url(#colorCurrent)"
+                      fillOpacity={0.12}
+                      fill="#007BFF"
                       name="Periode Saat Ini"
                     />
                   </AreaChart>
@@ -522,8 +519,8 @@ function SalesReportPage() {
                   <span className="size-2.5 rounded-full bg-success" /> Periode Ini
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-full bg-muted border border-border " />{" "}
-                  Periode Lalu
+                  <span className="size-2.5 rounded-full bg-muted border border-border " /> Periode
+                  Lalu
                 </span>
               </div>
               <span>
@@ -668,6 +665,129 @@ function SalesReportPage() {
             </div>
           </CardContent>
         </Card>
+
+        {overview?.dataQuality.notice && (
+          <p
+            role="note"
+            className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-foreground"
+          >
+            {overview.dataQuality.notice}
+          </p>
+        )}
+
+        {/* Distribusi status, sumber, dan performa sistem dari probe asli */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card className="border border-border shadow-xs">
+            <CardHeader className="pb-3 border-b border-border">
+              <CardTitle className="text-base font-semibold">Distribusi status</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Tagihan yang dibuat pada periode ini.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 text-xs">
+              {(overview?.statusDistribution.length ?? 0) === 0 ? (
+                <p className="text-muted-foreground">Belum ada tagihan pada periode ini.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {overview?.statusDistribution.map((row) => (
+                    <li key={row.status} className="flex items-center justify-between gap-3">
+                      <span>{statusLabel(row.status)}</span>
+                      <span className="nums font-semibold">
+                        {row.count.toLocaleString("id-ID")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 text-[11px] text-muted-foreground">
+                Keberhasilan pembayaran:{" "}
+                <span className="nums font-medium text-foreground">
+                  {metrics?.successRate ?? 0}%
+                </span>{" "}
+                pada periode ini, {metrics?.previousSuccessRate ?? 0}% pada periode sebelumnya.
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="border border-border shadow-xs">
+            <CardHeader className="pb-3 border-b border-border">
+              <CardTitle className="text-base font-semibold">Sumber teraktif</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Kanal pembayaran lunas dan aplikasi asal notifikasi.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 text-xs">
+              {(overview?.topChannels.length ?? 0) === 0 &&
+              (overview?.notificationSources.length ?? 0) === 0 ? (
+                <p className="text-muted-foreground">
+                  {overview?.dataQuality.source === "rpc"
+                    ? "Belum ada pembayaran lunas atau notifikasi masuk pada periode ini."
+                    : "Sumber notifikasi belum terukur. Jalankan migration analitik terbaru di Supabase supaya dihitung di database."}
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {overview?.topChannels.slice(0, 3).map((row) => (
+                    <li
+                      key={`ch-${row.channel}`}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <span className="min-w-0 truncate">{row.channel}</span>
+                      <span className="nums shrink-0 font-semibold">
+                        {row.count.toLocaleString("id-ID")}x lunas
+                      </span>
+                    </li>
+                  ))}
+                  {overview?.notificationSources.slice(0, 3).map((row) => (
+                    <li
+                      key={`src-${row.source}`}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <span className="min-w-0 truncate">{row.source}</span>
+                      <span className="nums shrink-0 font-semibold">
+                        {row.count.toLocaleString("id-ID")} notifikasi ·{" "}
+                        {row.matched.toLocaleString("id-ID")} cocok
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+          <Card className="border border-border shadow-xs">
+            <CardHeader className="pb-3 border-b border-border">
+              <CardTitle className="text-base font-semibold">Performa sistem</CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Dari pengecekan berkala yang tercatat di server.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 text-xs">
+              {overview?.systemPerformance ? (
+                <div className="space-y-2">
+                  <p>
+                    <span className="nums font-semibold">
+                      {overview.systemPerformance.respondingPercent.toLocaleString("id-ID")}%
+                    </span>{" "}
+                    dari {overview.systemPerformance.checks.toLocaleString("id-ID")} pengecekan,
+                    semua komponen yang diukur merespons.
+                  </p>
+                  <p className="text-muted-foreground">
+                    Tercatat sejak {formatDateTime(overview.systemPerformance.since)}, terakhir{" "}
+                    {formatDateTime(overview.systemPerformance.until)}.
+                  </p>
+                  {overview.systemPerformance.recentProblems.length > 0 && (
+                    <p className="text-muted-foreground">
+                      Pengecekan bermasalah terakhir:{" "}
+                      {formatDateTime(overview.systemPerformance.recentProblems[0]!.ts)}.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-muted-foreground">
+                  Belum ada data riwayat pengecekan, jadi performa sistem belum diukur di sini.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
         {/* 3. Anomaly Detection */}
         <Card className="border border-border  shadow-xs">

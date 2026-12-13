@@ -31,6 +31,8 @@ const STATUS_LABEL: Record<ServiceStatus, string> = {
   PARTIAL_OUTAGE: "Sebagian tidak merespons",
   MAJOR_OUTAGE: "Tidak merespons",
   MAINTENANCE: "Sedang diperbaiki",
+  UNKNOWN: "Belum dicek",
+  ERROR: "Pengecekan gagal",
 };
 
 function PublicStatusPage() {
@@ -59,7 +61,9 @@ function PublicStatusPage() {
               <FalyzxBrand iconSize={28} showBadge={false} />
             </Link>
             <span className="hidden text-border sm:inline">/</span>
-            <span className="hidden whitespace-nowrap text-sm text-muted-foreground sm:inline">Status layanan</span>
+            <span className="hidden whitespace-nowrap text-sm text-muted-foreground sm:inline">
+              Status layanan
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -70,7 +74,9 @@ function PublicStatusPage() {
               disabled={isRefetching || isLoading}
               className="h-9 rounded-md text-sm"
             >
-              <RefreshCw className={cn("size-3.5", (isRefetching || isLoading) && "animate-spin")} />
+              <RefreshCw
+                className={cn("size-3.5", (isRefetching || isLoading) && "animate-spin")}
+              />
               <span className="hidden sm:inline">Perbarui</span>
             </Button>
             <Button
@@ -95,12 +101,20 @@ function PublicStatusPage() {
         </p>
 
         {isError && !statusData ? (
-          <div role="alert" className="mt-6 rounded-lg border border-destructive/40 bg-destructive/5 p-4">
+          <div
+            role="alert"
+            className="mt-6 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
+          >
             <p className="text-sm font-semibold text-destructive">Hasil pengecekan gagal dimuat.</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Periksa koneksi kamu, lalu coba lagi. Halaman ini juga mencoba lagi tiap 30 detik.
             </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} className="mt-3 h-9 rounded-md text-sm">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => refetch()}
+              className="mt-3 h-9 rounded-md text-sm"
+            >
               Coba lagi
             </Button>
           </div>
@@ -130,7 +144,11 @@ function PublicStatusPage() {
             <div>
               <dt className="text-muted-foreground">Rata-rata waktu respon yang diukur</dt>
               <dd className="nums mt-1 font-medium">
-                {isLoading ? "-" : averageLatencyMs === null ? "Tidak diukur" : `${averageLatencyMs} ms`}
+                {isLoading
+                  ? "-"
+                  : averageLatencyMs === null
+                    ? "Tidak diukur"
+                    : `${averageLatencyMs} ms`}
               </dd>
             </div>
             <div>
@@ -149,53 +167,90 @@ function PublicStatusPage() {
           </p>
 
           <ul className="mt-4 divide-y divide-border border-y border-border">
-            {isLoading
-              ? Array.from({ length: 7 }).map((_, idx) => (
-                  <li key={idx} className="py-4">
-                    <Skeleton className="h-5 w-48" />
-                    <Skeleton className="mt-2 h-4 w-72" />
-                  </li>
-                ))
-              : (statusData?.services.length ?? 0) === 0 ? (
-                  <li className="py-4 text-sm text-muted-foreground">
-                    {isError
-                      ? "Daftar komponen belum bisa dimuat."
-                      : "Belum ada komponen yang dicek."}
-                  </li>
-                )
-              : (statusData?.services ?? []).map((service) => (
-                  <li
-                    key={service.id}
-                    className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">{service.name}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
-                    </div>
-                    <div className="shrink-0 text-sm sm:text-right">
-                      <p
-                        className={cn(
-                          "font-medium",
-                          service.status === "OPERATIONAL"
-                            ? "text-success"
-                            : service.status === "MAINTENANCE"
-                              ? "text-primary-strong"
-                              : service.status === "MAJOR_OUTAGE"
-                                ? "text-destructive"
+            {isLoading ? (
+              Array.from({ length: 7 }).map((_, idx) => (
+                <li key={idx} className="py-4">
+                  <Skeleton className="h-5 w-48" />
+                  <Skeleton className="mt-2 h-4 w-72" />
+                </li>
+              ))
+            ) : (statusData?.services.length ?? 0) === 0 ? (
+              <li className="py-4 text-sm text-muted-foreground">
+                {isError ? "Daftar komponen belum bisa dimuat." : "Belum ada komponen yang dicek."}
+              </li>
+            ) : (
+              (statusData?.services ?? []).map((service) => (
+                <li
+                  key={service.id}
+                  className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-semibold">{service.name}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{service.checkNote}</p>
+                  </div>
+                  <div className="shrink-0 text-sm sm:text-right">
+                    <p
+                      className={cn(
+                        "font-medium",
+                        service.status === "OPERATIONAL"
+                          ? "text-success"
+                          : service.status === "MAINTENANCE"
+                            ? "text-primary-strong"
+                            : service.status === "MAJOR_OUTAGE" || service.status === "ERROR"
+                              ? "text-destructive"
+                              : service.status === "UNKNOWN"
+                                ? "text-muted-foreground"
                                 : "text-warning",
-                        )}
-                      >
-                        {STATUS_LABEL[service.status]}
-                      </p>
-                      <p className="nums mt-1 text-muted-foreground">
-                        {service.responseLatencyMs === null
-                          ? "Waktu respon tidak diukur"
-                          : `${service.responseLatencyMs} ms`}
-                      </p>
-                    </div>
-                  </li>
-                ))}
+                      )}
+                    >
+                      {STATUS_LABEL[service.status]}
+                    </p>
+                    <p className="nums mt-1 text-muted-foreground">
+                      {service.responseLatencyMs === null
+                        ? "Waktu respon tidak diukur"
+                        : `${service.responseLatencyMs} ms`}
+                    </p>
+                  </div>
+                </li>
+              ))
+            )}
           </ul>
+        </section>
+
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold">Antrean webhook</h2>
+          {statusData?.outbox.available ? (
+            <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-4">
+              <div>
+                <dt className="text-muted-foreground">Menunggu kirim ulang</dt>
+                <dd className="nums mt-1 font-medium">{statusData.outbox.pending}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Sedang diproses</dt>
+                <dd className="nums mt-1 font-medium">{statusData.outbox.processing}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Gagal, akan dicoba lagi</dt>
+                <dd className="nums mt-1 font-medium">{statusData.outbox.failed}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Berhenti setelah percobaan habis</dt>
+                <dd className="nums mt-1 font-medium">{statusData.outbox.dead}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">
+              {statusData && !statusData.outbox.available
+                ? statusData.outbox.note
+                : "Kesehatan antrean webhook belum diukur."}
+            </p>
+          )}
+          {statusData?.outbox.available && statusData.outbox.oldestPendingAt && (
+            <p className="nums mt-3 text-sm text-muted-foreground">
+              Antrean tertua menunggu sejak {formatDateTime(statusData.outbox.oldestPendingAt)}.
+            </p>
+          )}
         </section>
 
         <section className="mt-10">
@@ -216,10 +271,7 @@ function PublicStatusPage() {
               </p>
               <ul className="mt-4 divide-y divide-border border-y border-border">
                 {statusData.history.perService.map((svc) => (
-                  <li
-                    key={svc.id}
-                    className="flex items-center justify-between gap-4 py-3 text-sm"
-                  >
+                  <li key={svc.id} className="flex items-center justify-between gap-4 py-3 text-sm">
                     <span className="font-medium">
                       {statusData.services.find((s) => s.id === svc.id)?.name ?? svc.id}
                     </span>

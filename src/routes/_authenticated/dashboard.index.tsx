@@ -323,7 +323,18 @@ function DashboardOverview() {
     );
   }
 
-  const { merchant, apiKey, stats, charts, invoices, periodLabel } = analyticsQuery.data;
+  const {
+    merchant,
+    apiKey,
+    stats,
+    charts,
+    invoices,
+    periodLabel,
+    dataQuality,
+    statusDistribution,
+    topChannels,
+    notificationSources,
+  } = analyticsQuery.data;
   const recent = invoices.slice(0, 8);
   // Angka hari ini berasal dari query terpisah (todayQuery), bukan dari
   // daftar tagihan periode terpilih di atas.
@@ -1006,6 +1017,15 @@ function DashboardOverview() {
         </dl>
       </section>
 
+      {dataQuality.notice && (
+        <p
+          role="note"
+          className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-foreground"
+        >
+          {dataQuality.notice}
+        </p>
+      )}
+
       {/* Main Analytics Charts: Revenue Trend & Peak Hours */}
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Chart 1: Verified Revenue Trend (2 Cols) */}
@@ -1234,6 +1254,92 @@ function DashboardOverview() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Distribusi status, kanal, dan sumber notifikasi periode ini */}
+      <section className="grid gap-6 lg:grid-cols-3">
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-sm font-semibold">Distribusi status</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
+              Tagihan yang dibuat pada periode {periodLabel.toLowerCase()}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-4 text-xs">
+            {statusDistribution.length === 0 ? (
+              <p className="text-muted-foreground">Belum ada tagihan pada periode ini.</p>
+            ) : (
+              <ul className="space-y-2">
+                {statusDistribution.map((row) => (
+                  <li key={row.status} className="flex items-center justify-between gap-3">
+                    <span>{statusLabel(row.status)}</span>
+                    <span className="nums font-semibold">{row.count.toLocaleString("id-ID")}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-[11px] text-muted-foreground">
+              Keberhasilan pembayaran:{" "}
+              <span className="nums font-medium text-foreground">{stats.successRate}%</span> (
+              {stats.paidCount.toLocaleString("id-ID")} lunas dari{" "}
+              {stats.totalTransactions.toLocaleString("id-ID")} tagihan).
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-sm font-semibold">Kanal pembayaran teraktif</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
+              Dari pembayaran lunas pada periode ini.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-4 text-xs">
+            {topChannels.length === 0 ? (
+              <p className="text-muted-foreground">Belum ada pembayaran lunas pada periode ini.</p>
+            ) : (
+              <ul className="space-y-2">
+                {topChannels.slice(0, 5).map((row) => (
+                  <li key={row.channel} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate">{row.channel}</span>
+                    <span className="nums shrink-0 font-semibold">
+                      {row.count.toLocaleString("id-ID")}x
+                      {row.revenue > 0 ? ` · ${formatIDR(row.revenue)}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+        <Card className="border-border bg-card shadow-xs">
+          <CardHeader className="pb-3 border-b border-border">
+            <CardTitle className="text-sm font-semibold">Sumber notifikasi teraktif</CardTitle>
+            <CardDescription className="text-xs text-muted-foreground">
+              Aplikasi asal notifikasi yang masuk pada periode ini.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-4 text-xs">
+            {notificationSources.length === 0 ? (
+              <p className="text-muted-foreground">
+                {dataQuality.source === "rpc"
+                  ? "Belum ada notifikasi masuk pada periode ini."
+                  : "Belum terukur. Jalankan migration analitik terbaru di Supabase supaya sumber notifikasi dihitung di database."}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {notificationSources.slice(0, 5).map((row) => (
+                  <li key={row.source} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate">{row.source}</span>
+                    <span className="nums shrink-0 font-semibold">
+                      {row.count.toLocaleString("id-ID")} masuk ·{" "}
+                      {row.matched.toLocaleString("id-ID")} cocok
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </section>
 
       {/* Top Performing Merchant & Gateway Connectivity */}
       <div className="grid gap-6 lg:grid-cols-2">
