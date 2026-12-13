@@ -2,10 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { writeAuditLog } from "@/lib/audit.server";
-import {
-  ensureMerchant,
-  type FullMerchant,
-} from "@/lib/merchant.server";
+import { ensureMerchant, type FullMerchant } from "@/lib/merchant.server";
 import {
   can,
   decideEffectiveMerchant,
@@ -59,9 +56,7 @@ export type MerchantAccess = {
 
 export function requirePermission(role: EffectiveRole, permission: Permission): void {
   if (!can(role, permission)) {
-    throw new Error(
-      "Akses ditolak: role kamu di toko ini tidak boleh melakukan tindakan itu.",
-    );
+    throw new Error("Akses ditolak: role kamu di toko ini tidak boleh melakukan tindakan itu.");
   }
 }
 
@@ -332,10 +327,7 @@ export async function acceptInvite(input: {
   return { merchantId: row.merchant_id, storeName: merchant.store_name, role: row.role };
 }
 
-async function getMemberInMerchant(
-  merchantId: string,
-  memberId: string,
-): Promise<MemberRow> {
+async function getMemberInMerchant(merchantId: string, memberId: string): Promise<MemberRow> {
   const { data, error } = await members()
     .select(MEMBER_COLUMNS)
     .eq("id", memberId)

@@ -15,14 +15,12 @@ export type { DeviceListItem };
  */
 export const listDevices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(
-    async ({ context }): Promise<{ available: boolean; devices: DeviceListItem[] }> => {
-      const { resolveEffectiveMerchant } = await import("@/lib/team.server");
-      const { listDevicesForMerchant } = await import("@/lib/devices.server");
-      const { merchant } = await resolveEffectiveMerchant(context.userId);
-      return listDevicesForMerchant(merchant.id);
-    },
-  );
+  .handler(async ({ context }): Promise<{ available: boolean; devices: DeviceListItem[] }> => {
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { listDevicesForMerchant } = await import("@/lib/devices.server");
+    const { merchant } = await resolveEffectiveMerchant(context.userId);
+    return listDevicesForMerchant(merchant.id);
+  });
 
 const deviceActionInput = (input: { deviceId: string }) =>
   z.object({ deviceId: z.string().uuid() }).parse(input);
@@ -71,9 +69,7 @@ export const restoreDevice = createServerFn({ method: "POST" })
     const merchant = access.merchant;
     // Menyambungkan lagi perangkat yang diputuskan = penambahan kembali,
     // jadi batas paket berlaku. Perangkat aktif lain tidak dimatikan.
-    const { getSubscriptionState, countActiveDevices } = await import(
-      "@/lib/subscription.server"
-    );
+    const { getSubscriptionState, countActiveDevices } = await import("@/lib/subscription.server");
     const { decideDeviceAddition } = await import("@/lib/subscription-shared");
     const [subState, activeCount] = await Promise.all([
       getSubscriptionState(merchant.id),

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, Mail, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
@@ -47,8 +47,8 @@ export const Route = createFileRoute("/_authenticated/dashboard/team")({
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground";
 
-function TeamPage() {
-  const { invite } = Route.useSearch();
+export function TeamPage() {
+  const { invite } = useSearch({ strict: false }) as { invite?: string };
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MemberRole>("viewer");
@@ -60,8 +60,7 @@ function TeamPage() {
     queryFn: () => fetchOverview(),
   });
 
-  const invalidate = () =>
-    void queryClient.invalidateQueries({ queryKey: ["team-overview"] });
+  const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["team-overview"] });
 
   const runInvite = useServerFn(inviteTeamMember);
   const inviteMutation = useMutation({
@@ -80,9 +79,7 @@ function TeamPage() {
   const acceptMutation = useMutation({
     mutationFn: (token: string) => runAccept({ data: { token } }),
     onSuccess: (res) => {
-      toast.success(
-        `Kamu bergabung ke ${res.storeName} sebagai ${MEMBER_ROLE_LABELS[res.role]}.`,
-      );
+      toast.success(`Kamu bergabung ke ${res.storeName} sebagai ${MEMBER_ROLE_LABELS[res.role]}.`);
       void queryClient.invalidateQueries();
     },
     onError: (err: Error) => toast.error(err.message || "Undangan gagal diterima."),
@@ -90,8 +87,7 @@ function TeamPage() {
 
   const runChangeRole = useServerFn(changeTeamMemberRole);
   const roleMutation = useMutation({
-    mutationFn: (input: { memberId: string; role: MemberRole }) =>
-      runChangeRole({ data: input }),
+    mutationFn: (input: { memberId: string; role: MemberRole }) => runChangeRole({ data: input }),
     onSuccess: () => {
       toast.success("Role anggota diubah.");
       invalidate();
@@ -159,8 +155,8 @@ function TeamPage() {
           <AlertTitle>Kamu membuka tautan undangan tim</AlertTitle>
           <AlertDescription className="space-y-3">
             <p>
-              Undangan hanya bisa diterima bila email akun kamu sama dengan email yang
-              diundang{data.myEmail ? ` (kamu masuk sebagai ${data.myEmail})` : ""}.
+              Undangan hanya bisa diterima bila email akun kamu sama dengan email yang diundang
+              {data.myEmail ? ` (kamu masuk sebagai ${data.myEmail})` : ""}.
             </p>
             <Button
               size="sm"
@@ -179,9 +175,9 @@ function TeamPage() {
           <AlertTitle>Fitur tim belum aktif</AlertTitle>
           <AlertDescription>
             Jalankan migration{" "}
-            <code className="font-mono text-xs">20261213060000_merchant_members.sql</code>{" "}
-            di Supabase SQL Editor dulu. Sampai migration itu jalan, hanya pemilik toko
-            yang bisa masuk dashboard, seperti sekarang.
+            <code className="font-mono text-xs">20261213060000_merchant_members.sql</code> di
+            Supabase SQL Editor dulu. Sampai migration itu jalan, hanya pemilik toko yang bisa masuk
+            dashboard, seperti sekarang.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -191,8 +187,8 @@ function TeamPage() {
           <CardHeader>
             <CardTitle className="text-base">Undangan untuk kamu</CardTitle>
             <CardDescription>
-              Ada undangan menunggu untuk email kamu. Buka tautan undangan dari pengundang
-              untuk menerimanya.
+              Ada undangan menunggu untuk email kamu. Buka tautan undangan dari pengundang untuk
+              menerimanya.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -220,8 +216,8 @@ function TeamPage() {
               <UserPlus className="size-4" /> Undang anggota
             </CardTitle>
             <CardDescription>
-              Tautan undangan ditampilkan sekali dan berlaku 7 hari. Kirim tautannya ke
-              orang yang kamu undang; dia harus masuk dengan email yang sama.
+              Tautan undangan ditampilkan sekali dan berlaku 7 hari. Kirim tautannya ke orang yang
+              kamu undang; dia harus masuk dengan email yang sama.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -265,9 +261,7 @@ function TeamPage() {
             <p className="text-xs text-muted-foreground">{MEMBER_ROLE_DESCRIPTIONS[role]}</p>
             {lastInviteLink ? (
               <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2">
-                <code className="min-w-0 flex-1 truncate font-mono text-xs">
-                  {lastInviteLink}
-                </code>
+                <code className="min-w-0 flex-1 truncate font-mono text-xs">{lastInviteLink}</code>
                 <Button size="sm" variant="outline" onClick={() => void copyLink(lastInviteLink)}>
                   <Copy className="size-3.5" /> Salin
                 </Button>
@@ -284,9 +278,9 @@ function TeamPage() {
               <ShieldCheck className="size-4" /> Anggota
             </CardTitle>
             <CardDescription>
-              Permission ditegakkan di server sesuai role. Viewer hanya bisa membaca,
-              finance mengurus transaksi dan laporan, developer mengurus integrasi,
-              admin dan pemilik bisa semua.
+              Permission ditegakkan di server sesuai role. Viewer hanya bisa membaca, finance
+              mengurus transaksi dan laporan, developer mengurus integrasi, admin dan pemilik bisa
+              semua.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -302,9 +296,7 @@ function TeamPage() {
                     member={member}
                     canManage={canManage}
                     busy={roleMutation.isPending || revokeMutation.isPending}
-                    onRole={(next) =>
-                      roleMutation.mutate({ memberId: member.id, role: next })
-                    }
+                    onRole={(next) => roleMutation.mutate({ memberId: member.id, role: next })}
                     onRevoke={() => revokeMutation.mutate(member.id)}
                   />
                 ))}
@@ -332,9 +324,9 @@ function MemberRow({
 }) {
   const revoked = member.status === "revoked";
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
+    <li className="flex flex-col gap-3 py-3 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">
+        <p className="break-all text-sm font-medium">
           {member.email}
           {member.isSelf ? (
             <span className="ml-2 text-xs font-normal text-muted-foreground">(kamu)</span>
@@ -351,10 +343,10 @@ function MemberRow({
         </p>
       </div>
       {canManage && !revoked ? (
-        <>
+        <div className="flex items-center gap-2">
           <select
             aria-label={`Role ${member.email}`}
-            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            className="h-9 flex-1 rounded-md border border-input bg-background px-2 text-sm sm:flex-none"
             value={member.role}
             disabled={busy}
             onChange={(e) => onRole(e.target.value as MemberRole)}
@@ -375,11 +367,9 @@ function MemberRow({
           >
             <Trash2 className="size-3.5" /> Cabut
           </Button>
-        </>
+        </div>
       ) : (
-        <span className="text-sm text-muted-foreground">
-          {MEMBER_ROLE_LABELS[member.role]}
-        </span>
+        <span className="text-sm text-muted-foreground">{MEMBER_ROLE_LABELS[member.role]}</span>
       )}
     </li>
   );

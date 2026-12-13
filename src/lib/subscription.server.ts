@@ -158,9 +158,7 @@ export type SubscriptionOverview = {
   }>;
 };
 
-export async function getSubscriptionOverview(
-  merchantId: string,
-): Promise<SubscriptionOverview> {
+export async function getSubscriptionOverview(merchantId: string): Promise<SubscriptionOverview> {
   const state = await getSubscriptionState(merchantId);
   const [activeDevices, apiUsageThisMonth, historyResult] = await Promise.all([
     countActiveDevices(merchantId),
@@ -229,19 +227,22 @@ export async function changePlan(input: {
   const periodEnd = isFree || months === null ? null : periodEndForMonths(now, months);
   const note = input.note?.trim().slice(0, 300) || null;
 
-  const { error } = await subscriptions().upsert(
-    {
-      merchant_id: input.merchantId,
-      plan: input.plan,
-      status: "active",
-      current_period_start: periodStart?.toISOString() ?? null,
-      current_period_end: periodEnd?.toISOString() ?? null,
-      payment_note: note,
-      updated_by: input.actorUserId,
-      updated_at: now.toISOString(),
-    },
-    { onConflict: "merchant_id" },
-  ).select(SUB_COLUMNS).single();
+  const { error } = await subscriptions()
+    .upsert(
+      {
+        merchant_id: input.merchantId,
+        plan: input.plan,
+        status: "active",
+        current_period_start: periodStart?.toISOString() ?? null,
+        current_period_end: periodEnd?.toISOString() ?? null,
+        payment_note: note,
+        updated_by: input.actorUserId,
+        updated_at: now.toISOString(),
+      },
+      { onConflict: "merchant_id" },
+    )
+    .select(SUB_COLUMNS)
+    .single();
   if (error) throw new Error(error.message);
 
   const { error: historyError } = await history().insert({
@@ -276,7 +277,10 @@ export async function changePlan(input: {
 
 /* ---------- Penegakan di jalur API publik ---------- */
 
-const quotaCache = new Map<string, { checkedAt: number; allowed: boolean; reason?: string | undefined }>();
+const quotaCache = new Map<
+  string,
+  { checkedAt: number; allowed: boolean; reason?: string | undefined }
+>();
 const QUOTA_CACHE_MS = 15_000;
 
 /**

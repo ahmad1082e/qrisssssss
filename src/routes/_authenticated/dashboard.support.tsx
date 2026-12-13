@@ -85,7 +85,7 @@ function StatusBadge({ status }: { status: TicketStatus }) {
   );
 }
 
-function SupportPage() {
+export function SupportPage() {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<TicketStatus | "">("");
@@ -94,8 +94,7 @@ function SupportPage() {
   const fetchList = useServerFn(listSupportTickets);
   const list = useQuery({
     queryKey: ["support-tickets", statusFilter],
-    queryFn: () =>
-      fetchList({ data: statusFilter ? { status: statusFilter } : {} }),
+    queryFn: () => fetchList({ data: statusFilter ? { status: statusFilter } : {} }),
   });
 
   const fetchDetail = useServerFn(getSupportTicket);
@@ -158,9 +157,9 @@ function SupportPage() {
           <AlertTitle>Pusat Bantuan belum aktif</AlertTitle>
           <AlertDescription>
             Jalankan migration{" "}
-            <code className="font-mono text-xs">20261213080000_support_center.sql</code>{" "}
-            di Supabase SQL Editor dulu. Migration itu juga membuat bucket lampiran
-            privat. Belum ada tiket yang ditampilkan sebelum migration jalan.
+            <code className="font-mono text-xs">20261213080000_support_center.sql</code> di Supabase
+            SQL Editor dulu. Migration itu juga membuat bucket lampiran privat. Belum ada tiket yang
+            ditampilkan sebelum migration jalan.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -215,8 +214,8 @@ function SupportPage() {
             <CardContent>
               {data.tickets.length === 0 ? (
                 <p className="py-8 text-center text-sm text-muted-foreground">
-                  Belum ada tiket. Buat tiket bila kamu butuh bantuan soal pembayaran,
-                  perangkat, API, atau akun.
+                  Belum ada tiket. Buat tiket bila kamu butuh bantuan soal pembayaran, perangkat,
+                  API, atau akun.
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
@@ -228,7 +227,7 @@ function SupportPage() {
                         onClick={() => setSelectedId(ticket.id)}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
+                          <span className="block break-words text-sm font-medium">
                             {ticket.subject}
                           </span>
                           <span className="block text-xs text-muted-foreground">
@@ -273,19 +272,14 @@ function AttachmentInput({
         onChange={(e) => onFile(e.target.files?.[0] ?? null)}
       />
       <p className="text-xs text-muted-foreground">
-        PNG, JPG, WebP, PDF, atau TXT. Lampiran hanya bisa dibuka kamu dan admin
-        FALYZX.
+        PNG, JPG, WebP, PDF, atau TXT. Lampiran hanya bisa dibuka kamu dan admin FALYZX.
         {file ? ` Terpilih: ${file.name}` : ""}
       </p>
     </div>
   );
 }
 
-function CreateTicketForm({
-  onCreated,
-}: {
-  onCreated: (detail: TicketDetail) => void;
-}) {
+function CreateTicketForm({ onCreated }: { onCreated: (detail: TicketDetail) => void }) {
   const [subject, setSubject] = useState("");
   const [category, setCategory] = useState<TicketCategory>("pembayaran");
   const [priority, setPriority] = useState<TicketPriority>("normal");
@@ -316,8 +310,7 @@ function CreateTicketForm({
       <CardHeader>
         <CardTitle className="text-base">Buat tiket baru</CardTitle>
         <CardDescription>
-          Ceritakan masalahnya dengan jelas. Jangan kirim API key, token, atau kata
-          sandi di tiket.
+          Ceritakan masalahnya dengan jelas. Jangan kirim API key, token, atau kata sandi di tiket.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -611,8 +604,8 @@ function TicketDetailView({
 
           {closed ? (
             <p className="text-sm text-muted-foreground">
-              Tiket ini sudah ditutup. Buka lagi tiketnya atau buat tiket baru bila
-              masih perlu bantuan.
+              Tiket ini sudah ditutup. Buka lagi tiketnya atau buat tiket baru bila masih perlu
+              bantuan.
             </p>
           ) : canWrite ? (
             <form

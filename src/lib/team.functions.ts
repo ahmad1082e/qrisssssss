@@ -61,9 +61,8 @@ export const inviteTeamMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => inviteSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { resolveEffectiveMerchant, requirePermission, createInvite } = await import(
-      "@/lib/team.server"
-    );
+    const { resolveEffectiveMerchant, requirePermission, createInvite } =
+      await import("@/lib/team.server");
     const access = await resolveEffectiveMerchant(context.userId);
     requirePermission(access.role, "team.manage");
     return createInvite({
@@ -97,9 +96,8 @@ export const changeTeamMemberRole = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => memberRoleSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { resolveEffectiveMerchant, requirePermission, changeMemberRole } = await import(
-      "@/lib/team.server"
-    );
+    const { resolveEffectiveMerchant, requirePermission, changeMemberRole } =
+      await import("@/lib/team.server");
     const access = await resolveEffectiveMerchant(context.userId);
     requirePermission(access.role, "team.manage");
     return changeMemberRole({
@@ -117,9 +115,8 @@ export const revokeTeamMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => memberIdSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { resolveEffectiveMerchant, requirePermission, revokeMember } = await import(
-      "@/lib/team.server"
-    );
+    const { resolveEffectiveMerchant, requirePermission, revokeMember } =
+      await import("@/lib/team.server");
     const access = await resolveEffectiveMerchant(context.userId);
     requirePermission(access.role, "team.manage");
     return revokeMember({

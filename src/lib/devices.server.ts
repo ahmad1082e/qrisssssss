@@ -41,8 +41,14 @@ type DbError = { message: string; code?: string } | null;
 
 type DevicesTable = {
   select: (cols: string) => {
-    eq: (col: string, val: string) => {
-      eq: (col: string, val: string) => {
+    eq: (
+      col: string,
+      val: string,
+    ) => {
+      eq: (
+        col: string,
+        val: string,
+      ) => {
         maybeSingle: () => PromiseLike<{ data: DeviceRow | null; error: DbError }>;
       };
       order: (
@@ -60,8 +66,14 @@ type DevicesTable = {
     };
   };
   update: (row: Record<string, unknown>) => {
-    eq: (col: string, val: string) => {
-      eq: (col: string, val: string) => {
+    eq: (
+      col: string,
+      val: string,
+    ) => {
+      eq: (
+        col: string,
+        val: string,
+      ) => {
         is: (col: string, val: null) => PromiseLike<{ error: DbError }>;
         select: (cols: string) => {
           maybeSingle: () => PromiseLike<{ data: DeviceRow | null; error: DbError }>;
@@ -70,7 +82,10 @@ type DevicesTable = {
     };
   };
   delete: () => {
-    eq: (col: string, val: string) => {
+    eq: (
+      col: string,
+      val: string,
+    ) => {
       eq: (col: string, val: string) => PromiseLike<{ error: DbError }>;
     };
   };
@@ -134,9 +149,8 @@ export async function recordDeviceHeartbeat(
     // sudah jalan tidak terputus karena fitur paket.
     if (!existing) {
       try {
-        const { getSubscriptionState, countActiveDevices } = await import(
-          "@/lib/subscription.server"
-        );
+        const { getSubscriptionState, countActiveDevices } =
+          await import("@/lib/subscription.server");
         const { decideDeviceAddition } = await import("@/lib/subscription-shared");
         const [state, activeCount] = await Promise.all([
           getSubscriptionState(merchantId),

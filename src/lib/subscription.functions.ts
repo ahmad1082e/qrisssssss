@@ -46,9 +46,7 @@ export const changeSubscriptionPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => changePlanSchema.parse(input))
   .handler(async ({ data, context }): Promise<SubscriptionPageData> => {
-    const { resolveEffectiveMerchant, requirePermission } = await import(
-      "@/lib/team.server"
-    );
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { changePlan } = await import("@/lib/subscription.server");
     const { can } = await import("@/lib/team-shared");
     const access = await resolveEffectiveMerchant(context.userId);

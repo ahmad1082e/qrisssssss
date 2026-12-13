@@ -16,18 +16,27 @@ const cancelSchema = z.object({
   invoice_ref: z.string().trim().min(1).optional(),
 });
 
-async function authenticate(request: Request): Promise<
-  | { ok: true; owner: { merchantId: string; apiKeyId: string; licenseKey: string; isSandbox: boolean } }
+async function authenticate(
+  request: Request,
+): Promise<
+  | {
+      ok: true;
+      owner: { merchantId: string; apiKeyId: string; licenseKey: string; isSandbox: boolean };
+    }
   | { ok: false; response: Response }
 > {
   const { readBearerKey, hashLicenseKey } = await import("@/lib/keys.server");
-  const { resolveMerchantByLicenseKey, isSupabaseAdminAuthError } = await import("@/lib/merchant.server");
+  const { resolveMerchantByLicenseKey, isSupabaseAdminAuthError } =
+    await import("@/lib/merchant.server");
   const baseHeaders = { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" };
   const licenseKey = readBearerKey(request);
   if (!licenseKey) {
     return {
       ok: false,
-      response: Response.json({ error: "API key tidak valid." }, { status: 401, headers: baseHeaders }),
+      response: Response.json(
+        { error: "API key tidak valid." },
+        { status: 401, headers: baseHeaders },
+      ),
     };
   }
   try {
@@ -35,7 +44,10 @@ async function authenticate(request: Request): Promise<
     if (!resolved) {
       return {
         ok: false,
-        response: Response.json({ error: "API key tidak valid." }, { status: 401, headers: baseHeaders }),
+        response: Response.json(
+          { error: "API key tidak valid." },
+          { status: 401, headers: baseHeaders },
+        ),
       };
     }
     const isSandbox = licenseKey.startsWith("csk_test_");
@@ -94,7 +106,13 @@ export const Route = createFileRoute("/api/public/invoices")({
         if (!ipLimit.allowed) {
           return Response.json(
             { error: "Terlalu banyak permintaan dari IP ini." },
-            { status: 429, headers: { "Retry-After": String(ipLimit.resetSeconds), "Referrer-Policy": "no-referrer" } },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(ipLimit.resetSeconds),
+                "Referrer-Policy": "no-referrer",
+              },
+            },
           );
         }
 
@@ -203,9 +221,8 @@ export const Route = createFileRoute("/api/public/invoices")({
           }
         }
 
-        const { getMerchantById, createInvoice, notifyPendingInvoice } = await import(
-          "@/lib/invoices.server"
-        );
+        const { getMerchantById, createInvoice, notifyPendingInvoice } =
+          await import("@/lib/invoices.server");
         const merchant = await getMerchantById(owner.merchantId);
         if (!merchant) {
           return Response.json(
@@ -220,13 +237,13 @@ export const Route = createFileRoute("/api/public/invoices")({
             ? body.description?.includes("[SANDBOX]")
               ? body.description
               : `[SANDBOX] ${body.description || "Sandbox Payment Test"}`
-            : body.description ?? null;
+            : (body.description ?? null);
 
           const extId = owner.isSandbox
             ? body.external_id?.startsWith("SANDBOX-")
               ? body.external_id
               : `SANDBOX-${body.external_id || Date.now()}`
-            : body.external_id ?? null;
+            : (body.external_id ?? null);
 
           const invoice = await createInvoice(merchant, {
             amountBase: body.amount,
@@ -271,7 +288,13 @@ export const Route = createFileRoute("/api/public/invoices")({
         if (!ipLimit.allowed) {
           return Response.json(
             { error: "Terlalu banyak permintaan dari IP ini." },
-            { status: 429, headers: { "Retry-After": String(ipLimit.resetSeconds), "Referrer-Policy": "no-referrer" } },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(ipLimit.resetSeconds),
+                "Referrer-Policy": "no-referrer",
+              },
+            },
           );
         }
 
@@ -323,7 +346,10 @@ export const Route = createFileRoute("/api/public/invoices")({
             .select("amount_final, description, external_id")
             .eq("merchant_id", owner.merchantId)
             .eq("status", "PAID");
-          const isSandboxRow = (row: { description?: string | null; external_id?: string | null }) =>
+          const isSandboxRow = (row: {
+            description?: string | null;
+            external_id?: string | null;
+          }) =>
             Boolean(row.description?.includes("[SANDBOX]")) ||
             Boolean(row.external_id?.startsWith("SANDBOX-"));
           const filtered = (data ?? []).filter((row) =>
@@ -390,8 +416,8 @@ export const Route = createFileRoute("/api/public/invoices")({
           {
             headers: buildHeaders(rateLimit, owner.isSandbox, {
               "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
-              "Pragma": "no-cache",
-              "Expires": "0",
+              Pragma: "no-cache",
+              Expires: "0",
             }),
           },
         );

@@ -151,19 +151,18 @@ export const getWorkspace = createServerFn({ method: "GET" })
         uniqueCodeEnabled: merchant.unique_code_enabled,
         qrTtlMinutes: merchant.qr_ttl_minutes,
       },
-      apiKey: canSeeIntegrations && key
-        ? {
-            id: key.id,
-            label: key.label,
-            prefix: key.key_prefix,
-            webhookUrl: key.webhook_url,
-            lastUsedAt: latestLastUsedAt ?? key.last_used_at,
-          }
-        : null,
-      webhookSecretMasked:
-        canSeeIntegrations && key?.webhook_secret
-          ? maskSecretValue(key.webhook_secret, 6)
+      apiKey:
+        canSeeIntegrations && key
+          ? {
+              id: key.id,
+              label: key.label,
+              prefix: key.key_prefix,
+              webhookUrl: key.webhook_url,
+              lastUsedAt: latestLastUsedAt ?? key.last_used_at,
+            }
           : null,
+      webhookSecretMasked:
+        canSeeIntegrations && key?.webhook_secret ? maskSecretValue(key.webhook_secret, 6) : null,
       hasWebhookSecret: canSeeIntegrations && Boolean(key?.webhook_secret),
       stats,
     };
@@ -502,8 +501,7 @@ export const listWebhookDeliveries = createServerFn({ method: "GET" })
   .validator(
     (
       input:
-        | { page?: number; pageSize?: number; status?: "ALL" | "SUCCEEDED" | "FAILED" }
-        | undefined,
+        { page?: number; pageSize?: number; status?: "ALL" | "SUCCEEDED" | "FAILED" } | undefined,
     ) =>
       z
         .object({
@@ -533,9 +531,11 @@ export const listWebhookDeliveries = createServerFn({ method: "GET" })
     if (data.status === "FAILED") query = query.eq("succeeded", false);
 
     const from = (page - 1) * pageSize;
-    const { data: rows, count, error } = await query
-      .order("created_at", { ascending: false })
-      .range(from, from + pageSize - 1);
+    const {
+      data: rows,
+      count,
+      error,
+    } = await query.order("created_at", { ascending: false }).range(from, from + pageSize - 1);
     if (error) throw new Error(error.message);
 
     const total = count ?? 0;
@@ -671,55 +671,51 @@ export type AuditLogItem = {
  */
 export const listAuditLogs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(
-    async ({
-      context,
-    }): Promise<{ available: boolean; items: AuditLogItem[] }> => {
-      const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const access = await resolveEffectiveMerchant(context.userId);
+  .handler(async ({ context }): Promise<{ available: boolean; items: AuditLogItem[] }> => {
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const access = await resolveEffectiveMerchant(context.userId);
     const merchant = access.merchant;
     requirePermission(access.role, "settings.manage");
 
-      type SelectFn = (table: string) => {
-        select: (cols: string) => {
-          eq: (
+    type SelectFn = (table: string) => {
+      select: (cols: string) => {
+        eq: (
+          col: string,
+          val: string,
+        ) => {
+          order: (
             col: string,
-            val: string,
+            opts: { ascending: boolean },
           ) => {
-            order: (
-              col: string,
-              opts: { ascending: boolean },
-            ) => {
-              limit: (n: number) => PromiseLike<{
-                data: Array<Record<string, unknown>> | null;
-                error: { message: string } | null;
-              }>;
-            };
+            limit: (n: number) => PromiseLike<{
+              data: Array<Record<string, unknown>> | null;
+              error: { message: string } | null;
+            }>;
           };
         };
       };
-      const fromTable = supabaseAdmin.from.bind(supabaseAdmin) as unknown as SelectFn;
-      const { data: rows, error } = await fromTable("audit_logs")
-        .select("id, action, target_type, target_id, metadata, created_at")
-        .eq("merchant_id", merchant.id)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      if (error) return { available: false, items: [] };
-      return {
-        available: true,
-        items: (rows ?? []).map((row) => ({
-          id: String(row["id"]),
-          action: String(row["action"]),
-          targetType: (row["target_type"] as string | null) ?? null,
-          targetId: (row["target_id"] as string | null) ?? null,
-          metadata:
-            (row["metadata"] as Record<string, string | number | boolean | null> | null) ?? {},
-          createdAt: String(row["created_at"]),
-        })),
-      };
-    },
-  );
+    };
+    const fromTable = supabaseAdmin.from.bind(supabaseAdmin) as unknown as SelectFn;
+    const { data: rows, error } = await fromTable("audit_logs")
+      .select("id, action, target_type, target_id, metadata, created_at")
+      .eq("merchant_id", merchant.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (error) return { available: false, items: [] };
+    return {
+      available: true,
+      items: (rows ?? []).map((row) => ({
+        id: String(row["id"]),
+        action: String(row["action"]),
+        targetType: (row["target_type"] as string | null) ?? null,
+        targetId: (row["target_id"] as string | null) ?? null,
+        metadata:
+          (row["metadata"] as Record<string, string | number | boolean | null> | null) ?? {},
+        createdAt: String(row["created_at"]),
+      })),
+    };
+  });
 
 export const saveWebhookUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -2217,9 +2213,7 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<ApiUsageStatsData> => {
     const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { API_RATE_LIMITS, webhookSuccessRatePercent } = await import(
-      "@/lib/developer-shared"
-    );
+    const { API_RATE_LIMITS, webhookSuccessRatePercent } = await import("@/lib/developer-shared");
     const access = await resolveEffectiveMerchant(context.userId);
     const merchant = access.merchant;
     requirePermission(access.role, "integrations.manage");
@@ -2248,9 +2242,11 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
         .eq("merchant_id", merchant.id)
         .gte("created_at", since);
       if (table === "webhook_deliveries" && succeeded !== undefined) {
-        query = (query as typeof query & {
-          eq: (col: string, val: boolean) => typeof query;
-        }).eq("succeeded", succeeded);
+        query = (
+          query as typeof query & {
+            eq: (col: string, val: boolean) => typeof query;
+          }
+        ).eq("succeeded", succeeded);
       }
       const { count, error } = await query;
       if (error) throw new Error(error.message);
@@ -2288,10 +2284,7 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
       webhookDeliveriesToday: webhooksToday,
       webhookDeliveriesWeek: webhooksWeek,
       webhookDeliveriesMonth: webhooksMonth,
-      webhookSuccessRatePercent: webhookSuccessRatePercent(
-        webhooksSucceededMonth,
-        webhooksMonth,
-      ),
+      webhookSuccessRatePercent: webhookSuccessRatePercent(webhooksSucceededMonth, webhooksMonth),
       averageLatencyMs: null,
       activeKeysCount: activeKeysCount ?? 0,
       rateLimits: {

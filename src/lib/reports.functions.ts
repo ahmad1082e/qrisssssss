@@ -78,11 +78,9 @@ export const exportReport = createServerFn({ method: "POST" })
 
 export const listReportDownloads = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(
-    async ({ context }): Promise<{ available: boolean; items: ReportDownloadItem[] }> => {
-      const { resolveEffectiveMerchant } = await import("@/lib/team.server");
-      const { listReportDownloads: listDownloads } = await import("@/lib/reports.server");
-      const { merchant } = await resolveEffectiveMerchant(context.userId);
-      return listDownloads(merchant.id);
-    },
-  );
+  .handler(async ({ context }): Promise<{ available: boolean; items: ReportDownloadItem[] }> => {
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { listReportDownloads: listDownloads } = await import("@/lib/reports.server");
+    const { merchant } = await resolveEffectiveMerchant(context.userId);
+    return listDownloads(merchant.id);
+  });

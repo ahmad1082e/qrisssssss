@@ -16,10 +16,7 @@ type FilterBuilder<Row> = {
   in: (col: string, vals: unknown[]) => FilterBuilder<Row>;
   gte: (col: string, val: string) => FilterBuilder<Row>;
   lt: (col: string, val: string) => FilterBuilder<Row>;
-  order: (
-    col: string,
-    opts: { ascending: boolean; nullsFirst?: boolean },
-  ) => FilterBuilder<Row>;
+  order: (col: string, opts: { ascending: boolean; nullsFirst?: boolean }) => FilterBuilder<Row>;
   limit: (n: number) => FilterBuilder<Row>;
   select: (cols: string) => {
     single: () => PromiseLike<{ data: Row | null; error: DbError }>;
@@ -31,28 +28,25 @@ type FilterBuilder<Row> = {
 };
 
 export type UntypedTable<Row> = {
-  select: (
-    cols: string,
-    opts?: { count: "exact"; head: true },
-  ) => FilterBuilder<Row>;
+  select: (cols: string, opts?: { count: "exact"; head: true }) => FilterBuilder<Row>;
   insert: (row: Record<string, unknown>) => {
     select: (cols: string) => {
       single: () => PromiseLike<{ data: Row | null; error: DbError }>;
       select: (cols: string) => {
-    single: () => PromiseLike<{ data: Row | null; error: DbError }>;
-    maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
-  };
-  maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
+        single: () => PromiseLike<{ data: Row | null; error: DbError }>;
+        maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
+      };
+      maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
     };
     then: PromiseLike<{ error: DbError }>["then"];
   };
   update: (row: Record<string, unknown>) => FilterBuilder<Row> & {
     select: (cols: string) => {
       select: (cols: string) => {
-    single: () => PromiseLike<{ data: Row | null; error: DbError }>;
-    maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
-  };
-  maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
+        single: () => PromiseLike<{ data: Row | null; error: DbError }>;
+        maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
+      };
+      maybeSingle: () => PromiseLike<{ data: Row | null; error: DbError }>;
       single: () => PromiseLike<{ data: Row | null; error: DbError }>;
     };
   };

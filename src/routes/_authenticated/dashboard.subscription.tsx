@@ -12,10 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime } from "@/lib/format";
-import {
-  changeSubscriptionPlan,
-  getSubscriptionPage,
-} from "@/lib/subscription.functions";
+import { changeSubscriptionPlan, getSubscriptionPage } from "@/lib/subscription.functions";
 import {
   PLAN_IDS,
   PLAN_MONTH_OPTIONS,
@@ -84,7 +81,7 @@ function UsageBar({
   );
 }
 
-function SubscriptionPage() {
+export function SubscriptionPage() {
   const queryClient = useQueryClient();
   const [plan, setPlan] = useState<PlanId>("pro");
   const [months, setMonths] = useState<number>(1);
@@ -144,7 +141,8 @@ function SubscriptionPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">Paket</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Paket {data.storeName}: <span className="font-medium text-foreground">{data.planLabel}</span>
+          Paket {data.storeName}:{" "}
+          <span className="font-medium text-foreground">{data.planLabel}</span>
           {data.periodEnd ? `, masa aktif sampai ${formatDateTime(data.periodEnd)}` : ""}
           {!data.explicit ? " (bawaan, belum ditetapkan)" : ""}
         </p>
@@ -156,11 +154,9 @@ function SubscriptionPage() {
           <AlertTitle>Fitur paket belum aktif penuh</AlertTitle>
           <AlertDescription>
             Jalankan migration{" "}
-            <code className="font-mono text-xs">
-              20261213070000_merchant_subscriptions.sql
-            </code>{" "}
-            di Supabase SQL Editor untuk menetapkan paket dan mencatat riwayatnya.
-            Pemakaian di bawah tetap dihitung dari data asli.
+            <code className="font-mono text-xs">20261213070000_merchant_subscriptions.sql</code> di
+            Supabase SQL Editor untuk menetapkan paket dan mencatat riwayatnya. Pemakaian di bawah
+            tetap dihitung dari data asli.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -170,9 +166,8 @@ function SubscriptionPage() {
           <CreditCard className="size-4" />
           <AlertTitle>Masa aktif paket berbayar sudah lewat</AlertTitle>
           <AlertDescription>
-            Toko kamu sekarang memakai batas Free. Perangkat yang sudah terdaftar tetap
-            jalan; penambahan perangkat baru mengikuti batas Free sampai paket
-            diperpanjang.
+            Toko kamu sekarang memakai batas Free. Perangkat yang sudah terdaftar tetap jalan;
+            penambahan perangkat baru mengikuti batas Free sampai paket diperpanjang.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -181,9 +176,9 @@ function SubscriptionPage() {
         <CardHeader>
           <CardTitle className="text-base">Pemakaian bulan ini</CardTitle>
           <CardDescription>
-            Kuota API dihitung dari tagihan yang dibuat bulan kalender berjalan (WIB),
-            tidak termasuk sandbox. Batas perangkat menolak penambahan perangkat baru di
-            atas batas; perangkat lama tidak dimatikan.
+            Kuota API dihitung dari tagihan yang dibuat bulan kalender berjalan (WIB), tidak
+            termasuk sandbox. Batas perangkat menolak penambahan perangkat baru di atas batas;
+            perangkat lama tidak dimatikan.
             {!data.explicit
               ? " Kuota API mulai ditegakkan setelah paket ditetapkan pemilik atau admin, supaya API yang sudah jalan tidak terputus."
               : ""}
@@ -219,9 +214,7 @@ function SubscriptionPage() {
                 <CardTitle className="flex items-center justify-between text-base">
                   {item.label}
                   {current ? (
-                    <span className="text-xs font-medium text-primary-strong">
-                      Paket sekarang
-                    </span>
+                    <span className="text-xs font-medium text-primary-strong">Paket sekarang</span>
                   ) : null}
                 </CardTitle>
                 <CardDescription>{item.description}</CardDescription>
@@ -245,9 +238,8 @@ function SubscriptionPage() {
           <CardHeader>
             <CardTitle className="text-base">Ubah paket</CardTitle>
             <CardDescription>
-              Pembayaran paket dicatat manual untuk sekarang. Isi catatan pembayaran
-              (mis. transfer tanggal berapa) supaya riwayatnya jelas. Tidak ada tagihan
-              otomatis dari halaman ini.
+              Pembayaran paket dicatat manual untuk sekarang. Isi catatan pembayaran (mis. transfer
+              tanggal berapa) supaya riwayatnya jelas. Tidak ada tagihan otomatis dari halaman ini.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -339,9 +331,7 @@ function SubscriptionPage() {
                   <p className="text-xs text-muted-foreground">
                     {formatDateTime(item.createdAt)}
                     {item.changedByEmail ? ` oleh ${item.changedByEmail}` : ""}
-                    {item.periodEnd
-                      ? ` — aktif sampai ${formatDateTime(item.periodEnd)}`
-                      : ""}
+                    {item.periodEnd ? ` — aktif sampai ${formatDateTime(item.periodEnd)}` : ""}
                     {item.note ? ` — ${item.note}` : ""}
                   </p>
                 </li>

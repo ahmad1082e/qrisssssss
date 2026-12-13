@@ -38,9 +38,7 @@ export type SupportPageData = {
 };
 
 const listSchema = z.object({
-  status: z
-    .enum(["open", "in_progress", "waiting_user", "resolved", "closed"])
-    .optional(),
+  status: z.enum(["open", "in_progress", "waiting_user", "resolved", "closed"]).optional(),
 });
 
 export const listSupportTickets = createServerFn({ method: "GET" })
@@ -144,9 +142,7 @@ export const replySupportTicket = createServerFn({ method: "POST" })
 
 const stateSchema = z.object({
   ticketId: z.string().uuid(),
-  status: z
-    .enum(["open", "in_progress", "waiting_user", "resolved", "closed"])
-    .optional(),
+  status: z.enum(["open", "in_progress", "waiting_user", "resolved", "closed"]).optional(),
   priority: z.enum(["low", "normal", "high", "urgent"]).optional(),
 });
 

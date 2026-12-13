@@ -66,9 +66,7 @@ const MOBILE_NAV = [
   { to: "/dashboard/intelligence", label: "Laporan", icon: Sparkles },
 ] as const;
 
-const MORE_NAV = NAV.filter(
-  (item) => !MOBILE_NAV.some((mobile) => mobile.to === item.to),
-);
+const MORE_NAV = NAV.filter((item) => !MOBILE_NAV.some((mobile) => mobile.to === item.to));
 
 function isActive(pathname: string, to: string) {
   return to === "/dashboard"

@@ -3,7 +3,13 @@
  * validasi lampiran. Dipakai server (penegakan), UI, dan tes.
  */
 
-export const TICKET_STATUSES = ["open", "in_progress", "waiting_user", "resolved", "closed"] as const;
+export const TICKET_STATUSES = [
+  "open",
+  "in_progress",
+  "waiting_user",
+  "resolved",
+  "closed",
+] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
@@ -24,13 +30,7 @@ export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
   urgent: "Mendesak",
 };
 
-export const TICKET_CATEGORIES = [
-  "pembayaran",
-  "perangkat",
-  "api",
-  "akun",
-  "lainnya",
-] as const;
+export const TICKET_CATEGORIES = ["pembayaran", "perangkat", "api", "akun", "lainnya"] as const;
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 
 export const TICKET_CATEGORY_LABELS: Record<TicketCategory, string> = {
@@ -132,6 +132,9 @@ export function attachmentSignatureMatches(contentType: string, bytes: Uint8Arra
 /** Nama berkas aman untuk ditampilkan (tanpa path, dibatasi panjang). */
 export function safeAttachmentName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "lampiran";
-  const clean = base.replace(/[^\w.\- ]+/g, "_").trim().slice(0, 80);
+  const clean = base
+    .replace(/[^\w.\- ]+/g, "_")
+    .trim()
+    .slice(0, 80);
   return clean || "lampiran";
 }

@@ -29,9 +29,12 @@ async function resolveIngestOwner(
   licenseKey: string,
   correlationId: string,
   secHeaders: Record<string, string>,
-): Promise<{ ok: true; owner: { merchantId: string; apiKeyId: string } } | { ok: false; response: Response }> {
+): Promise<
+  { ok: true; owner: { merchantId: string; apiKeyId: string } } | { ok: false; response: Response }
+> {
   const { hashLicenseKey } = await import("@/lib/keys.server");
-  const { resolveMerchantByLicenseKey, isSupabaseAdminAuthError } = await import("@/lib/merchant.server");
+  const { resolveMerchantByLicenseKey, isSupabaseAdminAuthError } =
+    await import("@/lib/merchant.server");
   try {
     const owner = await resolveMerchantByLicenseKey(hashLicenseKey(licenseKey));
     if (!owner) {
@@ -124,7 +127,8 @@ async function handleDeviceSignal(input: {
     timestamp: new Date().toISOString(),
   };
 
-  const deviceId = typeof input.payload.device_id === "string" ? input.payload.device_id.trim() : "";
+  const deviceId =
+    typeof input.payload.device_id === "string" ? input.payload.device_id.trim() : "";
 
   if (input.action === "DEVICE_REVOKE") {
     if (deviceId) {
@@ -221,11 +225,12 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           "X-Frame-Options": "DENY",
           "Referrer-Policy": "no-referrer",
           "Cache-Control": "no-store",
-          "Connection": "keep-alive",
+          Connection: "keep-alive",
           "Keep-Alive": "timeout=60, max=1000",
         };
 
-        const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
+        const clientIp =
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
         const limit = checkRateLimit(`ingest_get:${clientIp}`, { max: 120, windowMs: 60 * 1000 });
 
         if (!limit.allowed) {
@@ -255,8 +260,12 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
 
         const text = (url.searchParams.get("text") ?? "").trim();
         const source = url.searchParams.get("source");
-        const deviceId = url.searchParams.get("device_id") || request.headers.get("x-device-id") || undefined;
-        const idempotencyKey = url.searchParams.get("idempotency") || request.headers.get("x-idempotency-key") || undefined;
+        const deviceId =
+          url.searchParams.get("device_id") || request.headers.get("x-device-id") || undefined;
+        const idempotencyKey =
+          url.searchParams.get("idempotency") ||
+          request.headers.get("x-idempotency-key") ||
+          undefined;
 
         if (!licenseKey) {
           return Response.json(
@@ -370,11 +379,12 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           "X-Frame-Options": "DENY",
           "Referrer-Policy": "no-referrer",
           "Cache-Control": "no-store",
-          "Connection": "keep-alive",
+          Connection: "keep-alive",
           "Keep-Alive": "timeout=60, max=1000",
         };
 
-        const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
+        const clientIp =
+          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
         const limit = checkRateLimit(`ingest_post:${clientIp}`, { max: 120, windowMs: 60 * 1000 });
 
         if (!limit.allowed) {
@@ -442,7 +452,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
               saved: false,
               status: "DELIVERY_FAILED",
               correlation_id: correlationId,
-              error: "License key tidak ditemukan. Kirim via Authorization: Bearer <key> atau header X-License-Key.",
+              error:
+                "License key tidak ditemukan. Kirim via Authorization: Bearer <key> atau header X-License-Key.",
             },
             { status: 401, headers: secHeaders },
           );
@@ -453,7 +464,8 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         const owner = authResult.owner;
 
         const deviceId = parsed.device_id || request.headers.get("x-device-id") || undefined;
-        const idempotencyKey = parsed.idempotency_key || request.headers.get("x-idempotency-key") || undefined;
+        const idempotencyKey =
+          parsed.idempotency_key || request.headers.get("x-idempotency-key") || undefined;
 
         const upperPostSource = parsed.source?.toUpperCase() ?? "";
         if (
@@ -486,13 +498,18 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           return deviceRevokedResponse(correlationId, secHeaders);
         }
 
-        const result = await ingestNotification(owner.merchantId, parsed.text, parsed.app_name || parsed.source, {
-          correlationId,
-          deviceId,
-          idempotencyKey,
-          declaredAmount: parsed.amount ?? undefined,
-          reference: parsed.reference ?? undefined,
-        });
+        const result = await ingestNotification(
+          owner.merchantId,
+          parsed.text,
+          parsed.app_name || parsed.source,
+          {
+            correlationId,
+            deviceId,
+            idempotencyKey,
+            declaredAmount: parsed.amount ?? undefined,
+            reference: parsed.reference ?? undefined,
+          },
+        );
         if (result.saved) touchDeviceActivity(owner.merchantId, deviceId);
 
         const httpStatus = result.status === "DELIVERY_FAILED" ? 500 : 200;

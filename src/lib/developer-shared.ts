@@ -32,10 +32,7 @@ export function isSandboxInvoiceRow(row: {
  * Persentase pengiriman webhook yang berhasil. Null bila belum ada
  * pengiriman, supaya UI tidak menampilkan 100% palsu.
  */
-export function webhookSuccessRatePercent(
-  succeeded: number,
-  total: number,
-): number | null {
+export function webhookSuccessRatePercent(succeeded: number, total: number): number | null {
   if (total <= 0) return null;
   return Math.round((succeeded / total) * 100);
 }

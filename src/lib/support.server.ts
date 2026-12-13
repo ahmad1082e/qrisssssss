@@ -144,10 +144,7 @@ export async function listTickets(input: {
 }
 
 async function getTicketRow(ticketId: string): Promise<TicketRow> {
-  const { data, error } = await tickets()
-    .select(TICKET_COLUMNS)
-    .eq("id", ticketId)
-    .maybeSingle();
+  const { data, error } = await tickets().select(TICKET_COLUMNS).eq("id", ticketId).maybeSingle();
   if (error) {
     if (isTableMissing(error)) throw new Error(MIGRATION_HINT);
     throw new Error(error.message);
@@ -157,11 +154,7 @@ async function getTicketRow(ticketId: string): Promise<TicketRow> {
 }
 
 /** Hak akses tiket: merchant pemilik tiket atau admin global. */
-function assertTicketAccess(
-  ticket: TicketRow,
-  merchantId: string,
-  isGlobalAdmin: boolean,
-): void {
+function assertTicketAccess(ticket: TicketRow, merchantId: string, isGlobalAdmin: boolean): void {
   if (!isGlobalAdmin && ticket.merchant_id !== merchantId) {
     throw new Error("Tiket tidak ditemukan.");
   }
