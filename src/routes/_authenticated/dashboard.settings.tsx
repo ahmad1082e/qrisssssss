@@ -41,6 +41,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MerchantOverviewSection } from "@/components/MerchantOverviewSection";
 import { supabase } from "@/integrations/supabase/client";
 import {
   getMerchantBrandingAction,
@@ -111,7 +112,7 @@ function SettingsPage() {
     queryFn: () => fetchBranding({}),
   });
 
-  const [activeTab, setActiveTab] = useState<"toko" | "transaksi" | "keamanan" | "branding">("toko");
+  const [activeTab, setActiveTab] = useState<"ringkasan" | "toko" | "transaksi" | "keamanan" | "branding">("ringkasan");
 
   // General Settings State
   const [storeName, setStoreName] = useState("");
@@ -331,6 +332,10 @@ function SettingsPage() {
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="w-full">
         <TabsList className="flex w-full justify-start overflow-x-auto scrollbar-none bg-muted p-1 rounded-lg sm:w-auto">
+          <TabsTrigger value="ringkasan" className="text-xs font-semibold px-3 py-2 gap-1.5">
+            <Store className="size-3.5" />
+            <span>Ringkasan toko</span>
+          </TabsTrigger>
           <TabsTrigger value="toko" className="text-xs font-semibold px-3 py-2 gap-1.5">
             <Store className="size-3.5" />
             <span>Toko</span>
@@ -348,6 +353,10 @@ function SettingsPage() {
             <span>Tampilan bayar</span>
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="ringkasan" className="mt-4">
+          <MerchantOverviewSection />
+        </TabsContent>
 
         <TabsContent value="toko" className="mt-4">
             {/* Identitas Bisnis */}

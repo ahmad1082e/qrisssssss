@@ -57,6 +57,8 @@ import {
   triggerLiveHealthProbeAction,
   updateIncidentAction,
 } from "@/lib/dashboard.functions";
+import { MaintenanceControlSection } from "@/components/MaintenanceControlSection";
+import { ObservabilitySection } from "@/components/ObservabilitySection";
 import { formatDateTime } from "@/lib/format";
 import type {
   IncidentSeverity,
@@ -629,6 +631,10 @@ function DashboardStatusPage() {
           )}
         </CardContent>
       </Card>
+
+      <ObservabilitySection />
+
+      <MaintenanceControlSection />
 
       {/* Incident & Maintenance Actions Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-border  bg-card  shadow-xs">
