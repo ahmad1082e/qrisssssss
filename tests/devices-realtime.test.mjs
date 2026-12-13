@@ -167,3 +167,40 @@ test("ingest: heartbeat tercatat, revoked ditolak, tanpa baris tetap jalan", () 
   assert.match(server, /decideDeviceAccess\(data\) === "revoked"/);
   assert.match(server, /isDevicesTableMissing/);
 });
+
+test("halaman perangkat: keadaan jujur, konfirmasi, audit, menu HP tetap 5", () => {
+  const page = read("src/routes/_authenticated/dashboard.devices.tsx");
+  assert.match(page, /Fitur perangkat belum aktif/);
+  assert.match(page, /20261213040000_devices\.sql/);
+  assert.match(page, /Belum ada perangkat tercatat/);
+  assert.match(page, /Putuskan akses/);
+  assert.match(page, /deviceIdMasked/);
+  assert.doesNotMatch(page, /device\.deviceId[^M]/);
+  const fns = read("src/lib/devices.functions.ts");
+  assert.match(fns, /action: "device_disconnected"/);
+  assert.match(fns, /action: "device_restored"/);
+  const layout = read("src/routes/_authenticated/dashboard.tsx");
+  assert.match(layout, /\/dashboard\/devices/);
+  // Menu bawah HP tetap 4 + Lainnya; Perangkat masuk Lainnya.
+  const mobileNav = layout.match(/const MOBILE_NAV = \[([\s\S]*?)\] as const;/)[1];
+  assert.doesNotMatch(mobileNav, /devices/);
+  assert.equal((mobileNav.match(/to:/g) ?? []).length, 4);
+});
+
+test("realtime terfilter merchant, dedupe, backoff, indikator; tanpa langganan log", () => {
+  const hook = read("src/hooks/use-merchant-realtime.ts");
+  assert.match(hook, /filter: `merchant_id=eq\.\$\{merchantId\}`/);
+  assert.match(hook, /createRealtimeDedupe/);
+  assert.match(hook, /realtimeBackoffDelayMs/);
+  for (const page of [
+    "src/routes/_authenticated/dashboard.index.tsx",
+    "src/routes/_authenticated/dashboard.transactions.tsx",
+  ]) {
+    const source = read(page);
+    assert.match(source, /useMerchantInvoiceRealtime/);
+    assert.match(source, /<RealtimeStatus/);
+    assert.doesNotMatch(source, /postgres_changes/);
+    // Polling penopang tetap ada.
+    assert.match(source, /refetchInterval: 30_000/);
+  }
+});

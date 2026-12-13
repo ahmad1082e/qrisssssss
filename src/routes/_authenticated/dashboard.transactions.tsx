@@ -49,13 +49,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { supabase } from "@/integrations/supabase/client";
+import { RealtimeStatus } from "@/components/RealtimeStatus";
+import { useMerchantInvoiceRealtime } from "@/hooks/use-merchant-realtime";
 import {
   cancelInvoiceManually,
   clearTestNotifications,
   type DashboardInvoice,
   exportTransactions,
   getTransactionDetail,
+  getWorkspace,
   listNotificationEvents,
   listTransactions,
   markInvoicePaidManually,
@@ -118,6 +120,7 @@ function TransactionsPage() {
   const markPaid = useServerFn(markInvoicePaidManually);
   const cancelInvoiceFn = useServerFn(cancelInvoiceManually);
   const clearTestFn = useServerFn(clearTestNotifications);
+  const fetchWorkspace = useServerFn(getWorkspace);
 
   const [activeTab, setActiveTab] = useState<"invoices" | "notifications">("invoices");
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]>("ALL");
@@ -199,30 +202,26 @@ function TransactionsPage() {
     placeholderData: (prev) => prev,
   });
 
-  // Supabase Realtime
-  useEffect(() => {
-    const channel = supabase
-      .channel("transactions-live-channel")
-      .on("postgres_changes", { event: "*", schema: "public", table: "invoices" }, () => {
-        void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-        void queryClient.invalidateQueries({ queryKey: ["transaction-detail"] });
-        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
-        void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
-      })
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "notification_events" },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ["notification-events"] });
-          void queryClient.invalidateQueries({ queryKey: ["workspace"] });
-        },
-      )
-      .subscribe();
+  // Merchant untuk filter realtime (query workspace yang sama
+  // dengan kerangka dashboard, jadi tidak ada permintaan tambahan
+  // yang berarti).
+  const workspace = useQuery({
+    queryKey: ["workspace"],
+    queryFn: () => fetchWorkspace({}),
+    refetchInterval: 30_000,
+  });
 
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [queryClient]);
+  // Realtime tagihan terfilter merchant ini, dedupe event, dan
+  // reconnect backoff. Log notifikasi server-only sejak tahap 2
+  // (raw_text tidak dibuka ke klien), jadi tab log memakai polling
+  // 30 detik di query events di atas.
+  const realtimeStatus = useMerchantInvoiceRealtime(workspace.data?.merchant.id, () => {
+    void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    void queryClient.invalidateQueries({ queryKey: ["transaction-detail"] });
+    void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+    void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
+    void queryClient.invalidateQueries({ queryKey: ["notification-events"] });
+  });
 
   const markPaidMutation = useMutation({
     mutationFn: (invoiceId: string) => markPaid({ data: { invoiceId } }),
@@ -367,6 +366,9 @@ function TransactionsPage() {
           <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
             Semua tagihan toko kamu. Ketuk satu baris untuk lihat detailnya.
           </p>
+          <div className="mt-1.5">
+            <RealtimeStatus status={realtimeStatus} />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

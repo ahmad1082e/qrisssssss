@@ -59,7 +59,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { supabase } from "@/integrations/supabase/client";
+import { RealtimeStatus } from "@/components/RealtimeStatus";
+import { useMerchantInvoiceRealtime } from "@/hooks/use-merchant-realtime";
 import {
   createInvoiceFromDashboard,
   getAdvancedAnalytics,
@@ -160,24 +161,17 @@ function DashboardOverview() {
     refetchInterval: 60_000,
   });
 
-  // Realtime Supabase Subscription
-  useEffect(() => {
-    const channel = supabase
-      .channel("dashboard-realtime-invoices")
-      .on("postgres_changes", { event: "*", schema: "public", table: "invoices" }, () => {
-        void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
-        void queryClient.invalidateQueries({ queryKey: ["today-summary"] });
-        void queryClient.invalidateQueries({ queryKey: ["overview-summary"] });
-        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
-        void queryClient.invalidateQueries({ queryKey: ["invoices"] });
-        void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [queryClient]);
+  // Realtime tagihan terfilter merchant ini, dengan dedupe event
+  // dan reconnect backoff. Polling 30 detik di query di atas tetap
+  // jalan sebagai penopang bila realtime putus.
+  const realtimeStatus = useMerchantInvoiceRealtime(analyticsQuery.data?.merchant.id, () => {
+    void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
+    void queryClient.invalidateQueries({ queryKey: ["today-summary"] });
+    void queryClient.invalidateQueries({ queryKey: ["overview-summary"] });
+    void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+    void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+    void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+  });
 
   // Invoice creation mutation
   const mutation = useMutation({
@@ -391,6 +385,9 @@ function DashboardOverview() {
           <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
             Pemasukan, transaksi terbaru, dan status HP forwarder toko kamu.
           </p>
+          <div className="mt-1.5">
+            <RealtimeStatus status={realtimeStatus} />
+          </div>
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
@@ -513,6 +510,13 @@ function DashboardOverview() {
                 ? `Terakhir aktif ${lastActiveAgo} menit lalu.`
                 : "Pasang aplikasi forwarder di HP toko kamu, lalu hubungkan."}
             </p>
+            <Link
+              to="/dashboard/devices"
+              className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary-strong hover:underline"
+            >
+              Lihat perangkat
+              <ArrowRight className="size-3" />
+            </Link>
           </div>
         </div>
         <div className="mt-3">
