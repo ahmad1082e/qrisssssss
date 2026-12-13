@@ -309,6 +309,81 @@ export type Database = {
           },
         ]
       }
+      webhook_outbox: {
+        Row: {
+          attempts: number
+          created_at: string
+          dedupe_key: string
+          delivered_at: string | null
+          event: string
+          id: string
+          invoice_id: string | null
+          last_error: string | null
+          last_response_status: number | null
+          locked_at: string | null
+          merchant_id: string
+          next_attempt_at: string
+          payload: string
+          signature_timestamp: string
+          status: string
+          target_url: string
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          dedupe_key: string
+          delivered_at?: string | null
+          event: string
+          id?: string
+          invoice_id?: string | null
+          last_error?: string | null
+          last_response_status?: number | null
+          locked_at?: string | null
+          merchant_id: string
+          next_attempt_at?: string
+          payload: string
+          signature_timestamp: string
+          status?: string
+          target_url: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          dedupe_key?: string
+          delivered_at?: string | null
+          event?: string
+          id?: string
+          invoice_id?: string | null
+          last_error?: string | null
+          last_response_status?: number | null
+          locked_at?: string | null
+          merchant_id?: string
+          next_attempt_at?: string
+          payload?: string
+          signature_timestamp?: string
+          status?: string
+          target_url?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhook_outbox_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "webhook_outbox_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

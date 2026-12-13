@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { signPayload } from "@/lib/keys.server";
 import { validateWebhookUrl } from "@/lib/security.server";
@@ -14,6 +16,116 @@ export type WebhookInvoice = {
   description: string | null;
   customer_name: string | null;
 };
+
+/**
+ * Jadwal retry antrean webhook keluar (outbox), dalam menit, untuk percobaan
+ * worker ke-1, ke-2, dst. Setelah percobaan worker terakhir gagal, baris
+ * ditandai DEAD. Nilai yang sama dipakai scripts/falyzx-webhook-worker.mjs.
+ */
+export const WEBHOOK_OUTBOX_BACKOFF_MINUTES = [1, 5, 15, 60, 240, 720, 1440];
+export const WEBHOOK_OUTBOX_MAX_ATTEMPTS = WEBHOOK_OUTBOX_BACKOFF_MINUTES.length + 1;
+
+function outboxDedupeKey(merchantId: string, invoice: WebhookInvoice, event: string): string {
+  // Identitas event, bukan timestamp kirim: event yang sama untuk invoice
+  // yang sama tidak boleh masuk antrean dua kali.
+  return createHash("sha256")
+    .update(
+      [
+        merchantId,
+        invoice.id,
+        event,
+        invoice.status,
+        String(invoice.amount_final),
+        invoice.paid_at ?? "",
+      ].join("|"),
+    )
+    .digest("hex");
+}
+
+/**
+ * Simpan webhook yang gagal ke antrean persisten (public.webhook_outbox)
+ * supaya worker cron mengirim ulang dengan backoff. Payload disimpan persis
+ * seperti body pertama; secret tidak disimpan (worker membaca api_keys).
+ *
+ * Aman bila tabel belum ada (migration 20261213000000 belum dijalankan):
+ * mengembalikan false dan jalur lama (alert Telegram) tetap berjalan.
+ */
+async function enqueueWebhookOutbox(input: {
+  merchantId: string;
+  invoice: WebhookInvoice;
+  safeInvoiceId: string | null;
+  event: string;
+  targetUrl: string;
+  body: string;
+  timestamp: string;
+  lastError: string;
+  lastResponseStatus: number | null;
+}): Promise<boolean> {
+  const dedupeKey = outboxDedupeKey(input.merchantId, input.invoice, input.event);
+  const nextAttemptAt = new Date(
+    Date.now() + (WEBHOOK_OUTBOX_BACKOFF_MINUTES[0] ?? 1) * 60_000,
+  ).toISOString();
+  try {
+    const { error } = await supabaseAdmin.from("webhook_outbox").insert({
+      merchant_id: input.merchantId,
+      invoice_id: input.safeInvoiceId,
+      dedupe_key: dedupeKey,
+      event: input.event,
+      target_url: input.targetUrl,
+      payload: input.body,
+      signature_timestamp: input.timestamp,
+      status: "PENDING",
+      attempts: 0,
+      next_attempt_at: nextAttemptAt,
+      last_error: input.lastError.slice(0, 500),
+      last_response_status: input.lastResponseStatus,
+    });
+    if (!error) return true;
+
+    if (error.code === "23505") {
+      // Event yang sama sudah pernah masuk antrean.
+      const { data: existing } = await supabaseAdmin
+        .from("webhook_outbox")
+        .select("id, status")
+        .eq("dedupe_key", dedupeKey)
+        .maybeSingle();
+      if (!existing) return false;
+      if (existing.status === "PENDING" || existing.status === "PROCESSING" || existing.status === "FAILED") {
+        // Sudah antre dan akan dikirim worker; jangan dobel.
+        return true;
+      }
+      // DELIVERED/DEAD tapi event ini gagal lagi sekarang: antrekan ulang.
+      const { error: resetError } = await supabaseAdmin
+        .from("webhook_outbox")
+        .update({
+          target_url: input.targetUrl,
+          payload: input.body,
+          signature_timestamp: input.timestamp,
+          status: "PENDING",
+          attempts: 0,
+          next_attempt_at: nextAttemptAt,
+          last_error: input.lastError.slice(0, 500),
+          last_response_status: input.lastResponseStatus,
+          locked_at: null,
+          delivered_at: null,
+        })
+        .eq("id", existing.id);
+      return !resetError;
+    }
+
+    console.warn(
+      "[webhook-outbox] Gagal menyimpan antrean (migration webhook_outbox mungkin belum dijalankan):",
+      error.message,
+    );
+    return false;
+  } catch (error) {
+    console.warn(
+      "[webhook-outbox] Gagal menyimpan antrean:",
+      error instanceof Error ? error.message : "unknown error",
+    );
+    return false;
+  }
+}
 
 export async function deliverInvoiceWebhook(
   merchantId: string,
@@ -70,6 +182,9 @@ export async function deliverInvoiceWebhook(
   const secret = key.webhook_secret || "";
   const signature = secret ? signPayload(secret, body) : "";
 
+  let lastStatus: number | null = null;
+  let lastError = "Gagal terkirim setelah 3 kali percobaan (HTTP status tidak 2xx)";
+
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     let status: number | null = null;
     let responseBody = "";
@@ -100,6 +215,12 @@ export async function deliverInvoiceWebhook(
     }
 
     const succeeded = status !== null && status >= 200 && status < 300;
+    lastStatus = status;
+    lastError = succeeded
+      ? ""
+      : status !== null
+        ? `HTTP ${status}: ${responseBody}`.slice(0, 500)
+        : responseBody.slice(0, 500);
 
     await supabaseAdmin.from("webhook_deliveries").insert({
       merchant_id: merchantId,
@@ -117,7 +238,22 @@ export async function deliverInvoiceWebhook(
     }
   }
 
-  // All 3 attempts failed: alert merchant via Telegram
+  // All 3 immediate attempts failed: persist to the outbox for worker retry
+  // with backoff instead of losing the webhook. If the outbox table does not
+  // exist yet this returns false and only the Telegram alert below remains.
+  const queued = await enqueueWebhookOutbox({
+    merchantId,
+    invoice,
+    safeInvoiceId,
+    event,
+    targetUrl: key.webhook_url,
+    body,
+    timestamp,
+    lastError,
+    lastResponseStatus: lastStatus,
+  });
+
+  // Alert merchant via Telegram
   void (async () => {
     try {
       const { sendTelegramNotification, formatWebhookFailedMessage } =
@@ -126,7 +262,9 @@ export async function deliverInvoiceWebhook(
         invoiceRef: invoice.invoice_ref,
         targetUrl: key.webhook_url,
         attempt: 3,
-        error: "Gagal terkirim setelah 3 kali percobaan (HTTP status tidak 2xx)",
+        error: queued
+          ? "Gagal terkirim setelah 3 kali percobaan. Webhook masuk antrean dan akan dikirim ulang otomatis dengan jeda bertahap."
+          : "Gagal terkirim setelah 3 kali percobaan (HTTP status tidak 2xx)",
       });
       await sendTelegramNotification(merchantId, "notify_webhook_failed", msg, {
         dedupeKey: `webhook_fail_${invoice.id}`,
