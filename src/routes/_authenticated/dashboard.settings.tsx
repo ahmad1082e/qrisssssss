@@ -283,6 +283,7 @@ function SettingsPage() {
 
   async function handleSignOut() {
     await supabase.auth.signOut();
+    queryClient.clear();
     void navigate({ to: "/auth" });
   }
 

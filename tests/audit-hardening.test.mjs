@@ -149,3 +149,30 @@ test("preferensi/token Telegram persisten terenkripsi, bukan hanya memori", () =
   assert.match(tg, /aes-256-gcm/);
   assert.match(tg, /persisted/);
 });
+
+test("cache dibersihkan saat sign-out dan sesi kedaluwarsa redirect", () => {
+  const layout = fs.readFileSync("src/routes/_authenticated/dashboard.tsx", "utf8");
+  assert.match(layout, /queryClient\.clear\(\)/);
+  assert.match(layout, /onAuthStateChange/);
+  assert.match(layout, /\["workspace", userId\]/);
+});
+
+test("status publik di-cache, insiden persisten, Joy kuota persisten+fallback", () => {
+  const mon = fs.readFileSync("src/lib/monitoring.server.ts", "utf8");
+  assert.match(mon, /publicStatusCache/);
+  assert.match(mon, /system_incidents/);
+  const joy = fs.readFileSync("src/lib/joy.server.ts", "utf8");
+  assert.match(joy, /falyzx_joy_usage_hit/);
+  assert.match(joy, /refundQuota/);
+  assert.match(joy, /source: "deterministic"/);
+});
+
+test("IP klien dari header tepercaya nginx, bukan entri pertama XFF", () => {
+  const sec = fs.readFileSync("src/lib/security-helpers.server.ts", "utf8");
+  assert.match(sec, /x-real-ip/);
+  assert.match(sec, /parts\[parts\.length - 1\]/);
+  const login = fs.readFileSync("src/routes/api/public/app/login.ts", "utf8");
+  assert.match(login, /login_email:/);
+  const ingest = fs.readFileSync("src/routes/api/public/ingest/notification.ts", "utf8");
+  assert.match(ingest, /ingest_key:/);
+});

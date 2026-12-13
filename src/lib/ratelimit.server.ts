@@ -41,6 +41,16 @@ export function checkRateLimit(
   }
 
   const now = Date.now();
+  // Batas ukuran store: identifier palsu tidak boleh menguras memori.
+  if (store.size > 50_000) {
+    for (const [key, rec] of store.entries()) {
+      if (now - rec.lastRefill > windowMs) store.delete(key);
+      if (store.size <= 40_000) break;
+    }
+    if (store.size > 50_000 && !store.has(identifier)) {
+      return { allowed: false, limit, remaining: 0, resetSeconds: Math.ceil(windowMs / 1000) };
+    }
+  }
   let record = store.get(identifier);
 
   if (!record) {

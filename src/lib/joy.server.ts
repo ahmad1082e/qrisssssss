@@ -15,6 +15,7 @@ import {
   shouldRotateJoyModel,
   type JoyMode,
 } from "@/lib/joy-ai";
+import { createHash } from "node:crypto";
 import { computeSalesReport, type SalesReportTimeframe } from "@/lib/intelligence.server";
 import { untypedTable } from "@/lib/untyped-db.server";
 
@@ -54,8 +55,70 @@ function usedToday(merchantId: string): number {
   return entry && entry.date === wibDate() ? entry.used : 0;
 }
 
-export function getJoyStatus(merchantId: string): JoyStatus {
-  const used = usedToday(merchantId);
+/** Kuota persisten lewat RPC joy_daily_usage; fallback memori proses
+ * selama migration 20261214000000 belum jalan. */
+async function readPersistedUsage(merchantId: string): Promise<number | null> {
+  try {
+    const { data, error } = await untypedTable<{ used_count: number }>("joy_daily_usage")
+      .select("used_count")
+      .eq("merchant_id", merchantId)
+      .eq("usage_date", wibDate())
+      .maybeSingle();
+    if (error) return null;
+    return data?.used_count ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+async function hitQuota(merchantId: string): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    type RpcCaller = (
+      fn: string,
+      args: Record<string, string | number>,
+    ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    const callRpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as RpcCaller;
+    const { data, error } = await callRpc("falyzx_joy_usage_hit", {
+      p_merchant_id: merchantId,
+      p_limit: DAILY_LIMIT,
+    });
+    if (error) throw new Error(error.message);
+    const row = (Array.isArray(data) ? data[0] : data) as
+      | { allowed?: unknown; used_count?: unknown }
+      | undefined;
+    if (!row || typeof row.allowed !== "boolean") throw new Error("Respons kuota tidak dikenal.");
+    usageStore.set(merchantId, { date: wibDate(), used: Number(row.used_count ?? 0) });
+    return row.allowed;
+  } catch {
+    if (usedToday(merchantId) >= DAILY_LIMIT) return false;
+    usageStore.set(merchantId, { date: wibDate(), used: usedToday(merchantId) + 1 });
+    return true;
+  }
+}
+
+async function refundQuota(merchantId: string): Promise<void> {
+  usageStore.set(merchantId, {
+    date: wibDate(),
+    used: Math.max(0, usedToday(merchantId) - 1),
+  });
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    type RpcCaller = (
+      fn: string,
+      args: Record<string, string>,
+    ) => PromiseLike<{ error: { message: string } | null }>;
+    const callRpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as RpcCaller;
+    await callRpc("falyzx_joy_usage_refund", { p_merchant_id: merchantId });
+  } catch {
+    // Fallback memori sudah dikembalikan di atas.
+  }
+}
+
+export async function getJoyStatus(merchantId: string): Promise<JoyStatus> {
+  const persisted = await readPersistedUsage(merchantId);
+  const used = persisted ?? usedToday(merchantId);
+  if (persisted !== null) usageStore.set(merchantId, { date: wibDate(), used: persisted });
   return {
     active: Boolean(process.env["GEMINI_API_KEY"]?.trim()),
     models: JOY_MODELS,
@@ -112,12 +175,13 @@ async function recordAnalysis(
   text: string,
 ): Promise<void> {
   try {
-    await untypedTable("joy_analyses").insert({
+    const { error } = await untypedTable("joy_analyses").insert({
       merchant_id: merchantId,
       mode,
       model,
       result_text: text.slice(0, 4000),
     });
+    if (error) console.warn("[joy] Analisis gagal dicatat:", error.message);
   } catch {
     // Tabel belum ada (migration belum jalan): hasil tetap dikembalikan.
   }
@@ -131,7 +195,7 @@ export async function askJoy(
 ): Promise<JoyAnswer> {
   const overview = await computeSalesReport(merchantId, timeframe);
   const deterministic = overview.autoSummary.filter(Boolean).join("\n");
-  const status = getJoyStatus(merchantId);
+  const status = await getJoyStatus(merchantId);
 
   if (!status.active) {
     return {
@@ -147,7 +211,11 @@ export async function askJoy(
     };
   }
 
-  const cacheKey = `${merchantId}:${mode}:${timeframe}:${wibDate()}:${mode === "QUESTION" ? (question ?? "").slice(0, 80) : ""}`;
+  const questionHash =
+    mode === "QUESTION"
+      ? createHash("sha256").update(question ?? "").digest("hex")
+      : "";
+  const cacheKey = `${merchantId}:${mode}:${timeframe}:${wibDate()}:${questionHash}`;
   const cached = cacheStore.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
     return { ...cached.answer, cached: true };
@@ -182,8 +250,35 @@ export async function askJoy(
     systemPerformance: overview.systemPerformance,
   });
 
-  usageStore.set(merchantId, { date: wibDate(), used: usedToday(merchantId) + 1 });
-  const { text, model } = await callGemini(buildJoyPrompt(mode, aggregate, question));
+  if (!(await hitQuota(merchantId))) {
+    return {
+      active: true,
+      source: "deterministic",
+      mode,
+      text: deterministic,
+      model: null,
+      generatedAt: new Date().toISOString(),
+      cached: false,
+      notice: `Batas ${DAILY_LIMIT} analisis AI per hari untuk toko kamu sudah tercapai. Yang tampil ringkasan otomatis.`,
+    };
+  }
+  let text: string;
+  let model: string;
+  try {
+    ({ text, model } = await callGemini(buildJoyPrompt(mode, aggregate, question)));
+  } catch (err) {
+    await refundQuota(merchantId);
+    return {
+      active: true,
+      source: "deterministic",
+      mode,
+      text: deterministic,
+      model: null,
+      generatedAt: new Date().toISOString(),
+      cached: false,
+      notice: `Joy AI sedang tidak bisa menjawab (${err instanceof Error ? err.message : "gangguan model"}). Yang tampil ringkasan otomatis, dan kuota harian tidak terpotong.`,
+    };
+  }
   const answer: JoyAnswer = {
     active: true,
     source: "ai",
@@ -194,6 +289,10 @@ export async function askJoy(
     cached: false,
     notice: null,
   };
+  if (cacheStore.size >= 200) {
+    const oldest = [...cacheStore.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (oldest) cacheStore.delete(oldest[0]);
+  }
   cacheStore.set(cacheKey, { at: Date.now(), answer });
   await recordAnalysis(merchantId, mode, model, text);
   return answer;

@@ -127,6 +127,31 @@ async function enqueueWebhookOutbox(input: {
   }
 }
 
+/** Baca body respons maksimal 8 KB supaya endpoint jahat tidak menguras memori. */
+async function readBoundedBody(response: Response): Promise<string> {
+  try {
+    const reader = response.body?.getReader();
+    if (!reader) return (await response.text()).slice(0, 500);
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        total += value.length;
+        if (total >= 8192) {
+          await reader.cancel().catch(() => undefined);
+          break;
+        }
+      }
+    }
+    return Buffer.concat(chunks).toString("utf8").slice(0, 500);
+  } catch {
+    return "";
+  }
+}
+
 export async function deliverInvoiceWebhook(
   merchantId: string,
   invoice: WebhookInvoice,
@@ -136,6 +161,8 @@ export async function deliverInvoiceWebhook(
     .select("webhook_url, webhook_secret")
     .eq("merchant_id", merchantId)
     .eq("is_active", true)
+    .like("key_prefix", "csk_live%")
+    .not("label", "ilike", "Android:%")
     .not("webhook_url", "is", null)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -180,7 +207,22 @@ export async function deliverInvoiceWebhook(
   });
 
   const secret = key.webhook_secret || "";
-  const signature = secret ? signPayload(secret, body) : "";
+  if (!secret) {
+    await supabaseAdmin.from("webhook_deliveries").insert({
+      merchant_id: merchantId,
+      invoice_id: safeInvoiceId,
+      target_url: key.webhook_url,
+      attempt: 1,
+      response_status: null,
+      response_body: "Webhook tidak dikirim: secret webhook kosong. Putar secret webhook di dashboard.",
+      succeeded: false,
+    });
+    return;
+  }
+  const signature = signPayload(secret, body);
+  // Signature v2 mengikat timestamp (anti-replay); header lama tetap
+  // dikirim untuk kompatibilitas penerima yang sudah jalan.
+  const signatureV2 = signPayload(secret, `${timestamp}.${body}`);
 
   let lastStatus: number | null = null;
   let lastError = "Gagal terkirim setelah 3 kali percobaan (HTTP status tidak 2xx)";
@@ -204,12 +246,13 @@ export async function deliverInvoiceWebhook(
           "x-factqris-event": event,
           "x-casaku-signature": signature,
           "x-casaku-event": event,
+          "x-falyzx-signature-v2": `sha256=${signatureV2}`,
         },
         body,
         signal: AbortSignal.timeout(10_000),
       });
       status = response.status;
-      responseBody = (await response.text()).slice(0, 500);
+      responseBody = await readBoundedBody(response);
     } catch (error) {
       responseBody = error instanceof Error ? error.message : "network error";
     }

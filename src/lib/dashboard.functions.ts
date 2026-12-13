@@ -51,7 +51,8 @@ export const getWorkspace = createServerFn({ method: "GET" })
       .select("id, label, key_prefix, webhook_url, webhook_secret, last_used_at, created_at")
       .eq("merchant_id", merchant.id)
       .eq("is_active", true)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(100);
 
     // Cari timestamp last_used_at paling baru dari seluruh perangkat atau API key merchant
     const latestLastUsedAt = allKeys?.reduce<string | null>((latest, current) => {
@@ -331,28 +332,40 @@ export const rotateLicenseKey = createServerFn({ method: "POST" })
     const access = await resolveEffectiveMerchant(context.userId);
     const merchant = access.merchant;
     requirePermission(access.role, "api_keys.manage");
+    // Rotasi hanya key live non-forwarder; sandbox dan key Android
+    // tidak ikut dicabut. Webhook URL + secret diteruskan ke key baru.
     const { data: previous } = await supabaseAdmin
       .from("api_keys")
-      .select("id, webhook_url")
+      .select("id, webhook_url, webhook_secret")
       .eq("merchant_id", merchant.id)
       .eq("is_active", true)
-      .order("created_at", { ascending: true })
+      .like("key_prefix", "csk_live%")
+      .not("label", "ilike", "Android:%")
+      .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    await supabaseAdmin
+    const { error: deactivateError } = await supabaseAdmin
       .from("api_keys")
       .update({ is_active: false })
-      .eq("merchant_id", merchant.id);
+      .eq("merchant_id", merchant.id)
+      .like("key_prefix", "csk_live%")
+      .not("label", "ilike", "Android:%");
+    if (deactivateError) throw new Error("Gagal memutar API key. Coba lagi sebentar.");
 
     const created = await createApiKeyForMerchant(merchant.id, "Default");
+    const { invalidateLicenseKeyCache } = await import("@/lib/merchant.server");
+    invalidateLicenseKeyCache();
 
-    if (previous?.webhook_url) {
+    if (previous?.webhook_url || previous?.webhook_secret) {
       await supabaseAdmin
         .from("api_keys")
-        .update({ webhook_url: previous.webhook_url })
+        .update({
+          webhook_url: previous.webhook_url,
+          ...(previous.webhook_secret ? { webhook_secret: previous.webhook_secret } : {}),
+        })
         .eq("merchant_id", merchant.id)
-        .eq("is_active", true);
+        .eq("key_prefix", created.prefix);
     }
 
     const { writeAuditLog } = await import("@/lib/audit.server");
@@ -390,7 +403,8 @@ export const listApiKeys = createServerFn({ method: "GET" })
       .select("id, label, key_prefix, is_active, last_used_at, created_at")
       .eq("merchant_id", merchant.id)
       .eq("is_active", true)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(100);
 
     return (data ?? []).map((row) => ({
       id: row.id,
@@ -464,7 +478,9 @@ export const revokeApiKey = createServerFn({ method: "POST" })
       .eq("id", data.apiKeyId)
       .eq("merchant_id", merchant.id);
 
-    if (error) throw new Error(error.message);
+    if (error) throw new Error("Gagal mencabut API key. Coba lagi sebentar.");
+    const { invalidateLicenseKeyCache } = await import("@/lib/merchant.server");
+    invalidateLicenseKeyCache(data.apiKeyId);
     const { writeAuditLog } = await import("@/lib/audit.server");
     await writeAuditLog({
       merchantId: merchant.id,
@@ -702,7 +718,12 @@ export const listAuditLogs = createServerFn({ method: "GET" })
       .eq("merchant_id", merchant.id)
       .order("created_at", { ascending: false })
       .limit(30);
-    if (error) return { available: false, items: [] };
+    if (error) {
+      const { isTableMissing } = await import("@/lib/untyped-db.server");
+      if (isTableMissing(error)) return { available: false, items: [] };
+      console.error("[audit] gagal membaca audit log:", error.message);
+      throw new Error("Gagal memuat audit log. Coba lagi sebentar.");
+    }
     return {
       available: true,
       items: (rows ?? []).map((row) => ({
@@ -736,12 +757,18 @@ export const saveWebhookUrl = createServerFn({ method: "POST" })
     const access = await resolveEffectiveMerchant(context.userId);
     const merchant = access.merchant;
     requirePermission(access.role, "integrations.manage");
-    const { error } = await supabaseAdmin
+    const { data: updatedRows, error } = await supabaseAdmin
       .from("api_keys")
       .update({ webhook_url: trimmed || null })
       .eq("merchant_id", merchant.id)
-      .eq("is_active", true);
+      .eq("is_active", true)
+      .like("key_prefix", "csk_live%")
+      .not("label", "ilike", "Android:%")
+      .select("id");
     if (error) throw new Error("Gagal menyimpan URL webhook.");
+    if (!updatedRows || updatedRows.length === 0) {
+      throw new Error("Belum ada API key live aktif. Buat API key live dulu di halaman Developer.");
+    }
     const { writeAuditLog } = await import("@/lib/audit.server");
     await writeAuditLog({
       merchantId: merchant.id,
@@ -765,12 +792,18 @@ export const rotateWebhookSecret = createServerFn({ method: "POST" })
     const merchant = access.merchant;
     requirePermission(access.role, "integrations.manage");
     const newSecret = randomBytes(24).toString("hex");
-    const { error } = await supabaseAdmin
+    const { data: updatedRows, error } = await supabaseAdmin
       .from("api_keys")
       .update({ webhook_secret: newSecret })
       .eq("merchant_id", merchant.id)
-      .eq("is_active", true);
+      .eq("is_active", true)
+      .like("key_prefix", "csk_live%")
+      .not("label", "ilike", "Android:%")
+      .select("id");
     if (error) throw new Error("Gagal memutar secret webhook.");
+    if (!updatedRows || updatedRows.length === 0) {
+      throw new Error("Belum ada API key live aktif. Buat API key live dulu di halaman Developer.");
+    }
     const { writeAuditLog } = await import("@/lib/audit.server");
     await writeAuditLog({
       merchantId: merchant.id,
@@ -1666,7 +1699,10 @@ export const testWebhook = createServerFn({ method: "POST" })
       .select("webhook_url, webhook_secret")
       .eq("merchant_id", merchant.id)
       .eq("is_active", true)
-      .order("created_at", { ascending: true })
+      .like("key_prefix", "csk_live%")
+      .not("label", "ilike", "Android:%")
+      .not("webhook_url", "is", null)
+      .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
@@ -3250,16 +3286,26 @@ export const sendDailySummaryNotification = createServerFn({ method: "POST" })
     const merchant = access.merchant;
     requirePermission(access.role, "settings.manage");
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const { wibDateString, wibDayStart, shiftWibDate } = await import("@/lib/analytics-shared");
+    const todayStr = wibDateString(new Date());
+    const startOfDay = wibDayStart(todayStr);
+    const endOfDay = wibDayStart(shiftWibDate(todayStr, 1));
 
-    const { data: rows } = await supabaseAdmin
-      .from("invoices")
-      .select("status, amount_final, created_at, paid_at")
-      .eq("merchant_id", merchant.id)
-      .gte("created_at", startOfDay.toISOString());
-
-    const invoices = rows ?? [];
+    type DailyRow = { status: string; amount_final: number };
+    const invoices: DailyRow[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data: rows, error: dailyError } = await supabaseAdmin
+        .from("invoices")
+        .select("status, amount_final")
+        .eq("merchant_id", merchant.id)
+        .gte("created_at", startOfDay.toISOString())
+        .lt("created_at", endOfDay.toISOString())
+        .order("created_at", { ascending: true })
+        .range(from, from + 999);
+      if (dailyError) throw new Error("Gagal memuat data ringkasan harian. Coba lagi sebentar.");
+      invoices.push(...((rows ?? []) as DailyRow[]));
+      if (!rows || rows.length < 1000) break;
+    }
     const paid = invoices.filter((i) => i.status === "PAID");
     const pending = invoices.filter((i) => i.status === "PENDING");
     const totalRev = paid.reduce((s, i) => s + i.amount_final, 0);
@@ -3322,7 +3368,9 @@ export const askSalesReport = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { resolveEffectiveMerchant } = await import("@/lib/team.server");
     const { askSalesReportChat } = await import("@/lib/intelligence.server");
+    const { requirePermission } = await import("@/lib/team.server");
     const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "transactions.write");
     const merchant = access.merchant;
 
     const answer = await askSalesReportChat(merchant.id, data.question, data.timeframe ?? "WEEKLY");
@@ -3368,9 +3416,13 @@ export const askJoy = createServerFn({ method: "POST" })
         .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { askJoy: ask } = await import("@/lib/joy.server");
+    const { checkRateLimitPersistent } = await import("@/lib/ratelimit.server");
     const access = await resolveEffectiveMerchant(context.userId);
+    requirePermission(access.role, "transactions.write");
+    const limit = await checkRateLimitPersistent(`joy:${context.userId}`, 20, 3600);
+    if (!limit.allowed) throw new Error("Terlalu banyak permintaan Joy. Coba lagi nanti.");
     return ask(access.merchant.id, data.mode, data.timeframe ?? "WEEKLY", data.question);
   });
 

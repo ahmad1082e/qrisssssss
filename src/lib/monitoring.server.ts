@@ -145,11 +145,90 @@ const SERVICE_METADATA: Record<MonitoredServiceId, { name: string; description: 
   },
 };
 
-// In-memory incident and maintenance store. Starts empty: only incidents
-// recorded through the admin actions below are ever shown.
+// Insiden/maintenance persisten di tabel system_incidents (migration
+// 20261214000000); banner maintenance memakai system_maintenance
+// (ops.server) dan digabung saat dibaca supaya satu sumber kebenaran.
+// Store proses hanya fallback selama tabel belum ada.
 let incidentsStore: SystemIncident[] = [];
-
 let maintenanceStore: ScheduledMaintenance[] = [];
+
+type IncidentRow = {
+  id: string;
+  kind: string;
+  title: string;
+  service_id: string;
+  severity: string | null;
+  status: string;
+  description: string | null;
+  scheduled_start: string | null;
+  scheduled_end: string | null;
+  updates: IncidentUpdate[] | null;
+  resolved_at: string | null;
+  created_at: string;
+};
+
+async function loadPersistedIncidents(): Promise<{
+  incidents: SystemIncident[];
+  maintenances: ScheduledMaintenance[];
+} | null> {
+  try {
+    const { untypedTable } = await import("@/lib/untyped-db.server");
+    const { data, error } = await untypedTable<IncidentRow>("system_incidents")
+      .select(
+        "id, kind, title, service_id, severity, status, description, scheduled_start, scheduled_end, updates, resolved_at, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) return null;
+    const incidents: SystemIncident[] = [];
+    const maintenances: ScheduledMaintenance[] = [];
+    for (const row of data ?? []) {
+      const serviceId = row.service_id as MonitoredServiceId;
+      if (row.kind === "maintenance") {
+        maintenances.push({
+          id: row.id,
+          title: row.title,
+          serviceId,
+          serviceName: SERVICE_METADATA[serviceId]?.name || row.service_id,
+          description: row.description ?? "",
+          scheduledStart: row.scheduled_start ?? row.created_at,
+          scheduledEnd: row.scheduled_end ?? row.created_at,
+          status: row.status as MaintenanceStatus,
+          createdAt: row.created_at,
+        });
+      } else {
+        incidents.push({
+          id: row.id,
+          title: row.title,
+          serviceId,
+          serviceName: SERVICE_METADATA[serviceId]?.name || row.service_id,
+          severity: (row.severity ?? "MINOR") as IncidentSeverity,
+          status: row.status as IncidentStatus,
+          createdAt: row.created_at,
+          resolvedAt: row.resolved_at,
+          updates: row.updates ?? [],
+        });
+      }
+    }
+    return { incidents, maintenances };
+  } catch {
+    return null;
+  }
+}
+
+async function persistIncidentRow(row: Record<string, unknown>): Promise<string | null> {
+  try {
+    const { untypedTable } = await import("@/lib/untyped-db.server");
+    const { data, error } = await untypedTable<IncidentRow>("system_incidents")
+      .insert(row)
+      .select("id")
+      .single();
+    if (error || !data) return null;
+    return data.id;
+  } catch {
+    return null;
+  }
+}
 
 export type ProbeResult = {
   latencies: Record<MonitoredServiceId, number | null>;
@@ -410,7 +489,28 @@ export async function readStatusHistorySummary(): Promise<StatusHistorySummary |
  * Public System Monitoring Data Provider
  * Safe for anonymous public viewing: NO database credentials, internal IPs, or secrets.
  */
+let publicStatusCache: { at: number; data: SystemStatusOverview } | null = null;
+let publicStatusInFlight: Promise<SystemStatusOverview> | null = null;
+
+/** Status publik di-cache 20 detik (single-flight) supaya polling
+ * pengunjung tidak menguras query Supabase/file riwayat. */
 export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
+  if (publicStatusCache && Date.now() - publicStatusCache.at < 20_000) {
+    return publicStatusCache.data;
+  }
+  if (publicStatusInFlight) return publicStatusInFlight;
+  publicStatusInFlight = buildPublicMonitoringData()
+    .then((data) => {
+      publicStatusCache = { at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      publicStatusInFlight = null;
+    });
+  return publicStatusInFlight;
+}
+
+async function buildPublicMonitoringData(): Promise<SystemStatusOverview> {
   const history = await readStatusHistorySummary();
   const { latencies, statuses, indicators, checkNotes, outbox } = await probeSystemHealth(history);
 
@@ -476,8 +576,41 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
       "Status di bawah hanya dari pemeriksaan nyata saat halaman ini dibuka. Komponen bertanda belum dicek tidak dianggap sehat; riwayat pengecekan berkala ada di bagian Riwayat.";
   }
 
-  const activeIncidents = incidentsStore.filter((i) => i.status !== "RESOLVED");
-  const resolvedIncidents = incidentsStore.filter((i) => i.status === "RESOLVED").slice(0, 10);
+  const persisted = await loadPersistedIncidents();
+  const allIncidents = persisted ? persisted.incidents : incidentsStore;
+  let allMaintenances = persisted ? persisted.maintenances : maintenanceStore;
+  // Satukan dengan banner maintenance (system_maintenance): pengumuman
+  // yang sama tampil juga sebagai jadwal di halaman status.
+  try {
+    const { getMaintenanceState } = await import("@/lib/ops.server");
+    const banner = await getMaintenanceState();
+    if (banner.record && (banner.phase === "scheduled" || banner.phase === "active")) {
+      const record = banner.record;
+      const exists = allMaintenances.some(
+        (m) => m.title === record.title && m.scheduledStart === (record.startsAt ?? m.scheduledStart),
+      );
+      if (!exists) {
+        allMaintenances = [
+          {
+            id: record.id,
+            title: record.title,
+            serviceId: "website",
+            serviceName: record.services || "Website & Dashboard",
+            description: record.message,
+            scheduledStart: record.startsAt ?? record.updatedAt,
+            scheduledEnd: record.endsAt ?? record.updatedAt,
+            status: banner.phase === "active" ? "IN_PROGRESS" : "SCHEDULED",
+            createdAt: record.updatedAt,
+          },
+          ...allMaintenances,
+        ];
+      }
+    }
+  } catch {
+    // Banner tidak terbaca: daftar insiden tetap tampil.
+  }
+  const activeIncidents = allIncidents.filter((i) => i.status !== "RESOLVED");
+  const resolvedIncidents = allIncidents.filter((i) => i.status === "RESOLVED").slice(0, 10);
 
   const measuredLatencies = services
     .map((service) => service.responseLatencyMs)
@@ -496,7 +629,7 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
     timestamp: new Date().toISOString(),
     services,
     activeIncidents,
-    scheduledMaintenances: maintenanceStore,
+    scheduledMaintenances: allMaintenances,
     resolvedIncidents,
     systemMetrics: {
       averageLatencyMs: avgLatency,
@@ -509,13 +642,13 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
 /**
  * Admin Incident & Maintenance Management
  */
-export function createIncident(data: {
+export async function createIncident(data: {
   title: string;
   serviceId: MonitoredServiceId;
   severity: IncidentSeverity;
   status: IncidentStatus;
   initialMessage: string;
-}): SystemIncident {
+}): Promise<SystemIncident> {
   const newIncident: SystemIncident = {
     id: `inc_${Date.now()}`,
     title: data.title.trim(),
@@ -535,16 +668,32 @@ export function createIncident(data: {
     ],
   };
 
+  const persistedId = await persistIncidentRow({
+    kind: "incident",
+    title: newIncident.title,
+    service_id: newIncident.serviceId,
+    severity: newIncident.severity,
+    status: newIncident.status,
+    updates: newIncident.updates,
+    resolved_at: newIncident.resolvedAt,
+  });
+  if (persistedId) newIncident.id = persistedId;
   incidentsStore = [newIncident, ...incidentsStore];
+  publicStatusCache = null;
   return newIncident;
 }
 
-export function updateIncident(data: {
+export async function updateIncident(data: {
   incidentId: string;
   newStatus: IncidentStatus;
   message: string;
-}): SystemIncident {
-  const inc = incidentsStore.find((i) => i.id === data.incidentId);
+}): Promise<SystemIncident> {
+  let inc = incidentsStore.find((i) => i.id === data.incidentId);
+  if (!inc) {
+    const persisted = await loadPersistedIncidents();
+    inc = persisted?.incidents.find((i) => i.id === data.incidentId);
+    if (inc) incidentsStore = [inc, ...incidentsStore];
+  }
   if (!inc) throw new Error("Insiden tidak ditemukan.");
 
   inc.status = data.newStatus;
@@ -562,16 +711,30 @@ export function updateIncident(data: {
     ...inc.updates,
   ];
 
+  try {
+    const { untypedTable } = await import("@/lib/untyped-db.server");
+    await untypedTable<IncidentRow>("system_incidents")
+      .update({
+        status: inc.status,
+        updates: inc.updates,
+        resolved_at: inc.resolvedAt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", inc.id);
+  } catch {
+    // Tabel belum ada: store proses saja.
+  }
+  publicStatusCache = null;
   return inc;
 }
 
-export function scheduleMaintenance(data: {
+export async function scheduleMaintenance(data: {
   title: string;
   serviceId: MonitoredServiceId;
   description: string;
   scheduledStart: string;
   scheduledEnd: string;
-}): ScheduledMaintenance {
+}): Promise<ScheduledMaintenance> {
   const newMaint: ScheduledMaintenance = {
     id: `maint_${Date.now()}`,
     title: data.title.trim(),
@@ -584,6 +747,17 @@ export function scheduleMaintenance(data: {
     createdAt: new Date().toISOString(),
   };
 
+  const persistedId = await persistIncidentRow({
+    kind: "maintenance",
+    title: newMaint.title,
+    service_id: newMaint.serviceId,
+    status: newMaint.status,
+    description: newMaint.description,
+    scheduled_start: newMaint.scheduledStart,
+    scheduled_end: newMaint.scheduledEnd,
+  });
+  if (persistedId) newMaint.id = persistedId;
   maintenanceStore = [newMaint, ...maintenanceStore];
+  publicStatusCache = null;
   return newMaint;
 }

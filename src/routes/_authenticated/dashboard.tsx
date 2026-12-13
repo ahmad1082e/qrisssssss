@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
@@ -82,16 +82,48 @@ function DashboardLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const fetchWorkspace = useServerFn(getWorkspace);
+  const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const userIdRef = useRef<string | null>(null);
+
+  // Sesi kedaluwarsa / berganti user: cache merchant lama dibuang dan
+  // pengguna diarahkan ke login, bukan error "coba lagi" selamanya.
+  useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => {
+      userIdRef.current = data.session?.user.id ?? null;
+      setUserId(userIdRef.current);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user.id ?? null;
+      if (event === "SIGNED_OUT" || (userIdRef.current && nextUserId !== userIdRef.current)) {
+        queryClient.clear();
+        if (!nextUserId) void navigate({ to: "/auth" });
+      }
+      userIdRef.current = nextUserId;
+      setUserId(nextUserId);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [navigate, queryClient]);
 
   const workspace = useQuery({
-    queryKey: ["workspace"],
+    queryKey: ["workspace", userId],
     queryFn: () => fetchWorkspace({}),
+    enabled: Boolean(userId),
     refetchInterval: 30_000,
   });
 
+  useEffect(() => {
+    if (workspace.isError && /unauthorized|jwt|session/i.test(String(workspace.error))) {
+      queryClient.clear();
+      void supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+      void navigate({ to: "/auth" });
+    }
+  }, [workspace.isError, workspace.error, navigate, queryClient]);
+
   async function signOut() {
     await supabase.auth.signOut();
+    queryClient.clear();
     void navigate({ to: "/auth" });
   }
 

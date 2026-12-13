@@ -176,9 +176,22 @@ export async function processOutboxOnce() {
       responseBody = `Diblokir pemeriksaan keamanan: ${urlCheck.reason}`;
     } else {
       const secret = await fetchWebhookSecret(row.merchant_id, row.target_url);
-      const signature = secret
-        ? crypto.createHmac("sha256", secret).update(row.payload).digest("hex")
-        : "";
+      if (!secret) {
+        responseBody = "Webhook tidak dikirim: secret webhook kosong.";
+        await recordDelivery(row, 3 + attempts, null, responseBody, false);
+        await patchOutbox(row.id, "status=eq.PROCESSING", {
+          status: "DEAD",
+          attempts,
+          last_error: responseBody,
+          locked_at: null,
+        });
+        continue;
+      }
+      const signature = crypto.createHmac("sha256", secret).update(row.payload).digest("hex");
+      const signatureV2 = crypto
+        .createHmac("sha256", secret)
+        .update(`${row.signature_timestamp}.${row.payload}`)
+        .digest("hex");
       try {
         const response = await fetch(row.target_url, {
           method: "POST",
@@ -195,12 +208,23 @@ export async function processOutboxOnce() {
             "x-factqris-event": row.event,
             "x-casaku-signature": signature,
             "x-casaku-event": row.event,
+            "x-falyzx-signature-v2": `sha256=${signatureV2}`,
           },
           body: row.payload,
           signal: AbortSignal.timeout(10_000),
         });
         status = response.status;
-        responseBody = (await response.text()).slice(0, 500);
+        const reader = response.body?.getReader();
+        if (reader) {
+          const chunks = [];
+          let total = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) { chunks.push(value); total += value.length; if (total >= 8192) { await reader.cancel().catch(() => {}); break; } }
+          }
+          responseBody = Buffer.concat(chunks).toString("utf8").slice(0, 500);
+        }
       } catch (error) {
         responseBody = error instanceof Error ? error.message : "network error";
       }

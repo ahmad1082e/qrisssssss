@@ -84,8 +84,13 @@ async function findMerchantById(merchantId: string): Promise<FullMerchant | null
   return (data as FullMerchant | null) ?? null;
 }
 
+let membersTableMissingUntil = 0;
+
 /** Keanggotaan aktif tertua pengguna; null bila tidak ada / tabel belum ada. */
 async function findActiveMembership(userId: string): Promise<MemberRow | null> {
+  // Selama migration tim belum jalan, jangan query gagal di setiap
+  // server function: ingat 5 menit.
+  if (Date.now() < membersTableMissingUntil) return null;
   try {
     const { data, error } = await members()
       .select(MEMBER_COLUMNS)
@@ -94,7 +99,9 @@ async function findActiveMembership(userId: string): Promise<MemberRow | null> {
       .order("created_at", { ascending: true })
       .limit(1);
     if (error) {
-      if (!isTableMissing(error)) {
+      if (isTableMissing(error)) {
+        membersTableMissingUntil = Date.now() + 5 * 60_000;
+      } else {
         console.warn("[team] Gagal membaca keanggotaan:", error.message);
       }
       return null;
