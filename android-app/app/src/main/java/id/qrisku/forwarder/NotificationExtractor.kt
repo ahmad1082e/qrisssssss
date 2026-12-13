@@ -72,7 +72,7 @@ object ModularPaymentParser {
     )
 
     private val BALANCE_CONTEXT_PATTERN = Regex(
-        """(?i)(?:^|\b)(?:sisa\s+|total\s+|info\s+|cek\s+)?saldo(?:\s+(?:anda|saat\s+ini|akhir|awal|rekening|tabungan|tersedia|sekarang|terbaru)){0,3}\s*[:=]?\s*$"""
+        """(?i)(?:^|\b)(?:sisa\s+|total\s+|info\s+|cek\s+)?saldo(?:\s+(?:anda|saat\s+ini|akhir|awal|rekening|tabungan|tersedia|sekarang|terbaru)){0,3}\s*[:=]?\s*(?:rp\.?|idr)?\s*$"""
     )
 
     private val CURRENCY_PATTERN = Regex(
