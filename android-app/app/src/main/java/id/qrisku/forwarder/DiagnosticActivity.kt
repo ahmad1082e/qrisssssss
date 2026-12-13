@@ -104,7 +104,7 @@ class DiagnosticActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         selfTestPendingTimeout?.let { mainHandler.removeCallbacks(it) }
-        dbExecutor.shutdownNow()
+        dbExecutor.shutdown()
         NotificationDiagnostics.removeSelfTestListener(selfTestListener)
     }
 

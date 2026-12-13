@@ -27,6 +27,12 @@ class HeartbeatWorker(
     companion object {
         private const val WORK_NAME = "factqris_heartbeat_worker"
 
+        fun cancel(context: Context) {
+            try {
+                WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+            } catch (_: Exception) {}
+        }
+
         fun schedulePeriodic(context: Context) {
             try {
                 val constraints = Constraints.Builder()
@@ -50,7 +56,11 @@ class HeartbeatWorker(
         try {
             ListenerLifecycleHelper.ensureBoundIfPermitted(context, forceManualRebind = false)
 
-            if (OfflineQueue.count(context) > 0 && Prefs.isSessionValid(context)) {
+            val activeHash = QueueIdentity.keyHash(Prefs.getLicense(context))
+            if (Prefs.isCaptureEnabled(context) &&
+                OfflineQueue.countForKey(context, activeHash) > 0 &&
+                Prefs.isSessionValid(context)
+            ) {
                 QueueSyncWorker.enqueue(context)
             }
 

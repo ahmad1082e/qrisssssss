@@ -24,6 +24,9 @@ object KeystoreManager {
     private const val GCM_IV_LENGTH = 12
     private const val GCM_TAG_LENGTH = 128
 
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
     init {
         ensureKeyExists()
     }
@@ -55,10 +58,13 @@ object KeystoreManager {
     }
 
     private fun getSecretKey(): SecretKey? {
+        cachedKey?.let { return it }
         return try {
             ensureKeyExists()
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-            (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+            val key = (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+            cachedKey = key
+            key
         } catch (_: Exception) {
             null
         }
@@ -135,6 +141,7 @@ object KeystoreManager {
      * Tidak pernah dipanggil ketika pengguna sekadar mengganti API Key.
      */
     fun revokeMasterKey() {
+        cachedKey = null
         try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             if (keyStore.containsAlias(KEY_ALIAS)) {

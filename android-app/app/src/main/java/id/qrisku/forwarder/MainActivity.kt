@@ -142,6 +142,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var btnRevokeDevice: Button
     private lateinit var btnLogout: Button
 
+    private var currentTab = 0
     private var isLicenseRevealed = false
     private var isHomeLogExpanded = false
     // Status terakhir yang dilaporkan heartbeat; berubah = kirim lagi.
@@ -202,17 +203,20 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         ListenerLifecycleHelper.ensureBoundIfPermitted(this, forceManualRebind = false)
         reportDeviceHeartbeat()
         refreshAllData()
-        loadActivityHistory()
-        loadAppsTab()
-        loadDiagnosticsTab()
-        loadSettingsTab()
+        // Hanya tab yang terlihat yang dimuat; tab lain dimuat saat dibuka.
+        when (currentTab) {
+            1 -> loadActivityHistory()
+            2 -> loadAppsTab()
+            3 -> loadDiagnosticsTab()
+            4 -> loadSettingsTab()
+        }
         applyKeepScreenOn(Prefs.isKeepScreenOn(this))
     }
 
     override fun onDestroy() {
         super.onDestroy()
         searchDebounceRunnable?.let { mainHandler.removeCallbacks(it) }
-        dbExecutor.shutdownNow()
+        dbExecutor.shutdown()
         ConnectionMonitor.removeListener(this)
     }
 
@@ -338,6 +342,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     }
 
     private fun showTab(index: Int) {
+        currentTab = index
         val tabs = listOf(
             swipeRefreshHome,
             tabActivityContainer,
@@ -688,9 +693,20 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         )
     }
 
-    @SuppressLint("SetTextI18n")
     private fun renderWhitelistPackages() {
-        val entries = WhitelistManager.getWhitelistedEntries(this)
+        // Lookup PackageManager per baris di thread latar.
+        if (dbExecutor.isShutdown) return
+        dbExecutor.execute {
+            val entries = WhitelistManager.getWhitelistedEntries(applicationContext)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                renderWhitelistEntries(entries)
+            }
+        }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun renderWhitelistEntries(entries: List<InstalledAppEntry>) {
         whitelistPackagesContainer.removeAllViews()
 
         if (entries.isEmpty()) {
@@ -778,8 +794,12 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         val listView: ListView = dialogView.findViewById(R.id.pickerAppsListView)
         val btnClose: Button = dialogView.findViewById(R.id.btnClosePicker)
 
-        val allApps = WhitelistManager.getInstalledAppsForPicker(this).toMutableList()
-        val filtered = allApps.toMutableList()
+        // Daftar aplikasi terpasang dimuat di thread latar; dialog
+        // tampil dulu agar HP kasir kelas bawah tidak macet.
+        val allApps = mutableListOf<InstalledAppEntry>()
+        val filtered = mutableListOf<InstalledAppEntry>()
+        searchInput.isEnabled = false
+        searchInput.hint = getString(R.string.picker_loading)
 
         val dialog = AlertDialog.Builder(this)
             .setView(dialogView)
@@ -885,6 +905,23 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
 
         dialog.show()
+        if (!dbExecutor.isShutdown) {
+            dbExecutor.execute {
+                val loaded = WhitelistManager.getInstalledAppsForPicker(applicationContext)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || !dialog.isShowing) {
+                        return@runOnUiThread
+                    }
+                    allApps.clear()
+                    allApps.addAll(loaded)
+                    filtered.clear()
+                    filtered.addAll(loaded)
+                    searchInput.isEnabled = true
+                    searchInput.hint = getString(R.string.picker_cari_nama_atau_package)
+                    adapter.notifyDataSetChanged()
+                }
+            }
+        }
     }
 
     // ──────────────── TAB 4: DIAGNOSTIK & PERANGKAT CONTROLLER ────────────────
@@ -1053,7 +1090,10 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 toast(getString(R.string.toast_server_url_invalid))
                 return@setOnClickListener
             }
-            Prefs.setBaseUrl(this, url)
+            if (!Prefs.setBaseUrl(this, url)) {
+                toast(getString(R.string.toast_server_url_invalid))
+                return@setOnClickListener
+            }
             settingsUrlInput.setText(Prefs.getBaseUrl(this))
             toast(getString(R.string.toast_server_url_saved))
             ConnectionMonitor.pingServer(this)
@@ -1102,25 +1142,36 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
     @SuppressLint("SetTextI18n")
     private fun loadSettingsTab() {
-        val store = Prefs.getStoreName(this).ifBlank { getString(R.string.merchant_default) }
-        val email = Prefs.getEmail(this).ifBlank { getString(R.string.account_key_label) }
-        val license = Prefs.getLicense(this)
-        val valid = Prefs.isSessionValid(this)
-
-        settingsStoreName.text = store
-        settingsEmail.text = email
-
-        if (valid) {
-            applyStatusPill(settingsKeyStatusBadge, getString(R.string.settings_key_verified), R.drawable.bg_pill_connected, R.color.color_emerald_text)
-        } else {
-            applyStatusPill(settingsKeyStatusBadge, getString(R.string.settings_key_invalid), R.drawable.bg_pill_disconnected, R.color.color_rose_text)
+        // Dekripsi Keystore di thread latar, bukan main thread.
+        if (dbExecutor.isShutdown) return
+        dbExecutor.execute {
+            val store = Prefs.getStoreName(applicationContext)
+                .ifBlank { getString(R.string.merchant_default) }
+            val email = Prefs.getEmail(applicationContext)
+                .ifBlank { getString(R.string.account_key_label) }
+            val license = Prefs.getLicense(applicationContext)
+            val valid = Prefs.isSessionValid(applicationContext)
+            val baseUrl = Prefs.getBaseUrl(applicationContext)
+            val keepScreenOn = Prefs.isKeepScreenOn(applicationContext)
+            val version = DeviceManager.getAppVersion(applicationContext)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                settingsStoreName.text = store
+                settingsEmail.text = email
+                if (valid) {
+                    applyStatusPill(settingsKeyStatusBadge, getString(R.string.settings_key_verified), R.drawable.bg_pill_connected, R.color.color_emerald_text)
+                } else {
+                    applyStatusPill(settingsKeyStatusBadge, getString(R.string.settings_key_invalid), R.drawable.bg_pill_disconnected, R.color.color_rose_text)
+                }
+                settingsLicenseKeyText.text =
+                    if (isLicenseRevealed) license else Prefs.maskLicenseKey(license)
+                btnToggleRevealLicenseKey.text =
+                    getString(if (isLicenseRevealed) R.string.action_hide else R.string.action_show)
+                settingsUrlInput.setText(baseUrl)
+                switchKeepScreenOn.isChecked = keepScreenOn
+                settingsAppVersionText.text = getString(R.string.settings_version, version)
+            }
         }
-
-        settingsLicenseKeyText.text = if (isLicenseRevealed) license else Prefs.maskLicenseKey(license)
-        btnToggleRevealLicenseKey.text = getString(if (isLicenseRevealed) R.string.action_hide else R.string.action_show)
-        settingsUrlInput.setText(Prefs.getBaseUrl(this))
-        switchKeepScreenOn.isChecked = Prefs.isKeepScreenOn(this)
-        settingsAppVersionText.text = getString(R.string.settings_version, DeviceManager.getAppVersion(this))
     }
 
     /**
@@ -1207,6 +1258,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             progressText.text = getString(R.string.change_key_progress)
 
             NotificationDeliveryManager.verifyApiKeyAsync(this, candidateUrl, candidateKey) { result ->
+                if (isFinishing || isDestroyed) return@verifyApiKeyAsync
                 progressContainer.visibility = View.GONE
                 btnVerifySave.isEnabled = true
                 btnCancel.isEnabled = true
@@ -1260,14 +1312,23 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         newUrl: String?,
         verification: KeyVerificationResult
     ) {
-        if (!newUrl.isNullOrBlank()) {
-            Prefs.setBaseUrl(this, newUrl)
-        }
-        Prefs.setLicense(this, newKey)
-        Prefs.setMerchantId(this, verification.merchantId)
         val existingEmail = Prefs.getEmail(this).ifBlank { getString(R.string.account_key_label) }
-        Prefs.setAccount(this, existingEmail, verification.storeName)
-        Prefs.setSessionValid(this, true)
+        val saved = Prefs.saveCredentialsAtomic(
+            c = this,
+            baseUrl = newUrl,
+            license = newKey,
+            merchantId = verification.merchantId,
+            email = existingEmail,
+            storeName = verification.storeName
+        )
+        if (!saved) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_key_updated_title)
+                .setMessage(R.string.credentials_save_failed)
+                .setPositiveButton(R.string.action_ok, null)
+                .show()
+            return
+        }
 
         val effectiveBase = Prefs.getBaseUrl(this)
         DeviceManager.registerDeviceAsync(this, newKey, effectiveBase) { _, _ -> }
@@ -1454,33 +1515,97 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     // ──────────────── DIALOGS & ACTION HELPERS ────────────────
 
     private fun showRevokeDeviceConfirmation() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_revoke_title)
-            .setMessage(R.string.dialog_revoke_message)
-            .setPositiveButton(R.string.action_revoke) { _, _ ->
-                toast(getString(R.string.toast_revoking))
-                DeviceManager.revokeDeviceAsync(this) {
-                    runOnUiThread {
-                        toast(getString(R.string.toast_revoked))
-                        goToLogin()
+        if (dbExecutor.isShutdown) return
+        dbExecutor.execute {
+            val queueCount = OfflineQueue.count(applicationContext)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val builder = AlertDialog.Builder(this)
+                    .setTitle(R.string.dialog_revoke_title)
+                    .setMessage(
+                        if (queueCount > 0) {
+                            getString(R.string.dialog_revoke_queue_message, queueCount)
+                        } else {
+                            getString(R.string.dialog_revoke_message)
+                        }
+                    )
+                    .setNegativeButton(R.string.action_cancel, null)
+                if (queueCount > 0) {
+                    builder.setNeutralButton(R.string.action_revoke_keep_queue) { _, _ ->
+                        doRevoke(deleteQueue = false)
+                    }
+                    builder.setPositiveButton(R.string.action_revoke_delete_queue) { _, _ ->
+                        doRevoke(deleteQueue = true)
+                    }
+                } else {
+                    builder.setPositiveButton(R.string.action_revoke) { _, _ ->
+                        doRevoke(deleteQueue = false)
                     }
                 }
+                builder.show()
             }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        }
+    }
+
+    private fun doRevoke(deleteQueue: Boolean, forceLocalLogout: Boolean = false) {
+        toast(getString(R.string.toast_revoking))
+        DeviceManager.revokeDeviceAsync(
+            this, deleteQueue = deleteQueue, forceLocalLogout = forceLocalLogout
+        ) { serverOk, message ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (serverOk || forceLocalLogout) {
+                    toast(message)
+                    goToLogin()
+                } else {
+                    // Jujur: server belum menerima revoke. Pengguna
+                    // memilih keluar lokal saja atau tetap di sini;
+                    // antrean tidak dihapus diam-diam.
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.dialog_revoke_failed_title)
+                        .setMessage(
+                            getString(R.string.dialog_revoke_failed_message, message)
+                        )
+                        .setPositiveButton(R.string.action_local_logout) { _, _ ->
+                            doRevoke(deleteQueue = deleteQueue, forceLocalLogout = true)
+                        }
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .show()
+                }
+            }
+        }
     }
 
     private fun showLogoutConfirmation() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_logout_title)
-            .setMessage(R.string.dialog_logout_message)
-            .setPositiveButton(R.string.action_logout) { _, _ ->
-                Prefs.clearAccount(this)
-                toast(getString(R.string.toast_logged_out))
-                goToLogin()
+        if (dbExecutor.isShutdown) return
+        dbExecutor.execute {
+            val queueCount = OfflineQueue.count(applicationContext)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.dialog_logout_title)
+                    .setMessage(
+                        if (queueCount > 0) {
+                            getString(R.string.dialog_logout_queue_message, queueCount)
+                        } else {
+                            getString(R.string.dialog_logout_message)
+                        }
+                    )
+                    .setPositiveButton(R.string.action_logout) { _, _ ->
+                        // Penangkapan berhenti dan pekerjaan terjadwal
+                        // dibatalkan; antrean tetap tersimpan terikat
+                        // key toko ini.
+                        Prefs.setCaptureEnabled(this, false)
+                        QueueSyncWorker.cancel(this)
+                        HeartbeatWorker.cancel(this)
+                        Prefs.clearAccount(this)
+                        toast(getString(R.string.toast_logged_out))
+                        goToLogin()
+                    }
+                    .setNegativeButton(R.string.action_cancel, null)
+                    .show()
             }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        }
     }
 
     private fun showUpdateDialog(update: UpdateInfo) {

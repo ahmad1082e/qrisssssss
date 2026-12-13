@@ -203,23 +203,36 @@ class LoginActivity : AppCompatActivity() {
         }
 
         connectKeyButton.isEnabled = false
+        loginEmailButton.isEnabled = false
         loadingLayout.visibility = View.VISIBLE
         loadingText.text = getString(R.string.login_loading_key)
 
         thread {
             val verification = NotificationDeliveryManager.verifyApiKeySync(applicationContext, base, key)
+            var savedOk = false
             val message = if (verification.isValid) {
-                Prefs.setBaseUrl(applicationContext, base)
-                Prefs.setLicense(applicationContext, key)
-                Prefs.setMerchantId(applicationContext, verification.merchantId)
-                val existingEmail = Prefs.getEmail(applicationContext).ifBlank { getString(R.string.account_key_label) }
-                Prefs.setAccount(applicationContext, existingEmail, verification.storeName)
-                Prefs.setSessionValid(applicationContext, true)
-                DeviceManager.registerDeviceAsync(applicationContext, key, base) { _, _ -> }
-                if (OfflineQueue.count(applicationContext) > 0) {
-                    QueueSyncWorker.enqueue(applicationContext)
+                val existingEmail = Prefs.getEmail(applicationContext)
+                    .ifBlank { getString(R.string.account_key_label) }
+                savedOk = Prefs.saveCredentialsAtomic(
+                    c = applicationContext,
+                    baseUrl = base,
+                    license = key,
+                    merchantId = verification.merchantId,
+                    email = existingEmail,
+                    storeName = verification.storeName
+                )
+                if (savedOk) {
+                    DeviceManager.registerDeviceAsync(applicationContext, key, base) { _, _ -> }
+                    // Hanya antrean milik key ini yang dikuras; item
+                    // toko sebelumnya tetap ditahan.
+                    val activeHash = QueueIdentity.keyHash(key)
+                    if (OfflineQueue.countForKey(applicationContext, activeHash) > 0) {
+                        QueueSyncWorker.enqueue(applicationContext)
+                    }
+                    "Koneksi Berhasil | ${verification.storeName}"
+                } else {
+                    getString(R.string.credentials_save_failed)
                 }
-                "Koneksi Berhasil | ${verification.storeName}"
             } else {
                 verification.errorMessage
             }
@@ -228,9 +241,11 @@ class LoginActivity : AppCompatActivity() {
             Prefs.appendLog(applicationContext, "[$ts] $message")
 
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 connectKeyButton.isEnabled = true
+                loginEmailButton.isEnabled = true
                 loadingLayout.visibility = View.GONE
-                if (verification.isValid) {
+                if (verification.isValid && savedOk) {
                     toast(getString(R.string.toast_connected))
                     goToMain()
                 } else {
@@ -256,6 +271,7 @@ class LoginActivity : AppCompatActivity() {
         }
 
         loginEmailButton.isEnabled = false
+        connectKeyButton.isEnabled = false
         loadingLayout.visibility = View.VISIBLE
         loadingText.text = getString(R.string.login_loading_email)
 
@@ -284,25 +300,33 @@ class LoginActivity : AppCompatActivity() {
                 val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
                 if (code in 200..299 && json.optString("license_key").isNotBlank()) {
                     val lic = json.optString("license_key")
-                    Prefs.setBaseUrl(applicationContext, base)
-                    Prefs.setLicense(applicationContext, lic)
-                    Prefs.setAccount(
-                        applicationContext,
-                        json.optString("email", email),
-                        json.optString("store_name", getString(R.string.login_default_store))
+                    // Verifikasi dulu untuk merchant_id, lalu simpan
+                    // semuanya atomik; kegagalan simpan terlihat dan
+                    // tidak masuk Main dengan key kosong.
+                    val verify = NotificationDeliveryManager.verifyApiKeySync(
+                        applicationContext, base, lic
                     )
-                    Prefs.setSessionValid(applicationContext, true)
-                    // Ambil merchant_id via verifikasi silent agar merchant identity selalu akurat
-                    val verify = NotificationDeliveryManager.verifyApiKeySync(applicationContext, base, lic)
-                    if (verify.isValid) {
-                        Prefs.setMerchantId(applicationContext, verify.merchantId)
+                    val savedOk = Prefs.saveCredentialsAtomic(
+                        c = applicationContext,
+                        baseUrl = base,
+                        license = lic,
+                        merchantId = if (verify.isValid) verify.merchantId else "",
+                        email = json.optString("email", email),
+                        storeName = json.optString(
+                            "store_name", getString(R.string.login_default_store)
+                        )
+                    )
+                    if (savedOk) {
+                        DeviceManager.registerDeviceAsync(applicationContext, lic, base) { _, _ -> }
+                        val activeHash = QueueIdentity.keyHash(lic)
+                        if (OfflineQueue.countForKey(applicationContext, activeHash) > 0) {
+                            QueueSyncWorker.enqueue(applicationContext)
+                        }
+                        ok = true
+                        message = "Login Berhasil | Akun: ${json.optString("email", email)}"
+                    } else {
+                        message = getString(R.string.credentials_save_failed)
                     }
-                    DeviceManager.registerDeviceAsync(applicationContext, lic, base) { _, _ -> }
-                    if (OfflineQueue.count(applicationContext) > 0) {
-                        QueueSyncWorker.enqueue(applicationContext)
-                    }
-                    ok = true
-                    message = "Login Berhasil | Akun: ${json.optString("email", email)}"
                 } else {
                     val detail = DeliveryResponseParser.extractReadableHttpError(
                         code,
@@ -319,7 +343,9 @@ class LoginActivity : AppCompatActivity() {
             Prefs.appendLog(applicationContext, "[$ts] $message")
 
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 loginEmailButton.isEnabled = true
+                connectKeyButton.isEnabled = true
                 loadingLayout.visibility = View.GONE
                 if (ok) {
                     passwordInput.setText("")

@@ -64,7 +64,11 @@ object ConnectionMonitor {
                     networkType = type
                     notifyNetworkChanged(true, type)
                     pingServer(context)
-                    if (OfflineQueue.count(context) > 0 && Prefs.isSessionValid(context)) {
+                    if (Prefs.isCaptureEnabled(context) &&
+                        OfflineQueue.countForKey(
+                            context, QueueIdentity.keyHash(Prefs.getLicense(context))
+                        ) > 0 && Prefs.isSessionValid(context)
+                    ) {
                         QueueSyncWorker.enqueue(context)
                     }
                 }

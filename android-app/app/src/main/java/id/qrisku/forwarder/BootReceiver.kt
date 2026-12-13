@@ -32,7 +32,11 @@ class BootReceiver : BroadcastReceiver() {
             ListenerLifecycleHelper.ensureBoundIfPermitted(context, forceManualRebind = false)
             HeartbeatWorker.schedulePeriodic(context)
 
-            if (OfflineQueue.count(context) > 0) {
+            if (Prefs.isCaptureEnabled(context) &&
+                OfflineQueue.countForKey(
+                    context, QueueIdentity.keyHash(Prefs.getLicense(context))
+                ) > 0
+            ) {
                 QueueSyncWorker.enqueue(context)
             }
         }

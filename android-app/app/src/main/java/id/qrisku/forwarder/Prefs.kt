@@ -39,25 +39,44 @@ object Prefs {
 
     // ──────────────── KREDENSIAL & SESI ────────────────
 
-    fun getLicense(c: Context): String {
-        val raw = sp(c).getString(KEY_LICENSE, "") ?: ""
-        return KeystoreManager.decrypt(raw).trim()
+    /**
+     * Baca kredensial; nilai lama plaintext/base64 (non-ENC:) yang
+     * masih terbaca langsung dienkripsi ulang saat pertama dibaca,
+     * bukan diterima selamanya apa adanya.
+     */
+    private fun decryptAndMigrate(c: Context, prefKey: String, raw: String): String {
+        val value = KeystoreManager.decrypt(raw)
+        if (raw.isNotBlank() && !raw.startsWith("ENC:") && value.isNotBlank()) {
+            try {
+                val reEncrypted = KeystoreManager.encrypt(value)
+                sp(c).edit().putString(prefKey, reEncrypted).apply()
+            } catch (e: Exception) {
+                Log.e("Prefs", "Gagal migrasi enkripsi $prefKey: ${e.javaClass.simpleName}")
+            }
+        }
+        return value
     }
 
+    fun getLicense(c: Context): String {
+        val raw = sp(c).getString(KEY_LICENSE, "") ?: ""
+        return decryptAndMigrate(c, KEY_LICENSE, raw).trim()
+    }
+
+    /** @return true bila tersimpan dan terbaca kembali sama. */
     @SuppressLint("ApplySharedPref")
-    fun setLicense(c: Context, v: String) {
+    fun setLicense(c: Context, v: String): Boolean {
         val clean = v.trim()
         val encrypted = try {
             KeystoreManager.encrypt(clean)
         } catch (e: Exception) {
             Log.e("Prefs", "Gagal mengenkripsi license key: ${e.javaClass.simpleName}")
-            return
+            return false
         }
-        // Persist synchronously agar pergantian key tidak hilang saat app segera ditutup
-        sp(c).edit()
+        val committed = sp(c).edit()
             .putString(KEY_LICENSE, encrypted)
             .putBoolean(KEY_SESSION_VALID, clean.isNotEmpty())
             .commit()
+        return committed && getLicense(c) == clean
     }
 
     fun maskLicenseKey(key: String): String {
@@ -69,18 +88,91 @@ object Prefs {
 
     fun getMerchantId(c: Context): String {
         val raw = sp(c).getString(KEY_MERCHANT_ID, "") ?: ""
-        return KeystoreManager.decrypt(raw).trim()
+        return decryptAndMigrate(c, KEY_MERCHANT_ID, raw).trim()
     }
 
     @SuppressLint("ApplySharedPref")
-    fun setMerchantId(c: Context, merchantId: String) {
+    fun setMerchantId(c: Context, merchantId: String): Boolean {
+        val clean = merchantId.trim()
         val encrypted = try {
-            KeystoreManager.encrypt(merchantId.trim())
+            KeystoreManager.encrypt(clean)
         } catch (e: Exception) {
             Log.e("Prefs", "Gagal mengenkripsi merchant ID: ${e.javaClass.simpleName}")
-            return
+            return false
         }
-        sp(c).edit().putString(KEY_MERCHANT_ID, encrypted).commit()
+        val committed = sp(c).edit().putString(KEY_MERCHANT_ID, encrypted).commit()
+        return committed && getMerchantId(c) == clean
+    }
+
+    /**
+     * Simpan URL + key + merchant + akun dalam satu commit atomik
+     * setelah semuanya terenkripsi, lalu verifikasi baca-balik.
+     * Bila gagal, nilai lama dipulihkan agar key lama tidak pernah
+     * terkirim ke URL baru (atau sebaliknya).
+     */
+    @SuppressLint("ApplySharedPref")
+    fun saveCredentialsAtomic(
+        c: Context,
+        baseUrl: String?,
+        license: String,
+        merchantId: String,
+        email: String,
+        storeName: String
+    ): Boolean {
+        val cleanKey = license.trim()
+        val cleanUrl = baseUrl?.let { raw ->
+            var url = raw.trim().trimEnd('/')
+            if (url.isNotEmpty() && !url.contains("://")) url = "https://$url"
+            if (!DeliveryResponseParser.isAllowedGatewayUrl(url)) return false
+            url
+        }
+        val encKey: String
+        val encMerchant: String
+        val encEmail: String
+        val encStore: String
+        try {
+            encKey = KeystoreManager.encrypt(cleanKey)
+            encMerchant = KeystoreManager.encrypt(merchantId.trim())
+            encEmail = KeystoreManager.encrypt(email.trim())
+            encStore = KeystoreManager.encrypt(storeName.trim())
+        } catch (e: Exception) {
+            Log.e("Prefs", "Gagal mengenkripsi kredensial: ${e.javaClass.simpleName}")
+            return false
+        }
+
+        val prefs = sp(c)
+        val previous = mapOf(
+            KEY_LICENSE to prefs.getString(KEY_LICENSE, null),
+            KEY_MERCHANT_ID to prefs.getString(KEY_MERCHANT_ID, null),
+            KEY_EMAIL to prefs.getString(KEY_EMAIL, null),
+            KEY_STORE to prefs.getString(KEY_STORE, null),
+            KEY_BASE_URL to prefs.getString(KEY_BASE_URL, null)
+        )
+        val editor = prefs.edit()
+            .putString(KEY_LICENSE, encKey)
+            .putString(KEY_MERCHANT_ID, encMerchant)
+            .putString(KEY_EMAIL, encEmail)
+            .putString(KEY_STORE, encStore)
+            .putBoolean(KEY_SESSION_VALID, cleanKey.isNotEmpty())
+            .putBoolean(KEY_CAPTURE_ENABLED, cleanKey.isNotEmpty())
+            .putString(KEY_LAST_SESSION_ERROR, "")
+        if (cleanUrl != null) editor.putString(KEY_BASE_URL, cleanUrl)
+        val committed = editor.commit()
+
+        val verified = committed &&
+            getLicense(c) == cleanKey &&
+            getMerchantId(c) == merchantId.trim() &&
+            (cleanUrl == null || getBaseUrl(c) == cleanUrl)
+        if (!verified) {
+            val restore = prefs.edit()
+            for ((key, value) in previous) {
+                if (value == null) restore.remove(key) else restore.putString(key, value)
+            }
+            restore.commit()
+            Log.e("Prefs", "Simpan kredensial gagal diverifikasi; nilai lama dipulihkan.")
+            return false
+        }
+        return true
     }
 
     fun isSessionValid(c: Context): Boolean {
@@ -120,15 +212,16 @@ object Prefs {
     }
 
     @SuppressLint("ApplySharedPref")
-    fun setBaseUrl(c: Context, v: String) {
+    fun setBaseUrl(c: Context, v: String): Boolean {
         var clean = v.trim().trimEnd('/')
         if (clean.isNotEmpty() && !clean.contains("://")) {
             clean = "https://$clean"
         }
         if (!DeliveryResponseParser.isAllowedGatewayUrl(clean)) {
-            return
+            return false
         }
-        sp(c).edit().putString(KEY_BASE_URL, clean).commit()
+        val committed = sp(c).edit().putString(KEY_BASE_URL, clean).commit()
+        return committed && getBaseUrl(c) == clean
     }
 
     // ──────────────── APLIKASI DIPANTAU (PILIHAN MANUAL, PERSISTEN) ────────────────
@@ -184,25 +277,27 @@ object Prefs {
 
     fun getEmail(c: Context): String {
         val raw = sp(c).getString(KEY_EMAIL, "") ?: ""
-        return KeystoreManager.decrypt(raw)
+        return decryptAndMigrate(c, KEY_EMAIL, raw)
     }
 
     fun getStoreName(c: Context): String {
         val raw = sp(c).getString(KEY_STORE, "") ?: ""
-        return KeystoreManager.decrypt(raw)
+        return decryptAndMigrate(c, KEY_STORE, raw)
     }
 
     @SuppressLint("ApplySharedPref")
-    fun setAccount(c: Context, email: String, store: String) {
-        try {
+    fun setAccount(c: Context, email: String, store: String): Boolean {
+        return try {
             val encEmail = KeystoreManager.encrypt(email.trim())
             val encStore = KeystoreManager.encrypt(store.trim())
-            sp(c).edit()
+            val committed = sp(c).edit()
                 .putString(KEY_EMAIL, encEmail)
                 .putString(KEY_STORE, encStore)
                 .commit()
+            committed && getEmail(c) == email.trim() && getStoreName(c) == store.trim()
         } catch (e: Exception) {
             Log.e("Prefs", "Gagal mengenkripsi data akun: ${e.javaClass.simpleName}")
+            false
         }
     }
 
@@ -277,6 +372,7 @@ object Prefs {
             .remove(KEY_LAST_HEARTBEAT_STATUS)
             .remove(KEY_SESSION_VALID)
             .remove(KEY_LAST_SESSION_ERROR)
+            .putBoolean(KEY_CAPTURE_ENABLED, false)
             .commit()
     }
 }

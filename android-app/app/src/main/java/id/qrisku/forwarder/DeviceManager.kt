@@ -241,20 +241,31 @@ object DeviceManager {
     }
 
     /**
-     * Mencabut hak akses perangkat dari server gateway dan membersihkan kredensial lokal secara penuh.
+     * Mencabut hak akses perangkat di server dan melaporkan hasil
+     * apa adanya. Antrean hanya dihapus bila [deleteQueue] dipilih
+     * eksplisit pengguna; master key Keystore tidak dihapus agar
+     * antrean/riwayat yang dipertahankan tetap terbaca. Kredensial
+     * lokal hanya dibersihkan bila server menerima revoke, atau
+     * bila [forceLocalLogout] dipilih pengguna setelah kegagalan.
      */
     fun revokeDeviceAsync(
         context: Context,
-        onComplete: (Boolean) -> Unit
+        deleteQueue: Boolean,
+        forceLocalLogout: Boolean = false,
+        onComplete: (Boolean, String) -> Unit
     ) {
         val license = Prefs.getLicense(context)
         val baseUrl = Prefs.getBaseUrl(context)
         val deviceId = getDeviceId(context)
 
         thread {
+            var serverOk = false
+            var message = ""
             try {
                 val base = NotificationDeliveryManager.normalizeBaseUrl(baseUrl)
-                if (license.isNotBlank() && base.isNotBlank()) {
+                if (license.isBlank() || base.isBlank()) {
+                    message = "API key atau alamat server kosong; revoke tidak terkirim ke server."
+                } else {
                     val corrId = "rev_" + UUID.randomUUID().toString()
                     val bodyJson = JSONObject().apply {
                         put("source", "DEVICE_REVOKE")
@@ -271,16 +282,37 @@ object DeviceManager {
                         .header("X-Device-Id", deviceId)
                         .header("Content-Type", "application/json")
                         .build()
-                    ApiClient.client.newCall(request).execute().close()
+                    ApiClient.client.newCall(request).execute().use { response ->
+                        val body = response.body?.string() ?: ""
+                        serverOk = response.isSuccessful
+                        message = if (serverOk) {
+                            "Perangkat berhasil dicabut dari server."
+                        } else {
+                            DeliveryResponseParser.extractReadableHttpError(
+                                response.code, body,
+                                "Server menolak revoke (HTTP ${response.code})."
+                            )
+                        }
+                    }
                 }
-            } catch (_: Exception) {
-            } finally {
-                Prefs.clearAccount(context)
-                KeystoreManager.revokeMasterKey()
-                OfflineQueue.clear(context)
-                NotificationDiagnostics.clearAll(context)
-                onComplete(true)
+            } catch (e: Exception) {
+                message = "Revoke tidak sampai ke server: ${e.message ?: "koneksi gagal"}"
             }
+
+            if (serverOk || forceLocalLogout) {
+                Prefs.setCaptureEnabled(context, false)
+                QueueSyncWorker.cancel(context)
+                HeartbeatWorker.cancel(context)
+                if (deleteQueue) {
+                    OfflineQueue.clear(context)
+                }
+                Prefs.clearAccount(context)
+                NotificationDiagnostics.clearAll(context)
+                if (!serverOk && forceLocalLogout) {
+                    message += " Kamu keluar lokal saja; perangkat mungkin masih tercatat di server."
+                }
+            }
+            onComplete(serverOk, message)
         }
     }
 }
