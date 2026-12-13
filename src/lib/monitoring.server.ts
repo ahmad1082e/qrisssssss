@@ -1,4 +1,13 @@
+import { readFile } from "node:fs/promises";
+
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  parseStatusHistory,
+  summarizeStatusHistory,
+  type StatusHistorySummary,
+} from "@/lib/status-history";
+
+export type { StatusHistorySummary };
 
 export type MonitoredServiceId =
   "website" | "api" | "database" | "webhook" | "telegram" | "forwarder" | "workers";
@@ -66,6 +75,11 @@ export type SystemStatusOverview = {
     /** Average of the probes that were actually timed, or null if none were. */
     averageLatencyMs: number | null;
   };
+  /**
+   * Ringkasan riwayat probe berkala yang benar-benar tercatat di server
+   * (cron 5 menit). Null bila belum ada data tercatat sama sekali.
+   */
+  history: StatusHistorySummary | null;
 };
 
 const SERVICE_METADATA: Record<
@@ -86,7 +100,7 @@ const SERVICE_METADATA: Record<
   },
   webhook: {
     name: "Webhook Delivery Engine",
-    description: "Pengiriman callback real-time dengan retry eksponensial 3x.",
+    description: "Pengiriman callback ke server merchant, dengan antrean kirim ulang bila gagal.",
   },
   telegram: {
     name: "Telegram Bot Integration",
@@ -208,11 +222,33 @@ export async function probeSystemHealth(): Promise<{
 }
 
 /**
+ * Baca riwayat probe berkala dari file tahan-restart di server
+ * (STATUS_HISTORY_FILE, default /var/lib/falyzx/status-history.jsonl,
+ * ditulis cron scripts/falyzx-status-probe.mjs tiap 5 menit).
+ * File belum ada / tidak terbaca = belum ada riwayat, bukan error.
+ */
+export async function readStatusHistorySummary(): Promise<StatusHistorySummary | null> {
+  const historyFile =
+    process.env["STATUS_HISTORY_FILE"]?.trim() || "/var/lib/falyzx/status-history.jsonl";
+  try {
+    const text = await readFile(historyFile, "utf8");
+    // Only the tail matters; 90 days at 5-minute intervals is ~26k lines.
+    const tail = text.length > 4_000_000 ? text.slice(-4_000_000) : text;
+    return summarizeStatusHistory(parseStatusHistory(tail));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Public System Monitoring Data Provider
  * Safe for anonymous public viewing: NO database credentials, internal IPs, or secrets.
  */
 export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
-  const { latencies, statuses } = await probeSystemHealth();
+  const [{ latencies, statuses }, history] = await Promise.all([
+    probeSystemHealth(),
+    readStatusHistorySummary(),
+  ]);
 
   const services: ServiceHealthInfo[] = (Object.keys(SERVICE_METADATA) as MonitoredServiceId[]).map(
     (id) => {
@@ -236,8 +272,9 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
 
   let overallStatus: ServiceStatus = "OPERATIONAL";
   let statusHeadline = "Komponen yang dicek merespons";
-  let statusDescription =
-    "Hasil pengecekan saat halaman ini dibuka. Belum ada data riwayat, jadi tidak ada angka uptime yang ditampilkan.";
+  let statusDescription = history
+    ? "Hasil pengecekan saat halaman ini dibuka. Riwayat pengecekan berkala ada di bagian Riwayat di bawah."
+    : "Hasil pengecekan saat halaman ini dibuka. Belum ada data riwayat, jadi tidak ada angka uptime yang ditampilkan.";
 
   if (anyMajor) {
     overallStatus = "MAJOR_OUTAGE";
@@ -284,6 +321,7 @@ export async function getPublicMonitoringData(): Promise<SystemStatusOverview> {
     systemMetrics: {
       averageLatencyMs: avgLatency,
     },
+    history,
   };
 }
 

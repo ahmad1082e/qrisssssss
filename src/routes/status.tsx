@@ -18,7 +18,7 @@ export const Route = createFileRoute("/status")({
       {
         name: "description",
         content:
-          "Hasil pengecekan komponen FALYZX GATEWAY saat halaman dibuka. Belum ada data riwayat.",
+          "Hasil pengecekan komponen FALYZX GATEWAY saat halaman dibuka, plus riwayat pengecekan berkala yang tercatat di server.",
       },
     ],
   }),
@@ -88,7 +88,10 @@ function PublicStatusPage() {
         <h1 className="text-2xl font-bold tracking-tight">Status layanan</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           Halaman ini menampilkan hasil pengecekan saat kamu membukanya, lalu diperbarui tiap 30
-          detik. Belum ada data riwayat, jadi tidak ada angka uptime atau grafik masa lalu di sini.
+          detik.{" "}
+          {statusData?.history
+            ? "Bagian Riwayat di bawah dihitung dari pengecekan berkala yang tercatat di server."
+            : "Belum ada data riwayat, jadi tidak ada angka uptime atau grafik masa lalu di sini."}
         </p>
 
         {isError && !statusData ? (
@@ -197,12 +200,65 @@ function PublicStatusPage() {
 
         <section className="mt-10">
           <h2 className="text-lg font-semibold">Riwayat</h2>
-          {statusData &&
+          {statusData?.history ? (
+            <div className="mt-2">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Dihitung dari{" "}
+                <span className="nums font-medium text-foreground">
+                  {statusData.history.checks.toLocaleString("id-ID")} pengecekan
+                </span>{" "}
+                yang tercatat di server sejak {formatDateTime(statusData.history.since)} (pengecekan
+                berkala tiap 5 menit, terakhir {formatDateTime(statusData.history.until)}). Pada{" "}
+                <span className="nums font-medium text-foreground">
+                  {statusData.history.respondingPercent.toLocaleString("id-ID")}%
+                </span>{" "}
+                pengecekan, semua komponen yang diukur merespons.
+              </p>
+              <ul className="mt-4 divide-y divide-border border-y border-border">
+                {statusData.history.perService.map((svc) => (
+                  <li
+                    key={svc.id}
+                    className="flex items-center justify-between gap-4 py-3 text-sm"
+                  >
+                    <span className="font-medium">
+                      {statusData.services.find((s) => s.id === svc.id)?.name ?? svc.id}
+                    </span>
+                    <span className="nums text-muted-foreground">
+                      {svc.respondingPercent.toLocaleString("id-ID")}% merespons dari{" "}
+                      {svc.checks.toLocaleString("id-ID")} pengecekan
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {statusData.history.recentProblems.length > 0 && (
+                <>
+                  <p className="mt-4 text-sm font-semibold">Pengecekan bermasalah terakhir</p>
+                  <ul className="mt-2 divide-y divide-border border-y border-border">
+                    {statusData.history.recentProblems.map((problem) => (
+                      <li
+                        key={problem.ts}
+                        className="flex items-center justify-between gap-4 py-3 text-sm"
+                      >
+                        <span className="nums text-muted-foreground">
+                          {formatDateTime(problem.ts)}
+                        </span>
+                        <span className="font-medium text-warning">
+                          {STATUS_LABEL[problem.overall]}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          ) : (
+            statusData &&
             statusData.activeIncidents.length === 0 &&
             statusData.scheduledMaintenances.length === 0 &&
             statusData.resolvedIncidents.length === 0 && (
               <p className="mt-2 text-sm text-muted-foreground">Belum ada data riwayat.</p>
-            )}
+            )
+          )}
 
           {(statusData?.activeIncidents.length ?? 0) > 0 && (
             <ul className="mt-4 divide-y divide-border border-y border-border">

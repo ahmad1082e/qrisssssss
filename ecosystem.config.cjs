@@ -17,6 +17,8 @@ module.exports = {
         CHECKOUT_TOKEN_SECRET: process.env.CHECKOUT_TOKEN_SECRET,
         TELEGRAM_BOT_USERNAME:
           process.env.TELEGRAM_BOT_USERNAME || "lyxegatewaybot",
+        STATUS_HISTORY_FILE:
+          process.env.STATUS_HISTORY_FILE || "/var/lib/falyzx/status-history.jsonl",
       },
     },
   ],

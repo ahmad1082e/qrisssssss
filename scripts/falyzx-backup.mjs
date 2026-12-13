@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+// Daily logical backup of the important FALYZX tables via the Supabase
+// service role (PostgREST). There is no direct Postgres connection string on
+// the server, so this exports table rows as gzipped JSON. It does NOT include
+// the schema, auth.users, or storage objects; restoring means re-inserting
+// rows into tables created by the migrations (auth users must exist first).
+//
+// Output: $FALYZX_BACKUP_DIR (default /var/backups/falyzx), dir 0700, file
+// 0600, retention 14 days. The backup contains sensitive columns (api key
+// hashes, webhook secrets, telegram tokens) — keep it root-only, never
+// commit it to the repo.
+//
+// Usage:
+//   node scripts/falyzx-backup.mjs              # create a backup
+//   node scripts/falyzx-backup.mjs --verify F   # parse a backup, print row counts
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { loadEnvFile, supabaseRest, isMainModule } from "./_falyzx-env.mjs";
+
+export const BACKUP_TABLES = [
+  "merchants",
+  "api_keys",
+  "invoices",
+  "notification_events",
+  "webhook_deliveries",
+  "profiles",
+  "user_roles",
+];
+// Included when present; absence (migration not run yet) is not an error.
+export const OPTIONAL_BACKUP_TABLES = ["webhook_outbox"];
+export const RETENTION_DAYS = 14;
+const PAGE_SIZE = 1000;
+
+async function fetchAllRows(table) {
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const res = await supabaseRest(
+      `${table}?select=*&order=id.asc&limit=${PAGE_SIZE}&offset=${offset}`,
+    );
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 200);
+      const error = new Error(`Backup tabel ${table} gagal: HTTP ${res.status} ${detail}`);
+      error.status = res.status;
+      throw error;
+    }
+    const page = await res.json();
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
+export async function createBackup(backupDir) {
+  fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(backupDir, 0o700);
+
+  const tables = {};
+  const skipped = [];
+  for (const table of BACKUP_TABLES) {
+    tables[table] = await fetchAllRows(table);
+  }
+  for (const table of OPTIONAL_BACKUP_TABLES) {
+    try {
+      tables[table] = await fetchAllRows(table);
+    } catch (error) {
+      if (error.status === 404 || /PGRST205|42P01/.test(error.message)) {
+        skipped.push(table);
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  const payload = {
+    format: "falyzx-logical-backup-v1",
+    exported_at: new Date().toISOString(),
+    skipped_tables: skipped,
+    tables,
+  };
+  const stamp = payload.exported_at.replace(/[-:]/g, "").replace(/\..+$/, "").replace("T", "-");
+  const finalPath = path.join(backupDir, `falyzx-backup-${stamp}.json.gz`);
+  const tmpPath = `${finalPath}.tmp`;
+  fs.writeFileSync(tmpPath, zlib.gzipSync(JSON.stringify(payload)), { mode: 0o600 });
+  fs.chmodSync(tmpPath, 0o600);
+  fs.renameSync(tmpPath, finalPath);
+
+  // Retention: drop backups older than RETENTION_DAYS.
+  const cutoff = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  for (const name of fs.readdirSync(backupDir)) {
+    if (!/^falyzx-backup-.*\.json\.gz$/.test(name)) continue;
+    const filePath = path.join(backupDir, name);
+    if (fs.statSync(filePath).mtimeMs < cutoff) fs.unlinkSync(filePath);
+  }
+
+  const counts = Object.fromEntries(
+    Object.entries(tables).map(([table, rows]) => [table, rows.length]),
+  );
+  return { file: finalPath, counts, skipped };
+}
+
+/** Parse a backup file and return per-table row counts (restore rehearsal). */
+export function verifyBackup(filePath) {
+  const payload = JSON.parse(zlib.gunzipSync(fs.readFileSync(filePath)).toString("utf8"));
+  if (payload.format !== "falyzx-logical-backup-v1" || typeof payload.tables !== "object") {
+    throw new Error("Format file backup tidak dikenal.");
+  }
+  const counts = {};
+  for (const [table, rows] of Object.entries(payload.tables)) {
+    if (!Array.isArray(rows)) throw new Error(`Tabel ${table} di backup bukan array.`);
+    counts[table] = rows.length;
+  }
+  return { exportedAt: payload.exported_at, counts, skipped: payload.skipped_tables ?? [] };
+}
+
+if (isMainModule(import.meta.url)) {
+  loadEnvFile();
+  const verifyIndex = process.argv.indexOf("--verify");
+  try {
+    if (verifyIndex >= 0) {
+      const file = process.argv[verifyIndex + 1];
+      if (!file) throw new Error("Pakai: --verify <file.json.gz>");
+      const result = verifyBackup(file);
+      console.log(`backup ok exported_at=${result.exportedAt}`);
+      for (const [table, count] of Object.entries(result.counts)) {
+        console.log(`${table}: ${count} baris`);
+      }
+      if (result.skipped.length) console.log(`dilewati (belum ada): ${result.skipped.join(", ")}`);
+    } else {
+      const backupDir = process.env.FALYZX_BACKUP_DIR || "/var/backups/falyzx";
+      const result = await createBackup(backupDir);
+      console.log(`backup selesai: ${result.file}`);
+      for (const [table, count] of Object.entries(result.counts)) {
+        console.log(`${table}: ${count} baris`);
+      }
+      if (result.skipped.length) {
+        console.log(`dilewati (belum ada): ${result.skipped.join(", ")}`);
+      }
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}
