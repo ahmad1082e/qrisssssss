@@ -88,6 +88,18 @@ export type SalesReportOverview = {
   anomalyDetection: AnomalyItem[];
   businessRecommendations: RecommendationItem[];
   quota: SalesReportAiQuota;
+  /** Sumber angka + penanda pemotongan batas memori (jujur di UI). */
+  dataQuality: import("@/lib/analytics-shared").AnalyticsDataQuality;
+  statusDistribution: Array<{ status: string; count: number }>;
+  /** Kanal pembayaran teraktif; revenue 0 pada jalur fallback. */
+  topChannels: Array<{ channel: string; count: number; revenue: number }>;
+  /** Sumber notifikasi teraktif; kosong bila RPC analitik belum jalan. */
+  notificationSources: Array<{ source: string; count: number; matched: number }>;
+  /**
+   * Performa sistem dari riwayat probe berkala yang benar-benar tercatat.
+   * Null bila belum ada riwayat; UI menampilkan keadaan kosong jujur.
+   */
+  systemPerformance: import("@/lib/monitoring.server").StatusHistorySummary | null;
 };
 
 export type SalesReportChatResponse = {
@@ -180,76 +192,97 @@ export async function computeSalesReport(
   const now = new Date();
   const todayStr = getWibDateString(now);
 
-  // Time boundary calculation
-  let currentStart: Date;
-  let currentEnd: Date = new Date(now);
-  let prevStart: Date;
-  let prevEnd: Date;
-  let periodLabel = "7 Hari Terakhir";
-  let comparisonLabel = "7 hari sebelumnya";
+  // Batas periode hari kalender WIB, pembanding sejajar panjangnya:
+  // DAILY = hari ini vs kemarin, WEEKLY = 7 hari kalender termasuk hari
+  // ini, MONTHLY = 30 hari kalender termasuk hari ini.
+  const { resolveAnalyticsPeriod, analyticsDataQuality } = await import("@/lib/analytics-shared");
+  const { fetchAnalyticsRpcSummary } = await import("@/lib/analytics.server");
+  const period = resolveAnalyticsPeriod(
+    timeframe === "DAILY" ? "TODAY" : timeframe === "MONTHLY" ? "30D" : "7D",
+    undefined,
+    undefined,
+    now,
+  );
+  const currentStart = period.rangeStart;
+  const currentEnd = period.rangeEnd;
+  const prevStart = period.prevStart;
+  const prevEnd = period.prevEnd;
+  const periodLabel =
+    timeframe === "DAILY"
+      ? "Hari Ini"
+      : timeframe === "MONTHLY"
+        ? "30 Hari Terakhir"
+        : "7 Hari Terakhir";
+  const comparisonLabel =
+    timeframe === "DAILY"
+      ? "kemarin"
+      : timeframe === "MONTHLY"
+        ? "30 hari sebelumnya"
+        : "7 hari sebelumnya";
 
-  if (timeframe === "DAILY") {
-    currentStart = new Date(`${todayStr}T00:00:00+07:00`);
-    currentEnd = new Date(`${todayStr}T23:59:59.999+07:00`);
+  const rpc = await fetchAnalyticsRpcSummary(merchantId, period);
+  const MEMORY_LIMIT = 3000;
 
-    const yesterday = new Date(currentStart.getTime() - 86_400_000);
-    const yesterdayStr = getWibDateString(yesterday);
-    prevStart = new Date(`${yesterdayStr}T00:00:00+07:00`);
-    prevEnd = new Date(`${yesterdayStr}T23:59:59.999+07:00`);
-    periodLabel = "Hari Ini";
-    comparisonLabel = "kemarin";
-  } else if (timeframe === "MONTHLY") {
-    currentStart = new Date(now.getTime() - 30 * 86_400_000);
-    prevEnd = new Date(currentStart.getTime());
-    prevStart = new Date(currentStart.getTime() - 30 * 86_400_000);
-    periodLabel = "30 Hari Terakhir";
-    comparisonLabel = "30 hari sebelumnya";
-  } else {
-    // WEEKLY (Default)
-    currentStart = new Date(now.getTime() - 7 * 86_400_000);
-    prevEnd = new Date(currentStart.getTime());
-    prevStart = new Date(currentStart.getTime() - 7 * 86_400_000);
-    periodLabel = "7 Hari Terakhir";
-    comparisonLabel = "7 hari sebelumnya";
-  }
-
-  // Fetch authorized invoices for this merchant across the double window
+  // Baris untuk pola jam/hari/ukuran tiket. Pada jalur RPC angka ringkasan
+  // penuh dari database; baris ini hanya untuk pola. Pada fallback angka
+  // juga dari baris ini, jadi pemotongan dinyatakan lewat dataQuality.
   const { data: rawInvoices, error } = await supabaseAdmin
     .from("invoices")
     .select(
-      "id, invoice_ref, customer_name, amount_base, unique_code, amount_final, status, paid_at, paid_via, created_at, expires_at",
+      "id, invoice_ref, customer_name, amount_base, unique_code, amount_final, status, paid_at, paid_via, created_at, expires_at, description, external_id",
     )
     .eq("merchant_id", merchantId)
-    .gte("created_at", prevStart.toISOString())
+    .or(`created_at.gte.${prevStart.toISOString()},paid_at.gte.${prevStart.toISOString()}`)
     .order("created_at", { ascending: false })
-    .limit(3000);
+    .limit(MEMORY_LIMIT + 1);
 
   if (error) {
     console.error("Error querying invoices for Laporan Penjualan:", error);
   }
 
-  const invoices = rawInvoices ?? [];
+  const truncated = (rawInvoices ?? []).length > MEMORY_LIMIT;
+  const invoices = (rawInvoices ?? [])
+    .filter(
+      (row) => !row.description?.includes("[SANDBOX]") && !row.external_id?.startsWith("SANDBOX-"),
+    )
+    .slice(0, MEMORY_LIMIT);
+  const dataQuality = analyticsDataQuality({
+    source: rpc ? "rpc" : "fallback",
+    loadedCount: invoices.length,
+    limit: MEMORY_LIMIT,
+    truncated,
+  });
 
   // Partition into current and previous period
   const currentInvoices = invoices.filter((inv) => {
     const t = new Date(inv.created_at).getTime();
-    return t >= currentStart.getTime() && t <= currentEnd.getTime();
+    return t >= currentStart.getTime() && t < currentEnd.getTime();
   });
 
   const prevInvoices = invoices.filter((inv) => {
     const t = new Date(inv.created_at).getTime();
-    return t >= prevStart.getTime() && t < currentStart.getTime();
+    return t >= prevStart.getTime() && t < prevEnd.getTime();
   });
 
   // Calculate primary metrics
   const isPaid = (inv: { status: string; paid_via?: string | null }) =>
     inv.status === "PAID" && inv.paid_via !== "CANCELLED";
 
-  const currentPaid = currentInvoices.filter(isPaid);
-  const prevPaid = prevInvoices.filter(isPaid);
+  // Lunas dihitung dari paid_at (cadangan created_at), sama seperti
+  // analitik dashboard dan RPC.
+  const paidIn = (start: Date, end: Date) =>
+    invoices.filter((inv) => {
+      if (!isPaid(inv)) return false;
+      const t = new Date(inv.paid_at || inv.created_at).getTime();
+      return t >= start.getTime() && t < end.getTime();
+    });
+  const currentPaid = paidIn(currentStart, currentEnd);
+  const prevPaid = paidIn(prevStart, prevEnd);
 
-  const currentRevenue = currentPaid.reduce((acc, curr) => acc + curr.amount_final, 0);
-  const prevRevenue = prevPaid.reduce((acc, curr) => acc + curr.amount_final, 0);
+  const currentRevenue =
+    rpc?.current.revenue ?? currentPaid.reduce((acc, curr) => acc + curr.amount_final, 0);
+  const prevRevenue =
+    rpc?.previous.revenue ?? prevPaid.reduce((acc, curr) => acc + curr.amount_final, 0);
 
   let revenueDeltaPct = 0;
   if (prevRevenue > 0) {
@@ -261,22 +294,29 @@ export async function computeSalesReport(
   const revenueTrend: "UP" | "DOWN" | "NEUTRAL" =
     revenueDeltaPct > 0 ? "UP" : revenueDeltaPct < 0 ? "DOWN" : "NEUTRAL";
 
-  const totalInvoices = currentInvoices.length;
-  const paidCount = currentPaid.length;
-  const pendingCount = currentInvoices.filter((i) => i.status === "PENDING").length;
-  const expiredCount = currentInvoices.filter((i) => i.status === "EXPIRED").length;
-  const cancelledCount = currentInvoices.filter(
-    (i) => i.status === "CANCELLED" || i.paid_via === "CANCELLED",
-  ).length;
+  const totalInvoices = rpc?.current.totalTransactions ?? currentInvoices.length;
+  const paidCount = rpc?.current.paidCount ?? currentPaid.length;
+  const pendingCount =
+    rpc?.current.pendingCount ?? currentInvoices.filter((i) => i.status === "PENDING").length;
+  const expiredCount =
+    rpc?.current.expiredCount ??
+    currentInvoices.filter((i) => i.status === "EXPIRED" && i.paid_via !== "CANCELLED").length;
+  const cancelledCount =
+    rpc?.current.cancelledCount ??
+    currentInvoices.filter((i) => i.status === "CANCELLED" || i.paid_via === "CANCELLED").length;
+  const prevTotalInvoices = rpc?.previous.totalTransactions ?? prevInvoices.length;
+  const prevPaidCount = rpc?.previous.paidCount ?? prevPaid.length;
 
   const successRate = totalInvoices > 0 ? Math.round((paidCount / totalInvoices) * 1000) / 10 : 0;
   const prevSuccessRate =
-    prevInvoices.length > 0 ? Math.round((prevPaid.length / prevInvoices.length) * 1000) / 10 : 0;
+    prevTotalInvoices > 0 ? Math.round((prevPaidCount / prevTotalInvoices) * 1000) / 10 : 0;
 
   const averageOrderValue = paidCount > 0 ? Math.round(currentRevenue / paidCount) : 0;
-  const pendingExposure = currentInvoices
-    .filter((i) => i.status === "PENDING")
-    .reduce((acc, curr) => acc + curr.amount_final, 0);
+  const pendingExposure =
+    rpc?.current.pendingExposure ??
+    currentInvoices
+      .filter((i) => i.status === "PENDING")
+      .reduce((acc, curr) => acc + curr.amount_final, 0);
 
   // Hourly Distribution Calculation
   const hourlyTrafficMap = new Map<number, { count: number; volume: number }>();
@@ -293,6 +333,11 @@ export async function computeSalesReport(
     hourlyTrafficMap.set(hour, existing);
   });
 
+  if (rpc) {
+    for (const h of rpc.hourly) {
+      hourlyTrafficMap.set(h.hour, { count: h.count, volume: h.volume });
+    }
+  }
   const hourlyTraffic: HourlyTrafficPoint[] = Array.from({ length: 24 }, (_, h) => {
     const stat = hourlyTrafficMap.get(h) || { count: 0, volume: 0 };
     return {
@@ -315,18 +360,19 @@ export async function computeSalesReport(
   }
 
   const peakHourWindow =
-    paidCount > 0
+    maxWindowTransactions > 0
       ? `${String(bestWindowStart).padStart(2, "0")}.00–${String(bestWindowStart + 2).padStart(2, "0")}.00 WIB`
-      : "19.00–21.00 WIB";
-
+      : "Belum ada data";
+  const hourlySampleCount = hourlyTraffic.reduce((sum, h) => sum + h.count, 0);
   const peakHourSharePct =
-    paidCount > 0 ? Math.round((maxWindowTransactions / paidCount) * 1000) / 10 : 0;
+    hourlySampleCount > 0 ? Math.round((maxWindowTransactions / hourlySampleCount) * 1000) / 10 : 0;
 
   // Day of week distribution
   const dayNames = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
   const dayCounts = [0, 0, 0, 0, 0, 0, 0];
   currentPaid.forEach((inv) => {
-    const d = new Date(inv.created_at).getDay();
+    const dateStr = getWibDateString(new Date(inv.paid_at || inv.created_at));
+    const d = new Date(`${dateStr}T00:00:00Z`).getUTCDay();
     dayCounts[d] = (dayCounts[d] ?? 0) + 1;
   });
   let maxDayIdx = 0;
@@ -337,49 +383,56 @@ export async function computeSalesReport(
       maxDayIdx = idx;
     }
   });
-  const busiestDayName = paidCount > 0 ? dayNames[maxDayIdx] || "Setiap Hari" : "Hari Kerja";
+  const busiestDayName =
+    maxDayCount > 0 ? dayNames[maxDayIdx] || "Belum ada data" : "Belum ada data";
 
   // Ticket Size Breakdown
   let microCount = 0;
   let mediumCount = 0;
   let largeCount = 0;
-  currentPaid.forEach((inv) => {
-    if (inv.amount_final < 50_000) microCount++;
-    else if (inv.amount_final <= 500_000) mediumCount++;
-    else largeCount++;
-  });
+  if (rpc) {
+    microCount = rpc.ticketSizes.micro;
+    mediumCount = rpc.ticketSizes.medium;
+    largeCount = rpc.ticketSizes.large;
+  } else {
+    currentPaid.forEach((inv) => {
+      if (inv.amount_final < 50_000) microCount++;
+      else if (inv.amount_final <= 500_000) mediumCount++;
+      else largeCount++;
+    });
+  }
 
-  // Daily Trend Points for Chart
+  // Daily Trend Points for Chart: hari kalender WIB periode ini vs
+  // hari sejajar pada periode pembanding, dari paid_at.
   const trendPoints: DailyTrendPoint[] = [];
-  const daysInPeriod = timeframe === "DAILY" ? 1 : timeframe === "WEEKLY" ? 7 : 30;
-
-  for (let i = daysInPeriod - 1; i >= 0; i--) {
-    const targetDate = new Date(now.getTime() - i * 86_400_000);
-    const dateStr = getWibDateString(targetDate);
-
-    // Sum revenue for this day
-    const dayCurrent = currentPaid
-      .filter((inv) => getWibDateString(new Date(inv.created_at)) === dateStr)
-      .reduce((acc, c) => acc + c.amount_final, 0);
-
-    // Compare with past offset
-    const pastOffsetDate = new Date(targetDate.getTime() - daysInPeriod * 86_400_000);
-    const pastDateStr = getWibDateString(pastOffsetDate);
-    const dayPrev = prevPaid
-      .filter((inv) => getWibDateString(new Date(inv.created_at)) === pastDateStr)
-      .reduce((acc, c) => acc + c.amount_final, 0);
-
+  const daysInPeriod = period.dayCount;
+  const { shiftWibDate } = await import("@/lib/analytics-shared");
+  const dailyMap = (rows: Array<{ date: string; volume: number }>) =>
+    new Map(rows.map((r) => [r.date, r.volume]));
+  const fallbackDaily = (paid: typeof currentPaid) => {
+    const map = new Map<string, number>();
+    for (const inv of paid) {
+      const key = getWibDateString(new Date(inv.paid_at || inv.created_at));
+      map.set(key, (map.get(key) ?? 0) + inv.amount_final);
+    }
+    return map;
+  };
+  const currentDaily = rpc ? dailyMap(rpc.daily) : fallbackDaily(currentPaid);
+  const prevDaily = rpc ? dailyMap(rpc.dailyPrevious) : fallbackDaily(prevPaid);
+  const prevStartDateStr = getWibDateString(prevStart);
+  for (let i = 0; i < daysInPeriod; i++) {
+    const dateStr = shiftWibDate(period.startDate, i);
+    const pastDateStr = shiftWibDate(prevStartDateStr, i);
     const label = new Intl.DateTimeFormat("id-ID", {
       timeZone: "Asia/Jakarta",
       month: "short",
       day: "numeric",
-    }).format(targetDate);
-
+    }).format(new Date(`${dateStr}T00:00:00+07:00`));
     trendPoints.push({
       date: dateStr,
       label,
-      current: dayCurrent,
-      previous: dayPrev,
+      current: currentDaily.get(dateStr) ?? 0,
+      previous: prevDaily.get(pastDateStr) ?? 0,
     });
   }
 
@@ -455,7 +508,7 @@ export async function computeSalesReport(
     category: "GROWTH",
     title: `Maksimalkan Jam Aktif (${peakHourWindow})`,
     description: `Aktivitas transaksi paling terkonsentrasi pada pukul ${peakHourWindow}${peakHourSharePct > 0 ? ` (menyumbang ${peakHourSharePct}% transaksi)` : ""}. Siapkan stok barang dan optimalkan respon admin kasir menjelang jam tersebut.`,
-    expectedImpact: "Meningkatkan volume transaksi harian hingga 15–25%",
+    expectedImpact: "Stok dan admin siap pada jam transaksi teraktif toko kamu",
   });
 
   // Recommendation 2: Conversion / Settlement Efficiency
@@ -467,7 +520,7 @@ export async function computeSalesReport(
       title: "Optimasi Durasi Masa Aktif QRIS (TTL)",
       description:
         "Tingginya tagihan kedaluwarsa sering disebabkan oleh pembeli yang membutuhkan waktu untuk membuka aplikasi mobile banking. Menambah TTL menjadi 30–45 menit akan memberi toleransi waktu yang cukup.",
-      expectedImpact: "Menurunkan potensi drop-off checkout hingga 30%",
+      expectedImpact: "Pembeli punya waktu lebih longgar untuk menyelesaikan pembayaran",
     });
   } else {
     recommendations.push({
@@ -489,7 +542,7 @@ export async function computeSalesReport(
     title: "Aktifkan Kode Unik & Webhook Notifikasi",
     description:
       "Gunakan kode unik 3-digit untuk membedakan transaksi bernominal kembar dan pastikan webhook callback merchant aktif untuk automasi mutasi tanpa intervensi manual.",
-    expectedImpact: "Mencegah transaksi salah cocok dan zero-delay fulfillment",
+    expectedImpact: "Transaksi bernominal sama lebih mudah dibedakan",
   });
 
   // Executive AI Summary formulation
@@ -508,6 +561,31 @@ export async function computeSalesReport(
   }
 
   const quota = getMerchantAiQuota(merchantId);
+  const { readStatusHistorySummary } = await import("@/lib/monitoring.server");
+  const systemPerformance = await readStatusHistorySummary();
+
+  const statusDistribution =
+    rpc?.statusDistribution ??
+    Object.entries(
+      currentInvoices.reduce<Record<string, number>>((acc, r) => {
+        const key = r.paid_via === "CANCELLED" ? "CANCELLED" : r.status;
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {}),
+    )
+      .map(([status, count]) => ({ status, count }))
+      .sort((a, b) => b.count - a.count);
+  const topChannels =
+    rpc?.topChannels ??
+    Object.entries(
+      currentPaid.reduce<Record<string, number>>((acc, r) => {
+        const key = r.paid_via?.trim() || "QRIS Dinamis";
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {}),
+    )
+      .map(([channel, count]) => ({ channel, count, revenue: 0 }))
+      .sort((a, b) => b.count - a.count);
 
   return {
     timeframe,
@@ -552,6 +630,11 @@ export async function computeSalesReport(
     anomalyDetection: anomalies,
     businessRecommendations: recommendations,
     quota,
+    dataQuality,
+    statusDistribution,
+    topChannels,
+    notificationSources: rpc?.notificationSources ?? [],
+    systemPerformance,
   };
 }
 
