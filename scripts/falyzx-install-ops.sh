@@ -28,7 +28,20 @@ install -d -m 700 /var/backups/falyzx
 install -d -m 755 /var/lib/falyzx
 touch /var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log
 chmod 600 /var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log
-echo "ok: /var/backups/falyzx (700), /var/lib/falyzx (755)"
+if [ -d /etc/logrotate.d ]; then
+  cat > /etc/logrotate.d/falyzx <<'LOGROTATE'
+/var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log {
+    weekly
+    rotate 4
+    compress
+    missingok
+    notifempty
+    copytruncate
+    su root root
+}
+LOGROTATE
+fi
+echo "ok: /var/backups/falyzx (700), /var/lib/falyzx (755), logrotate mingguan"
 
 echo "== Cron =="
 CRON_TMP="$(mktemp)"
