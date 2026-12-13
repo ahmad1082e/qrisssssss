@@ -107,7 +107,7 @@ export function resolveDateRange(
 export function sanitizeSearchTerm(raw: string): string {
   return raw
     .trim()
-    .replace(/[,\(\)%\\]/g, "")
+    .replace(/[,\(\)%_\\]/g, "")
     .replace(/\*/g, "")
     .substring(0, 80);
 }

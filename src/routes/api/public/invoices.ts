@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { checkRateLimit } from "@/lib/ratelimit.server";
+import { checkRateLimitPersistent } from "@/lib/ratelimit.server";
+import { API_RATE_LIMITS } from "@/lib/developer-shared";
 
 const createSchema = z.object({
   amount: z.number().int().min(100).max(500_000_000),
@@ -85,7 +86,11 @@ export const Route = createFileRoute("/api/public/invoices")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const ipLimit = checkRateLimit(`inv_post_ip:${getClientIp(request)}`, 90, 60);
+        const ipLimit = await checkRateLimitPersistent(
+          `inv_post_ip:${getClientIp(request)}`,
+          API_RATE_LIMITS.ipPostPerMinute,
+          API_RATE_LIMITS.windowSeconds,
+        );
         if (!ipLimit.allowed) {
           return Response.json(
             { error: "Terlalu banyak permintaan dari IP ini." },
@@ -100,8 +105,14 @@ export const Route = createFileRoute("/api/public/invoices")({
         const owner = authRes.owner;
 
         // Rate limiting check
-        const limitMax = owner.isSandbox ? 120 : 60;
-        const rateLimit = checkRateLimit(owner.apiKeyId, limitMax, 60);
+        const limitMax = owner.isSandbox
+          ? API_RATE_LIMITS.sandboxPerMinute
+          : API_RATE_LIMITS.livePerMinute;
+        const rateLimit = await checkRateLimitPersistent(
+          owner.apiKeyId,
+          limitMax,
+          API_RATE_LIMITS.windowSeconds,
+        );
         if (!rateLimit.allowed) {
           return Response.json(
             {
@@ -238,7 +249,11 @@ export const Route = createFileRoute("/api/public/invoices")({
       },
 
       GET: async ({ request }) => {
-        const ipLimit = checkRateLimit(`inv_get_ip:${getClientIp(request)}`, 120, 60);
+        const ipLimit = await checkRateLimitPersistent(
+          `inv_get_ip:${getClientIp(request)}`,
+          API_RATE_LIMITS.ipGetPerMinute,
+          API_RATE_LIMITS.windowSeconds,
+        );
         if (!ipLimit.allowed) {
           return Response.json(
             { error: "Terlalu banyak permintaan dari IP ini." },
@@ -253,8 +268,14 @@ export const Route = createFileRoute("/api/public/invoices")({
         const owner = authRes.owner;
 
         // Rate limiting check
-        const limitMax = owner.isSandbox ? 120 : 60;
-        const rateLimit = checkRateLimit(owner.apiKeyId, limitMax, 60);
+        const limitMax = owner.isSandbox
+          ? API_RATE_LIMITS.sandboxPerMinute
+          : API_RATE_LIMITS.livePerMinute;
+        const rateLimit = await checkRateLimitPersistent(
+          owner.apiKeyId,
+          limitMax,
+          API_RATE_LIMITS.windowSeconds,
+        );
         if (!rateLimit.allowed) {
           return Response.json(
             {

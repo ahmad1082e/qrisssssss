@@ -106,3 +106,51 @@ if (typeof setInterval !== "undefined") {
     cleanupTimer.unref();
   }
 }
+
+/**
+ * Rate limit persisten lewat RPC public.falyzx_rate_limit_hit
+ * (migration 20261213030000), supaya batas tetap berlaku setelah server
+ * restart dan bila nanti ada lebih dari satu proses. Identifier di-hash
+ * sebelum dikirim agar IP/id kunci tidak tersimpan mentah.
+ *
+ * Bila tabel/RPC belum ada (migration belum dijalankan user) atau RPC
+ * gagal, jatuh ke limiter in-memory di atas — permintaan tidak diblokir
+ * hanya karena migration belum jalan.
+ */
+export async function checkRateLimitPersistent(
+  identifier: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<RateLimitResult> {
+  try {
+    const { createHash } = await import("node:crypto");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const hashed = createHash("sha256").update(identifier).digest("hex");
+    // RPC baru belum ada di types.ts hasil generate; panggil lewat cast sempit.
+    type RpcCaller = (
+      fn: string,
+      args: Record<string, string | number>,
+    ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+    const callRpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as RpcCaller;
+    const { data, error } = await callRpc("falyzx_rate_limit_hit", {
+      p_identifier: hashed,
+      p_limit: limit,
+      p_window_seconds: windowSeconds,
+    });
+    if (error) throw new Error(error.message);
+    const row = (Array.isArray(data) ? data[0] : data) as
+      | { allowed?: unknown; remaining?: unknown; reset_seconds?: unknown }
+      | undefined;
+    if (!row || typeof row.allowed !== "boolean") {
+      throw new Error("Respons rate limit tidak dikenal.");
+    }
+    return {
+      allowed: row.allowed,
+      limit,
+      remaining: Math.max(0, Number(row.remaining ?? 0)),
+      resetSeconds: Math.max(1, Number(row.reset_seconds ?? windowSeconds)),
+    };
+  } catch {
+    return checkRateLimit(identifier, limit, windowSeconds);
+  }
+}
