@@ -75,6 +75,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   invoice_marked_paid_manual: "Menandai tagihan lunas manual",
   invoice_cancelled_manual: "Membatalkan tagihan manual",
   device_disconnected: "Memutuskan perangkat",
+  device_restored: "Menyambungkan lagi perangkat",
 };
 
 export function auditActionLabel(action: string): string {

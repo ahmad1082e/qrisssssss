@@ -1,0 +1,86 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { DeviceListItem } from "@/lib/devices.server";
+
+export type { DeviceListItem };
+
+/**
+ * Server function halaman Perangkat. Tabel devices server-only,
+ * jadi daftar dibaca di sini dengan service role setelah merchant
+ * pemilik sesi dipastikan; device_id hanya keluar termasking.
+ * Bila migration 20261213040000 belum dijalankan, available=false
+ * dan UI menampilkan status belum aktif (bukan daftar kosong palsu).
+ */
+export const listDevices = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(
+    async ({ context }): Promise<{ available: boolean; devices: DeviceListItem[] }> => {
+      const { ensureMerchant } = await import("@/lib/merchant.server");
+      const { listDevicesForMerchant } = await import("@/lib/devices.server");
+      const merchant = await ensureMerchant(context.userId);
+      return listDevicesForMerchant(merchant.id);
+    },
+  );
+
+const deviceActionInput = (input: { deviceId: string }) =>
+  z.object({ deviceId: z.string().uuid() }).parse(input);
+
+export const disconnectDevice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(deviceActionInput)
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { setDeviceRevoked } = await import("@/lib/devices.server");
+    const { maskDeviceId } = await import("@/lib/device-shared");
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    const merchant = await ensureMerchant(context.userId);
+    const row = await setDeviceRevoked(merchant.id, data.deviceId, true);
+    if (!row) {
+      throw new Error(
+        "Perangkat tidak ditemukan, atau fitur perangkat belum aktif. Jalankan migration perangkat di Supabase dulu.",
+      );
+    }
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "device_disconnected",
+      targetType: "device",
+      targetId: row.id,
+      metadata: {
+        device_name: row.device_name,
+        device_id_masked: maskDeviceId(row.device_id),
+      },
+    });
+    return { ok: true as const };
+  });
+
+export const restoreDevice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(deviceActionInput)
+  .handler(async ({ data, context }) => {
+    const { ensureMerchant } = await import("@/lib/merchant.server");
+    const { setDeviceRevoked } = await import("@/lib/devices.server");
+    const { maskDeviceId } = await import("@/lib/device-shared");
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    const merchant = await ensureMerchant(context.userId);
+    const row = await setDeviceRevoked(merchant.id, data.deviceId, false);
+    if (!row) {
+      throw new Error(
+        "Perangkat tidak ditemukan, atau fitur perangkat belum aktif. Jalankan migration perangkat di Supabase dulu.",
+      );
+    }
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "device_restored",
+      targetType: "device",
+      targetId: row.id,
+      metadata: {
+        device_name: row.device_name,
+        device_id_masked: maskDeviceId(row.device_id),
+      },
+    });
+    return { ok: true as const };
+  });

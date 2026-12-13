@@ -9,6 +9,13 @@ const postBodySchema = z.object({
   reference: z.string().max(120).optional().nullable(),
   timestamp: z.number().optional().nullable(),
   device_id: z.string().max(100).optional().nullable(),
+  // Telemetri perangkat untuk heartbeat/registrasi (tahap 3).
+  // APK lama tidak mengirim field ini; semuanya opsional.
+  device_name: z.string().max(80).optional().nullable(),
+  apk_version: z.string().max(20).optional().nullable(),
+  notification_permission: z.boolean().optional().nullable(),
+  monitored_app_count: z.number().int().min(0).max(500).optional().nullable(),
+  pending_queue_count: z.number().int().min(0).max(100000).optional().nullable(),
   correlation_id: z.string().max(100).optional().nullable(),
   idempotency_key: z.string().max(100).optional().nullable(),
   battery: z.number().optional().nullable(),
@@ -62,6 +69,126 @@ async function resolveIngestOwner(
       ),
     };
   }
+}
+
+const DEVICE_REVOKED_ERROR =
+  "Perangkat ini sudah diputuskan dari dashboard web. Sambungkan lagi dari menu Perangkat di dashboard, atau masuk dengan API key lain.";
+
+function deviceRevokedResponse(correlationId: string, secHeaders: Record<string, string>) {
+  return Response.json(
+    {
+      ok: false,
+      saved: false,
+      status: "DEVICE_REVOKED",
+      device_status: "revoked",
+      correlation_id: correlationId,
+      error: DEVICE_REVOKED_ERROR,
+    },
+    { status: 403, headers: secHeaders },
+  );
+}
+
+/**
+ * Sinyal perangkat (HEARTBEAT/PING/DEVICE_REGISTER/DEVICE_REVOKE)
+ * dari APK, terautentikasi API key yang sama dengan ingest.
+ * Heartbeat/registrasi dicatat ke tabel devices (upsert) bila
+ * migration sudah dijalankan; bila belum, respons tetap ok seperti
+ * jalur lama dengan device_status jujur. Perangkat yang diputuskan
+ * dari dashboard ditolak 403. DEVICE_REVOKE (keluar akun di APK)
+ * menghapus baris perangkat.
+ */
+async function handleDeviceSignal(input: {
+  action: string;
+  merchantId: string;
+  correlationId: string;
+  secHeaders: Record<string, string>;
+  payload: {
+    device_id?: unknown;
+    device_name?: unknown;
+    apk_version?: unknown;
+    notification_permission?: unknown;
+    monitored_app_count?: unknown;
+    pending_queue_count?: unknown;
+  };
+}): Promise<Response> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: mData } = await supabaseAdmin
+    .from("merchants")
+    .select("store_name")
+    .eq("id", input.merchantId)
+    .maybeSingle();
+  const base = {
+    store_name: mData?.store_name ?? "Toko Saya",
+    merchant_id: input.merchantId,
+    correlation_id: input.correlationId,
+    timestamp: new Date().toISOString(),
+  };
+
+  const deviceId = typeof input.payload.device_id === "string" ? input.payload.device_id.trim() : "";
+
+  if (input.action === "DEVICE_REVOKE") {
+    if (deviceId) {
+      const { deregisterDevice } = await import("@/lib/devices.server");
+      await deregisterDevice(input.merchantId, deviceId);
+    }
+    return Response.json(
+      { ok: true, saved: true, status: "EVENT_RECEIVED", action: "device_revoke", ...base },
+      { headers: input.secHeaders },
+    );
+  }
+
+  // Klien lama tanpa device_id: terima seperti dulu, tidak tercatat.
+  if (!deviceId) {
+    return Response.json(
+      {
+        ok: true,
+        saved: true,
+        status: "EVENT_RECEIVED",
+        action: input.action.toLowerCase(),
+        device_status: "not_recorded",
+        ...base,
+      },
+      { headers: input.secHeaders },
+    );
+  }
+
+  const { validateHeartbeatPayload } = await import("@/lib/device-shared");
+  const validation = validateHeartbeatPayload(input.payload);
+  if (!validation.ok) {
+    return Response.json(
+      {
+        ok: false,
+        saved: false,
+        status: "DELIVERY_FAILED",
+        correlation_id: input.correlationId,
+        error: validation.error,
+      },
+      { status: 400, headers: input.secHeaders },
+    );
+  }
+
+  const { recordDeviceHeartbeat } = await import("@/lib/devices.server");
+  const result = await recordDeviceHeartbeat(input.merchantId, validation.value);
+  if (result.status === "revoked") {
+    return deviceRevokedResponse(input.correlationId, input.secHeaders);
+  }
+
+  return Response.json(
+    {
+      ok: true,
+      saved: true,
+      status: "EVENT_RECEIVED",
+      action: input.action.toLowerCase(),
+      device_status:
+        result.status === "recorded"
+          ? "recorded"
+          : result.reason === "migration_pending"
+            ? "not_recorded_migration_pending"
+            : "not_recorded",
+      ...base,
+    },
+    { headers: input.secHeaders },
+  );
 }
 
 export const Route = createFileRoute("/api/public/ingest/notification")({
@@ -143,26 +270,34 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           upperSource === "DEVICE_REGISTER" ||
           upperSource === "DEVICE_REVOKE"
         ) {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: mData } = await supabaseAdmin
-            .from("merchants")
-            .select("store_name")
-            .eq("id", owner.merchantId)
-            .maybeSingle();
-
-          return Response.json(
-            {
-              ok: true,
-              saved: true,
-              status: "EVENT_RECEIVED",
-              action: upperSource.toLowerCase(),
-              store_name: mData?.store_name ?? "Toko Saya",
-              merchant_id: owner.merchantId,
-              correlation_id: correlationId,
-              timestamp: new Date().toISOString(),
+          const countParam = (name: string) => {
+            const raw = url.searchParams.get(name);
+            if (raw === null || raw.trim() === "") return undefined;
+            const parsed = Number(raw);
+            return Number.isFinite(parsed) ? parsed : Number.NaN;
+          };
+          const permissionParam = url.searchParams.get("notification_permission");
+          return handleDeviceSignal({
+            action: upperSource,
+            merchantId: owner.merchantId,
+            correlationId,
+            secHeaders,
+            payload: {
+              device_id: deviceId,
+              device_name: url.searchParams.get("device_name") ?? undefined,
+              apk_version: url.searchParams.get("apk_version") ?? undefined,
+              notification_permission:
+                permissionParam === null
+                  ? undefined
+                  : permissionParam === "true"
+                    ? true
+                    : permissionParam === "false"
+                      ? false
+                      : permissionParam,
+              monitored_app_count: countParam("monitored_app_count"),
+              pending_queue_count: countParam("pending_queue_count"),
             },
-            { headers: secHeaders },
-          );
+          });
         }
 
         if (text.length < 3 || text.length > 2000) {
@@ -178,11 +313,19 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           );
         }
 
+        // Perangkat yang diputuskan dari dashboard ditolak; tanpa
+        // baris perangkat (jalur lama) tetap diizinkan.
+        const { checkDeviceAccess, touchDeviceActivity } = await import("@/lib/devices.server");
+        if ((await checkDeviceAccess(owner.merchantId, deviceId)) === "revoked") {
+          return deviceRevokedResponse(correlationId, secHeaders);
+        }
+
         const result = await ingestNotification(owner.merchantId, text, source?.slice(0, 60), {
           correlationId,
           deviceId,
           idempotencyKey,
         });
+        if (result.saved) touchDeviceActivity(owner.merchantId, deviceId);
 
         const httpStatus = result.status === "DELIVERY_FAILED" ? 500 : 200;
         return Response.json(
@@ -297,6 +440,9 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
         if (!authResult.ok) return authResult.response;
         const owner = authResult.owner;
 
+        const deviceId = parsed.device_id || request.headers.get("x-device-id") || undefined;
+        const idempotencyKey = parsed.idempotency_key || request.headers.get("x-idempotency-key") || undefined;
+
         const upperPostSource = parsed.source?.toUpperCase() ?? "";
         if (
           upperPostSource === "HEARTBEAT" ||
@@ -304,30 +450,29 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           upperPostSource === "DEVICE_REGISTER" ||
           upperPostSource === "DEVICE_REVOKE"
         ) {
-          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-          const { data: mData } = await supabaseAdmin
-            .from("merchants")
-            .select("store_name")
-            .eq("id", owner.merchantId)
-            .maybeSingle();
-
-          return Response.json(
-            {
-              ok: true,
-              saved: true,
-              status: "EVENT_RECEIVED",
-              action: upperPostSource.toLowerCase(),
-              store_name: mData?.store_name ?? "Toko Saya",
-              merchant_id: owner.merchantId,
-              correlation_id: correlationId,
-              timestamp: new Date().toISOString(),
+          return handleDeviceSignal({
+            action: upperPostSource,
+            merchantId: owner.merchantId,
+            correlationId,
+            secHeaders,
+            payload: {
+              device_id: deviceId,
+              device_name: parsed.device_name ?? undefined,
+              apk_version: parsed.apk_version ?? undefined,
+              notification_permission: parsed.notification_permission ?? undefined,
+              monitored_app_count: parsed.monitored_app_count ?? undefined,
+              pending_queue_count: parsed.pending_queue_count ?? undefined,
             },
-            { headers: secHeaders },
-          );
+          });
         }
 
-        const deviceId = parsed.device_id || request.headers.get("x-device-id") || undefined;
-        const idempotencyKey = parsed.idempotency_key || request.headers.get("x-idempotency-key") || undefined;
+        // Perangkat yang diputuskan dari dashboard ditolak; tanpa
+        // baris perangkat (jalur lama) tetap diizinkan. Logika
+        // pencocokan pembayaran tidak berubah.
+        const { checkDeviceAccess, touchDeviceActivity } = await import("@/lib/devices.server");
+        if ((await checkDeviceAccess(owner.merchantId, deviceId)) === "revoked") {
+          return deviceRevokedResponse(correlationId, secHeaders);
+        }
 
         const result = await ingestNotification(owner.merchantId, parsed.text, parsed.app_name || parsed.source, {
           correlationId,
@@ -336,6 +481,7 @@ export const Route = createFileRoute("/api/public/ingest/notification")({
           declaredAmount: parsed.amount ?? undefined,
           reference: parsed.reference ?? undefined,
         });
+        if (result.saved) touchDeviceActivity(owner.merchantId, deviceId);
 
         const httpStatus = result.status === "DELIVERY_FAILED" ? 500 : 200;
         return Response.json(
