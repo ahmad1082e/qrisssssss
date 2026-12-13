@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   buildHeartbeatRow,
@@ -289,7 +290,7 @@ export async function listDevicesForMerchant(
     .order("last_seen_at", { ascending: false, nullsFirst: false });
   if (error) {
     if (isDevicesTableMissing(error)) return { available: false, devices: [] };
-    throw new Error(error.message);
+    throw dbError(error);
   }
   return {
     available: true,
@@ -330,7 +331,7 @@ export async function setDeviceRevoked(
     .maybeSingle();
   if (error) {
     if (isDevicesTableMissing(error)) return null;
-    throw new Error(error.message);
+    throw dbError(error);
   }
   if (data && revoked) {
     await revokeDeviceApiKeys(merchantId, data);

@@ -20,7 +20,6 @@ Tambahkan di Vercel → Project → Settings → Environment Variables (Producti
 | --- | --- |
 | `VITE_SUPABASE_URL` | URL backend (lihat file `.env` project) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable key |
-| `VITE_SUPABASE_PROJECT_ID` | project id |
 | `SUPABASE_URL` | sama dengan VITE_SUPABASE_URL |
 | `SUPABASE_PUBLISHABLE_KEY` | sama dengan VITE_SUPABASE_PUBLISHABLE_KEY |
 | `SUPABASE_SERVICE_ROLE_KEY` | service role key backend (rahasia, hanya server) |

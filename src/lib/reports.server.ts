@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   buildReportCsv,
@@ -153,7 +154,7 @@ export async function getReportForMerchant(
       .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, Math.min(from + 999, REPORT_EXPORT_LIMIT));
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
     totalInDb = count ?? totalInDb;
     const page = (data ?? []) as InvoiceRow[];
     if (page.length === 0) break;
@@ -328,7 +329,7 @@ export async function listReportDownloads(
 
   if (error) {
     if (isTableMissing(error)) return { available: false, items: [] };
-    throw new Error(error.message);
+    throw dbError(error);
   }
 
   return {

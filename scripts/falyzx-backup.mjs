@@ -28,7 +28,27 @@ export const BACKUP_TABLES = [
   "user_roles",
 ];
 // Included when present; absence (migration not run yet) is not an error.
-export const OPTIONAL_BACKUP_TABLES = ["webhook_outbox"];
+export const OPTIONAL_BACKUP_TABLES = [
+  "webhook_outbox",
+  "devices",
+  "merchant_members",
+  "merchant_subscriptions",
+  "subscription_history",
+  "subscription_requests",
+  "support_tickets",
+  "support_messages",
+  "audit_logs",
+  "report_downloads",
+  "invoice_status_history",
+  "system_maintenance",
+  "system_incidents",
+  "joy_analyses",
+  "joy_daily_usage",
+  "merchant_telegram_settings",
+  "api_request_logs",
+  "backup_runs",
+  "rate_limit_buckets",
+];
 export const RETENTION_DAYS = 14;
 // Indeks aman untuk halaman Backup web: metadata saja (nama file,
 // ukuran, jumlah baris, hasil verifikasi). Isi backup tidak pernah

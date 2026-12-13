@@ -1,7 +1,7 @@
 {
   "name": "FALYZX Gateway",
   "short_name": "FALYZX",
-  "description": "Enterprise QRIS Payment Gateway & Mutation Forwarder",
+  "description": "QRIS toko kamu, sekarang bisa cek pembayaran sendiri.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0A0F1D",

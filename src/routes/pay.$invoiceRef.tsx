@@ -55,7 +55,7 @@ export const Route = createFileRoute("/pay/$invoiceRef")({
       { property: "og:title", content: `Bayar ${params.invoiceRef} — FALYZX GATEWAY` },
       {
         property: "og:description",
-        content: "Scan QRIS via BCA, Mandiri, BRI, DANA, GoPay, OVO, ShopeePay. Terverifikasi otomatis.",
+        content: "Scan QRIS dari aplikasi bank atau e-wallet kamu untuk membayar tagihan ini.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -368,7 +368,7 @@ function PayPage() {
     supportContact?: string;
   } | null>(null);
 
-  const { data, isPending, refetch } = useQuery({
+  const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ["public-invoice", invoiceRef],
     queryFn: () => fetchInvoice({ data: { ref: invoiceRef } }),
     refetchInterval: (query) =>
@@ -464,13 +464,17 @@ function PayPage() {
     });
   }
 
-  function handleCopy(text: string, label: string, fieldKey: string) {
-    void navigator.clipboard.writeText(text);
-    setCopiedField(fieldKey);
-    toast.success(`${label} berhasil disalin!`);
-    setTimeout(() => {
-      setCopiedField(null);
-    }, 2000);
+  async function handleCopy(text: string, label: string, fieldKey: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(fieldKey);
+      toast.success(`${label} berhasil disalin!`);
+      setTimeout(() => {
+        setCopiedField(null);
+      }, 2000);
+    } catch {
+      toast.error("Gagal menyalin. Salin manual teksnya.");
+    }
   }
 
   if (isPending) {
@@ -493,13 +497,28 @@ function PayPage() {
       <main className="grid min-h-screen place-items-center px-4 text-center bg-background">
         <div className="space-y-4 p-8 rounded-lg max-w-md bg-card border border-border shadow-sm">
           <XCircle className="mx-auto size-12 text-destructive" />
-          <h1 className="font-display text-2xl font-bold text-foreground">Invoice Tidak Ditemukan</h1>
+          <h1 className="font-display text-2xl font-bold text-foreground">
+            {isError ? "Tagihan Gagal Dimuat" : "Invoice Tidak Ditemukan"}
+          </h1>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Tautan pembayaran tidak valid atau sudah kadaluwarsa. Hubungi merchant kamu.
+            {isError
+              ? error instanceof Error
+                ? error.message
+                : "Server sedang gangguan. Coba lagi sebentar."
+              : "Tautan pembayaran tidak valid atau sudah kadaluwarsa. Hubungi merchant kamu."}
           </p>
-          <Button asChild className="w-full rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
-            <Link to="/">Kembali ke Beranda</Link>
-          </Button>
+          {isError ? (
+            <Button
+              className="w-full rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+              onClick={() => void refetch()}
+            >
+              Coba lagi
+            </Button>
+          ) : (
+            <Button asChild className="w-full rounded-md bg-primary hover:bg-primary/90 text-primary-foreground font-semibold">
+              <Link to="/">Kembali ke Beranda</Link>
+            </Button>
+          )}
         </div>
       </main>
     );
@@ -555,17 +574,17 @@ function PayPage() {
                   variant="outline"
                   className="px-1.5 py-0 text-[10px] font-medium border-primary/30 bg-primary/5 text-primary-strong"
                 >
-                  Terverifikasi
+                  Toko
                 </Badge>
               </div>
-              <p className="text-[10px] font-mono text-muted-foreground">Checkout Resmi</p>
+              <p className="text-[10px] font-mono text-muted-foreground">Halaman pembayaran</p>
             </div>
           </Link>
 
           <div className="flex items-center gap-2">
             <span className="hidden sm:inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground ">
               <ShieldCheck className="size-3.5 text-primary-strong" />
-              Standar QRIS Nasional &amp; ASPI
+              QRIS
             </span>
             <Badge
               className={cn(
@@ -777,7 +796,7 @@ function PayPage() {
                     </div>
                   </div>
                   <span className="rounded-md bg-primary/10 border border-primary/25 px-2 py-1 text-[10px] font-mono font-bold text-primary-strong">
-                    REALTIME 24/7
+                    Status diperbarui otomatis
                   </span>
                 </div>
 
@@ -814,7 +833,7 @@ function PayPage() {
                     </p>
                     {nmid && (
                       <p className="text-[9px] font-mono text-slate-500">
-                        NMID: {nmid} · ASPI
+                        NMID: {nmid}
                       </p>
                     )}
                   </div>
@@ -834,7 +853,7 @@ function PayPage() {
                   <Button
                     onClick={() => handleCopy(String(data.amountFinal), "Nominal Transfer", "nominalBtn")}
                     className="rounded-md text-white font-semibold text-xs py-5 transition-opacity hover:opacity-90"
-                    style={{ backgroundColor: branding?.brandColor || "#10B981" }}
+                    style={{ backgroundColor: branding?.brandColor || "#007BFF" }}
                   >
                     <Copy className="size-4 mr-2" />
                     Salin Nominal Pas
@@ -849,7 +868,7 @@ function PayPage() {
                         <span className="relative inline-flex rounded-full size-2 bg-warning" />
                       </span>
                       <span className="text-muted-foreground text-[11px] font-medium">
-                        Pemantau mutasi aktif otomatis (<span className="font-mono text-primary-strong">anti-delay</span>)
+                        Status pembayaran diperiksa otomatis dari notifikasi toko
                       </span>
                     </div>
                   </div>
@@ -948,7 +967,7 @@ function PayPage() {
           )}
           <div className="flex items-center justify-center gap-2">
             <ShieldCheck className="size-3.5 text-success" />
-            <span>{branding?.footerText || "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY"}</span>
+            <span>{branding?.footerText || "Pembayaran diproses lewat QRIS toko ini."}</span>
           </div>
         </footer>
       </div>

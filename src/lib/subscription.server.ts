@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { wibDateString, wibDayStart } from "@/lib/analytics-shared";
 import { writeAuditLog } from "@/lib/audit.server";
@@ -75,7 +76,7 @@ export async function getSubscriptionState(merchantId: string): Promise<Subscrip
     if (isTableMissing(error)) {
       return { available: false, row: null, effective: effectivePlan(null, new Date()) };
     }
-    throw new Error(error.message);
+    throw dbError(error);
   }
   const row = data ?? null;
   return {
@@ -110,7 +111,7 @@ export async function countApiUsageThisMonth(merchantId: string): Promise<number
     .gte("created_at", startIso)
     .or("description.is.null,description.not.ilike.%[SANDBOX]%")
     .or("external_id.is.null,external_id.not.ilike.SANDBOX-%");
-  if (error) throw new Error(error.message);
+  if (error) throw dbError(error);
   return count ?? 0;
 }
 

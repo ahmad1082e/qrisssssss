@@ -366,7 +366,11 @@ if data.get("success"):
               Format key: <code className="font-mono text-[11px] text-foreground font-semibold">csk_live_...</code>{" "}
               untuk produksi, <code className="font-mono text-[11px] text-foreground font-semibold">csk_test_...</code>{" "}
               untuk sandbox. Key penuh hanya tampil sekali saat dibuat; sesudahnya
-              dashboard hanya menampilkan awalan (prefix) key kamu.
+              dashboard hanya menampilkan awalan (prefix) key kamu. Key sandbox
+              hanya bisa membuat/membaca/membatalkan tagihan sandbox dan tidak
+              bisa mengirim notifikasi pembayaran; key perangkat Android hanya
+              untuk notifikasi dan heartbeat. Tagihan sandbox ditentukan server
+              dari key, bukan dari teks deskripsi/external_id.
             </span>
           </div>
         </section>
@@ -896,7 +900,10 @@ if data.get("success"):
             terverifikasi lunas (event <code className="font-mono text-xs">invoice.paid</code>;
             perubahan status lain memakai <code className="font-mono text-xs">invoice.updated</code>).
             Pengiriman dicoba sampai 3 kali langsung, lalu masuk antrean kirim ulang
-            berkala bila masih gagal. Balas dengan status HTTP 2xx agar tercatat berhasil.
+            berkala bila masih gagal (bila antrean webhook aktif di server).
+            Balas dengan status HTTP 2xx agar tercatat berhasil. Pembuatan
+            tagihan belum memakai idempotency key: retry dari sistem kamu bisa
+            membuat tagihan baru, jadi simpan invoice_ref dari respons pertama.
           </p>
 
           <div className="rounded-md border border-border bg-muted/30 p-4 space-y-2 text-xs">
@@ -905,6 +912,7 @@ if data.get("success"):
               <li><strong className="text-foreground">x-signature</strong>: sha256=&lt;hmac_sha256_hex&gt;</li>
               <li><strong className="text-foreground">x-signature-timestamp</strong>: ISO 8601 UTC timestamp</li>
               <li><strong className="text-foreground">x-event</strong>: invoice.paid atau invoice.updated</li>
+              <li><strong className="text-foreground">x-falyzx-signature-v2</strong>: sha256=&lt;hmac atas "timestamp.body"&gt; (disarankan; tolak timestamp lama)</li>
               <li><strong className="text-foreground">content-type</strong>: application/json</li>
             </ul>
           </div>

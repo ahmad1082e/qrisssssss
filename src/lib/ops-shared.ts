@@ -289,6 +289,10 @@ export const BACKUP_CONFIG = {
     "profiles",
     "user_roles",
     "webhook_outbox (bila tabel sudah ada)",
+    "devices, merchant_members, merchant_subscriptions (bila sudah ada)",
+    "support_tickets, support_messages, audit_logs (bila sudah ada)",
+    "invoice_status_history, system_maintenance, system_incidents (bila sudah ada)",
+    "joy_analyses, merchant_telegram_settings, subscription_requests (bila sudah ada)",
   ],
 } as const;
 

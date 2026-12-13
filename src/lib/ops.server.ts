@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { readFile } from "node:fs/promises";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -100,7 +101,7 @@ export async function listPlaygroundHistory(
     .limit(30);
   if (error) {
     if (isTableMissing(error)) return { available: false, items: [] };
-    throw new Error(error.message);
+    throw dbError(error);
   }
   return {
     available: true,
@@ -143,7 +144,7 @@ async function readBackupRunsTable(): Promise<BackupRun[] | null> {
     .limit(30);
   if (error) {
     if (isTableMissing(error)) return null;
-    throw new Error(error.message);
+    throw dbError(error);
   }
   return (data ?? []).map((row) => ({
     exportedAt: row.exported_at,
@@ -482,7 +483,7 @@ export async function getMaintenanceForAdmin(): Promise<MaintenanceState> {
     .limit(1);
   if (error) {
     if (isTableMissing(error)) return { available: false, phase: "inactive", record: null };
-    throw new Error(error.message);
+    throw dbError(error);
   }
   const record = data?.[0] ? toMaintenanceRecord(data[0]) : null;
   return { available: true, phase: maintenancePhase(record, new Date()), record };
@@ -550,7 +551,7 @@ export async function clearMaintenance(input: {
         "Tabel system_maintenance belum ada. Jalankan migration 20261213090000_ops_batch_c.sql di Supabase dulu.",
       );
     }
-    throw new Error(error.message);
+    throw dbError(error);
   }
   await writeAuditLog({
     merchantId: input.adminMerchantId,

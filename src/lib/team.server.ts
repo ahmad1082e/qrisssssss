@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { createHash, randomBytes } from "node:crypto";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -68,7 +69,7 @@ async function findOwnMerchant(userId: string): Promise<FullMerchant | null> {
     )
     .eq("user_id", userId)
     .maybeSingle();
-  if (error && error.code !== "PGRST116") throw new Error(error.message);
+  if (error && error.code !== "PGRST116") throw dbError(error);
   return (data as FullMerchant | null) ?? null;
 }
 
@@ -80,7 +81,7 @@ async function findMerchantById(merchantId: string): Promise<FullMerchant | null
     )
     .eq("id", merchantId)
     .maybeSingle();
-  if (error && error.code !== "PGRST116") throw new Error(error.message);
+  if (error && error.code !== "PGRST116") throw dbError(error);
   return (data as FullMerchant | null) ?? null;
 }
 
@@ -185,7 +186,7 @@ export async function listMembers(
     .limit(200);
   if (error) {
     if (isTableMissing(error)) return { available: false, items: [] };
-    throw new Error(error.message);
+    throw dbError(error);
   }
   return { available: true, items: (data ?? []).map((row) => toListItem(row, selfUserId)) };
 }
@@ -286,7 +287,7 @@ export async function acceptInvite(input: {
     if (isTableMissing(error)) {
       throw new Error("Fitur tim belum aktif di server. Hubungi pemilik toko.");
     }
-    throw new Error(error.message);
+    throw dbError(error);
   }
   if (!row) throw new Error("Tautan undangan tidak ditemukan atau sudah diganti.");
 
@@ -346,7 +347,7 @@ async function getMemberInMerchant(merchantId: string, memberId: string): Promis
         "Fitur tim belum aktif. Jalankan migration 20261213060000_merchant_members.sql di Supabase dulu.",
       );
     }
-    throw new Error(error.message);
+    throw dbError(error);
   }
   if (!data) throw new Error("Anggota tidak ditemukan di toko ini.");
   return data;

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { FalyzxBrand } from "@/components/FalyzxLogo";
 
 // TODO: isi dengan link WhatsApp/Telegram dukungan, contoh "https://wa.me/62xxxxxxxxxxx".
-const SUPPORT_LINK = "#";
+// Dukungan lewat tiket di dashboard (perlu masuk dulu).
 
 const FEE_NOTE =
   "Tanpa biaya tambahan dari FALYZX. MDR dan jadwal pencairan mengikuti penyedia QRIS kamu.";
@@ -101,7 +101,7 @@ const FAQS = [
   },
   {
     q: "Bisa dicoba dulu sebelum dipakai di toko?",
-    a: "Bisa. Di dashboard ada simulator pembayaran dan penguji webhook. Di halaman ini juga ada contoh simulator di bagian atas.",
+    a: "Bisa. Di dashboard menu Developer & API ada playground sandbox untuk membuat tagihan contoh, menyimulasikan pembayaran sandbox, dan menguji webhook. Di halaman ini juga ada contoh simulator di bagian atas.",
   },
 ];
 
@@ -399,7 +399,7 @@ function LandingPage() {
               asChild
               className="mt-3 h-10 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
             >
-              <a href={SUPPORT_LINK}>Hubungi Dukungan Teknis</a>
+              <Link to="/dashboard/support">Hubungi Dukungan Teknis</Link>
             </Button>
           </div>
         </div>
@@ -473,9 +473,9 @@ function LandingPage() {
                     </Link>
                   </li>
                   <li>
-                    <a href={SUPPORT_LINK} className="hover:text-foreground">
+                    <Link to="/dashboard/support" className="hover:text-foreground">
                       Hubungi Dukungan Teknis
-                    </a>
+                    </Link>
                   </li>
                 </ul>
               </div>

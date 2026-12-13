@@ -21,8 +21,9 @@ Tanpa biaya tambahan dari FALYZX. MDR dan jadwal pencairan mengikuti penyedia QR
   dari aplikasi bank dan e-wallet, lalu meneruskannya ke server.
 - **REST API & webhook**: membuat tagihan lewat API dan menerima kiriman data
   saat tagihan lunas, dilengkapi tanda tangan HMAC-SHA256.
-- **Bot Telegram**: pemberitahuan pembayaran dan pembuatan tagihan lewat Telegram
-  (`@lyxegatewaybot`).
+- **Bot Telegram**: pemberitahuan tagihan dan pembayaran lunas ke chat toko
+  (`@lyxegatewaybot`). Tagihan dibuat dari dashboard atau REST API, bukan
+  dari Telegram.
 - **Laporan Penjualan**: ringkasan penjualan dan tanya jawab seputar transaksi
   toko kamu di dashboard.
 
@@ -32,7 +33,7 @@ Uang pembeli masuk ke QRIS toko kamu. FALYZX tidak menampung uang pembayaran.
 
 ## Pengembangan Lokal
 
-Pastikan Node.js (>= 20) telah terpasang:
+Pastikan Node.js (>= 22) telah terpasang:
 
 ```sh
 # Pasang dependensi
@@ -41,8 +42,11 @@ npm install
 # Jalankan server development
 npm run dev
 
-# Jalankan testing suite
+# Jalankan testing suite (semua tests/*.test.mjs)
 npm test
+
+# Cek tipe
+npm run typecheck
 
 # Build untuk server produksi
 npm run build:node
@@ -75,3 +79,16 @@ Contoh cron di server produksi (path aplikasi menyesuaikan):
 */5 * * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-status-probe.mjs >> /var/log/falyzx-status-probe.log 2>&1
 * * * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-webhook-worker.mjs >> /var/log/falyzx-webhook-worker.log 2>&1
 ```
+
+## Database & migration
+
+Instalasi baru di database kosong: jalankan `schema.sql` sekali di Supabase
+SQL Editor. Database yang sudah berjalan: jangan jalankan `schema.sql`;
+jalankan file `supabase/migrations/*.sql` yang belum diterapkan, berurutan
+dari nama terkecil. Migration terbaru `20261214000000_audit_hardening.sql`
+menambah scope/environment API key dan tabel persistensi; kode tetap jalan
+sebelum migration itu (scope diturunkan dari prefix/label key di server),
+tapi jalankan supaya kolom dan tabelnya resmi ada.
+
+Env lengkap ada di `.env.example` (termasuk `GEMINI_API_KEY` untuk Joy AI
+dan `TELEGRAM_WEBHOOK_SECRET` yang wajib untuk webhook Telegram).

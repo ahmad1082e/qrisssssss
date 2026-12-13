@@ -19,6 +19,12 @@ module.exports = {
           process.env.TELEGRAM_BOT_USERNAME || "lyxegatewaybot",
         STATUS_HISTORY_FILE:
           process.env.STATUS_HISTORY_FILE || "/var/lib/falyzx/status-history.jsonl",
+        TELEGRAM_TOKEN_ENCRYPTION_KEY: process.env.TELEGRAM_TOKEN_ENCRYPTION_KEY,
+        SESSION_SECRET: process.env.SESSION_SECRET,
+        GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+        FALYZX_BACKUP_INDEX_FILE: process.env.FALYZX_BACKUP_INDEX_FILE,
+        SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+        VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY,
       },
     },
   ],

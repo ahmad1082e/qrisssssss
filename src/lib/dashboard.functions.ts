@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -90,7 +91,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
         query: PromiseLike<{ count: number | null; error: { message: string } | null }>,
       ) => {
         const { count, error } = await query;
-        if (error) throw new Error(error.message);
+        if (error) throw dbError(error);
         return count ?? 0;
       };
       const baseCount = () =>
@@ -189,7 +190,15 @@ export const saveQrisPayload = createServerFn({ method: "POST" })
       .from("merchants")
       .update({ qris_static: payload, qris_merchant_name: info.merchantName })
       .eq("id", merchant.id);
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error, "saveQrisPayload");
+    const { writeAuditLog } = await import("@/lib/audit.server");
+    await writeAuditLog({
+      merchantId: merchant.id,
+      userId: context.userId,
+      action: "qris_payload_changed",
+      targetType: "merchant",
+      metadata: { merchant_name: info.merchantName, city: info.merchantCity },
+    });
 
     return { merchantName: info.merchantName, city: info.merchantCity, wasStatic: info.isStatic };
   });
@@ -220,7 +229,7 @@ export const updateMerchantSettings = createServerFn({ method: "POST" })
         qr_ttl_minutes: data.ttlMinutes,
       })
       .eq("id", merchant.id);
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
     return { ok: true };
   });
 
@@ -281,7 +290,7 @@ export const saveMerchantBrandingAction = createServerFn({ method: "POST" })
       .update({ store_name: data.storeName.trim() })
       .eq("id", merchant.id);
 
-    if (dbError) throw new Error(dbError.message);
+    if (dbError) throw new Error("Gagal menyimpan branding. Coba lagi sebentar.");
 
     // Save branding configuration into Supabase Storage bucket
     const saved = await saveBrandingForMerchant(merchant.id, {
@@ -301,7 +310,7 @@ export const uploadLogoAction = createServerFn({ method: "POST" })
   .validator((input: { base64Data: string; mimeType: string }) =>
     z
       .object({
-        base64Data: z.string().min(10),
+        base64Data: z.string().min(10).max(2_900_000),
         mimeType: z.enum(["image/png", "image/jpeg", "image/svg+xml", "image/webp"]),
       })
       .parse(input),
@@ -552,7 +561,7 @@ export const listWebhookDeliveries = createServerFn({ method: "GET" })
       count,
       error,
     } = await query.order("created_at", { ascending: false }).range(from, from + pageSize - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
 
     const total = count ?? 0;
     return {
@@ -866,7 +875,7 @@ export const listInvoices = createServerFn({ method: "GET" })
     }
 
     const { data: rows, error } = await query;
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
 
     // Auto-resolve invoice berstatus PENDING yang sudah memiliki event notifikasi mutasi cocok
     const pendingInvoices = (rows ?? []).filter((r) => r.status === "PENDING");
@@ -1056,7 +1065,7 @@ export const listTransactions = createServerFn({ method: "GET" })
       .order(sortBy, { ascending, nullsFirst: false })
       .order("id", { ascending })
       .range(from, from + pageSize - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
 
     const { data: sourceRows } = await supabaseAdmin
       .from("invoices")
@@ -1150,7 +1159,7 @@ export const exportTransactions = createServerFn({ method: "GET" })
         .order(sortBy, { ascending, nullsFirst: false })
         .order("id", { ascending })
         .range(from, Math.min(from + 999, MAX_EXPORT - 1));
-      if (error) throw new Error(error.message);
+      if (error) throw dbError(error);
       total = count ?? total;
       const page = pageRows ?? [];
       if (page.length === 0) break;
@@ -1204,7 +1213,7 @@ export const getTransactionDetail = createServerFn({ method: "GET" })
       .eq("id", data.invoiceId)
       .eq("merchant_id", merchant.id)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
     if (!row) throw new Error("Transaksi tidak ditemukan.");
     const invoice = mapInvoiceRow(row as InvoiceRow);
 
@@ -1322,7 +1331,7 @@ export const getOverviewSummary = createServerFn({ method: "GET" })
       query: PromiseLike<{ count: number | null; error: { message: string } | null }>,
     ) => {
       const { count, error } = await query;
-      if (error) throw new Error(error.message);
+      if (error) throw dbError(error);
       return count ?? 0;
     };
 
@@ -1584,7 +1593,7 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(from, from + pageSize - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
 
     const total = count ?? 0;
     return {
@@ -1618,7 +1627,7 @@ export const clearTestNotifications = createServerFn({ method: "POST" })
       .eq("merchant_id", merchant.id)
       .or("source.eq.TEST,raw_text.ilike.%TEST FALYZX%,raw_text.ilike.%TEST FACTQRIS%");
 
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
 
     return { ok: true };
   });
@@ -2346,7 +2355,7 @@ export const getApiUsageStats = createServerFn({ method: "GET" })
         ).eq("succeeded", succeeded);
       }
       const { count, error } = await query;
-      if (error) throw new Error(error.message);
+      if (error) throw dbError(error);
       return count ?? 0;
     };
 
@@ -2422,7 +2431,7 @@ async function fetchAllInvoicePages<T>(
   // pertama yang pendek bukan berarti data sudah habis.
   for (let from = 0; ;) {
     const { data, error } = await fetchPage(from, from + pageSize - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw dbError(error);
     const page = data ?? [];
     if (page.length === 0) return rows;
     rows.push(...page);

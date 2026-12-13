@@ -1,10 +1,18 @@
+# Jalur Docker (alternatif PM2). Isi .env dulu (lihat .env.example),
+# VITE_* dipakai saat build image.
 services:
   falyzx-gateway:
-    build: .
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
     container_name: falyzx-gateway
     restart: always
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
       - NODE_ENV=production
       - PORT=3000

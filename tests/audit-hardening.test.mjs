@@ -176,3 +176,34 @@ test("IP klien dari header tepercaya nginx, bukan entri pertama XFF", () => {
   const ingest = fs.readFileSync("src/routes/api/public/ingest/notification.ts", "utf8");
   assert.match(ingest, /ingest_key:/);
 });
+
+test("schema.sql tidak membuka RLS lama dan setara migration", () => {
+  const schema = fs.readFileSync("schema.sql", "utf8");
+  assert.doesNotMatch(schema, /GRANT SELECT, INSERT, UPDATE, DELETE ON public\.api_keys/);
+  assert.doesNotMatch(schema, /GRANT SELECT, INSERT, UPDATE ON public\.merchants/);
+  assert.match(schema, /merchant_telegram_settings/);
+  assert.match(schema, /system_incidents/);
+  assert.match(schema, /JANGAN jalankan di production/);
+});
+
+test("env/ecosystem/backup mencakup fitur baru", () => {
+  const env = fs.readFileSync(".env.example", "utf8");
+  for (const name of ["GEMINI_API_KEY", "TELEGRAM_WEBHOOK_SECRET", "SESSION_SECRET", "FALYZX_BACKUP_INDEX_FILE"]) {
+    assert.match(env, new RegExp(name));
+  }
+  assert.doesNotMatch(env, /VITE_SUPABASE_PROJECT_ID/);
+  const eco = fs.readFileSync("ecosystem.config.cjs", "utf8");
+  assert.match(eco, /GEMINI_API_KEY/);
+  const backup = fs.readFileSync("scripts/falyzx-backup.mjs", "utf8");
+  for (const table of ["devices", "merchant_members", "support_tickets", "system_incidents"]) {
+    assert.match(backup, new RegExp(table));
+  }
+});
+
+test("tidak ada tombol mati dan klaim pay berlebihan", () => {
+  const index = fs.readFileSync("src/routes/index.tsx", "utf8");
+  assert.doesNotMatch(index, /SUPPORT_LINK = "#"/);
+  const pay = fs.readFileSync("src/routes/pay.$invoiceRef.tsx", "utf8");
+  assert.doesNotMatch(pay, /REALTIME 24\/7|anti-delay|Standar QRIS Nasional/);
+  assert.match(pay, /Tagihan Gagal Dimuat/);
+});

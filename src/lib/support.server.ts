@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { randomUUID } from "node:crypto";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -124,7 +125,7 @@ export async function listTickets(input: {
   const { data, error } = await query;
   if (error) {
     if (isTableMissing(error)) return { available: false, items: [] };
-    throw new Error(error.message);
+    throw dbError(error);
   }
   const rows = data ?? [];
   // Nama toko untuk daftar admin (satu query untuk semua merchant terkait).
@@ -147,7 +148,7 @@ async function getTicketRow(ticketId: string): Promise<TicketRow> {
   const { data, error } = await tickets().select(TICKET_COLUMNS).eq("id", ticketId).maybeSingle();
   if (error) {
     if (isTableMissing(error)) throw new Error(MIGRATION_HINT);
-    throw new Error(error.message);
+    throw dbError(error);
   }
   if (!data) throw new Error("Tiket tidak ditemukan.");
   return data;
@@ -322,7 +323,7 @@ export async function getTicketDetail(input: {
     .eq("ticket_id", ticket.id)
     .order("created_at", { ascending: true })
     .limit(500);
-  if (error) throw new Error(error.message);
+  if (error) throw dbError(error);
   let storeName: string | null = null;
   if (input.isGlobalAdmin) {
     const { data: merchant } = await supabaseAdmin
@@ -413,7 +414,7 @@ export async function updateTicketState(input: {
   if (input.status) patch["status"] = input.status;
   if (input.priority) patch["priority"] = input.priority;
   const { error } = await tickets().update(patch).eq("id", ticket.id);
-  if (error) throw new Error(error.message);
+  if (error) throw dbError(error);
   await writeAuditLog({
     merchantId: ticket.merchant_id,
     userId: input.actorUserId,
@@ -447,7 +448,7 @@ export async function getAttachmentDownloadUrl(input: {
     .eq("id", input.messageId)
     .eq("ticket_id", ticket.id)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw dbError(error);
   if (!message?.attachment_path) throw new Error("Lampiran tidak ditemukan.");
   const { data, error: signError } = await supabaseAdmin.storage
     .from(SUPPORT_BUCKET)

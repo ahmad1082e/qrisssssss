@@ -15,8 +15,8 @@ export const DEFAULT_BRANDING: CheckoutBranding = {
   brandColor: "#007BFF",
   checkoutHeadline: "Selesaikan Pembayaran Anda",
   paymentDescription: "Transfer nominal tepat sesuai total tagihan agar pembayaran terverifikasi otomatis.",
-  footerText: "Infrastruktur pembayaran diproses aman oleh FALYZX GATEWAY",
-  supportContact: "Butuh bantuan? Hubungi WhatsApp Layanan Pelanggan Toko",
+  footerText: "Pembayaran diproses lewat QRIS toko ini.",
+  supportContact: "",
 };
 
 export const ALLOWED_IMAGE_MIMES = [
@@ -33,26 +33,9 @@ export const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 Megabytes
  */
 export function stripHtml(input: string): string {
   if (!input) return "";
-  return input
-    .replace(/<[^>]*>?/gm, "") // Strip HTML tags
-    .replace(/[&<>"']/g, (m) => {
-      // Escape critical chars
-      switch (m) {
-        case "&":
-          return "&amp;";
-        case "<":
-          return "&lt;";
-        case ">":
-          return "&gt;";
-        case '"':
-          return "&quot;";
-        case "'":
-          return "&#39;";
-        default:
-          return m;
-      }
-    })
-    .trim();
+  // React meng-escape teks saat render; di sini cukup buang tag HTML
+  // supaya entitas tidak tampil literal (&amp; dsb).
+  return input.replace(/<[^>]*>?/gm, "").trim();
 }
 
 /**
@@ -84,7 +67,17 @@ export async function ensureBrandingBucket(): Promise<void> {
 /**
  * Retrieve branding configuration for a merchant from Supabase Storage.
  */
+const brandingCache = new Map<string, { at: number; value: CheckoutBranding }>();
+
 export async function getBrandingForMerchant(merchantId: string): Promise<CheckoutBranding> {
+  const cached = brandingCache.get(merchantId);
+  if (cached && Date.now() - cached.at < 60_000) return cached.value;
+  const value = await loadBrandingForMerchant(merchantId);
+  brandingCache.set(merchantId, { at: Date.now(), value });
+  return value;
+}
+
+async function loadBrandingForMerchant(merchantId: string): Promise<CheckoutBranding> {
   try {
     const { data, error } = await supabaseAdmin.storage
       .from("merchant-branding")
@@ -132,6 +125,7 @@ export async function saveBrandingForMerchant(
   merchantId: string,
   branding: CheckoutBranding,
 ): Promise<CheckoutBranding> {
+  brandingCache.delete(merchantId);
   await ensureBrandingBucket();
 
   const sanitized: CheckoutBranding = {

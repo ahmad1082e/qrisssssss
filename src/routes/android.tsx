@@ -29,7 +29,7 @@ export const Route = createFileRoute("/android")({
 const steps = [
   {
     title: "Ambil file APK",
-    body: "Kode sumber aplikasi Android ada di folder android-app pada project ini. Kamu bisa mengompilasi APK lewat Android Studio, atau mengunduh hasil build dari GitHub Actions.",
+    body: "APK dibagikan oleh admin FALYZX untuk merchant terdaftar. Kode sumbernya ada di folder android-app pada repo project; hasil build resmi juga tersedia sebagai artefak GitHub Actions repo tersebut.",
   },
   {
     title: "Pasang di HP Android",
@@ -37,7 +37,7 @@ const steps = [
   },
   {
     title: "Hubungkan ke akun kamu",
-    body: "Buka aplikasi FALYZX. Kamu bisa menempelkan kunci gateway, memindai QR pairing dari dashboard, atau masuk dengan email dan password akun kamu.",
+    body: "Buka aplikasi FALYZX, lalu masuk dengan email dan password akun dashboard kamu. Aplikasi menerima kunci perangkat dari server secara otomatis.",
   },
   {
     title: "Izinkan akses notifikasi",
@@ -76,6 +76,22 @@ function AndroidPage() {
           <p className="nums mt-4 text-sm text-muted-foreground">
             Versi APK saat ini: <span className="font-medium text-foreground">v{APP_VERSION}</span>{" "}
             (versionCode {APP_VERSION_CODE})
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Belum punya file APK?{" "}
+            <Link to="/dashboard/support" className="font-medium text-primary-strong underline">
+              Minta lewat tiket dukungan
+            </Link>{" "}
+            setelah masuk, atau ambil artefak build dari{" "}
+            <a
+              href="https://github.com/ahmad1082e/qrisssssss/actions"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary-strong underline"
+            >
+              GitHub Actions repo project
+            </a>
+            .
           </p>
         </div>
 

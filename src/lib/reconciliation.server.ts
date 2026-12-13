@@ -1,3 +1,4 @@
+import { dbError } from "@/lib/db-error";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTime, formatIDR } from "@/lib/format";
 import { markInvoicePaid } from "@/lib/invoices.server";
@@ -494,7 +495,7 @@ export async function linkInvoiceToEvent(
     })
     .eq("id", eventId);
 
-  if (error) throw new Error(error.message);
+  if (error) throw dbError(error);
   return { ok: true };
 }
 
@@ -514,7 +515,7 @@ export async function dismissReconciliationItem(
     .eq("id", eventId)
     .eq("merchant_id", merchantId);
 
-  if (error) throw new Error(error.message);
+  if (error) throw dbError(error);
 
   // Write audit log entry
   await supabaseAdmin.from("notification_events").insert({
