@@ -46,7 +46,7 @@ export const RELEASE_NOTES: Array<{
     versionCode: 20,
     date: "2026-12-13",
     notes: [
-      "APK mengirim heartbeat perangkat lengkap: versi, izin notifikasi, jumlah aplikasi dipantau, dan antrean tertunda.",
+      "APK mengirim heartbeat perangkat: versi, izin notifikasi, jumlah aplikasi dipantau, dan antrean tertunda.",
       "Status sinkronisasi perangkat tampil di dashboard Perangkat.",
     ],
   },
