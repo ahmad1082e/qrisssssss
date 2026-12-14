@@ -725,11 +725,11 @@ function TelegramIntegrationPage() {
             <div className="flex items-center gap-1 bg-muted  p-0.5 rounded-lg text-[10px] overflow-x-auto scrollbar-none">
               {(
                 [
-                  { key: "paid", label: "Lunas" },
+                  { key: "paid", label: "Berhasil" },
                   { key: "created", label: "Baru" },
-                  { key: "expired", label: "Expired" },
+                  { key: "expired", label: "Kedaluwarsa" },
                   { key: "webhook", label: "Webhook Gagal" },
-                  { key: "offline", label: "Device Offline" },
+                  { key: "offline", label: "Perangkat Offline" },
                   { key: "daily", label: "Rekap Harian" },
                 ] as const
               ).map((tab) => (

@@ -7,6 +7,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export type WorkspaceSummary = {
   /** Role efektif sesi ini di toko (pemilik atau anggota tim). */
   myRole: "owner" | "admin" | "developer" | "finance" | "viewer";
+  /** Admin platform (user_roles), untuk menyembunyikan menu admin global. */
+  isGlobalAdmin: boolean;
   merchant: {
     id: string;
     storeName: string;
@@ -142,9 +144,11 @@ export const getWorkspace = createServerFn({ method: "GET" })
     }
 
     const { can } = await import("@/lib/team-shared");
+    const { isAdminUser } = await import("@/lib/security.server");
     const canSeeIntegrations = can(access.role, "integrations.manage");
     return {
       myRole: access.role,
+      isGlobalAdmin: await isAdminUser(context.userId),
       merchant: {
         id: merchant.id,
         storeName: merchant.store_name,
@@ -167,6 +171,90 @@ export const getWorkspace = createServerFn({ method: "GET" })
         canSeeIntegrations && key?.webhook_secret ? maskSecretValue(key.webhook_secret, 6) : null,
       hasWebhookSecret: canSeeIntegrations && Boolean(key?.webhook_secret),
       stats,
+    };
+  });
+
+export type MerchantSearchResult = {
+  transactions: {
+    invoiceRef: string;
+    description: string | null;
+    customerName: string | null;
+    amountFinal: number;
+    status: string;
+    createdAt: string;
+  }[];
+  devices: {
+    id: string;
+    deviceName: string | null;
+    apkVersion: string | null;
+    lastSeenAt: string | null;
+    revoked: boolean;
+  }[];
+  devicesAvailable: boolean;
+};
+
+/**
+ * Pencarian global dashboard: hanya data merchant efektif sesi ini.
+ * Transaksi dicari dari referensi/deskripsi/nama pembeli; perangkat dari
+ * daftar perangkat merchant yang sama. Tidak ada data merchant lain.
+ */
+export const searchMerchant = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: { query: string }) =>
+    z.object({ query: z.string().trim().min(2).max(80) }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<MerchantSearchResult> => {
+    const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { listDevicesForMerchant } = await import("@/lib/devices.server");
+    const access = await resolveEffectiveMerchant(context.userId);
+    const merchant = access.merchant;
+
+    // Escape wildcard ilike agar kata kunci diperlakukan sebagai teks biasa.
+    const term = data.query.replace(/[%_\\]/g, (ch) => `\\${ch}`);
+    const pattern = `%${term}%`;
+    const { data: rows, error } = await supabaseAdmin
+      .from("invoices")
+      .select("invoice_ref, description, customer_name, amount_final, status, created_at")
+      .eq("merchant_id", merchant.id)
+      .or(
+        `invoice_ref.ilike.${pattern},description.ilike.${pattern},customer_name.ilike.${pattern},external_id.ilike.${pattern}`,
+      )
+      .order("created_at", { ascending: false })
+      .limit(8);
+    if (error) throw dbError(error, "searchMerchant");
+
+    const deviceResult = await listDevicesForMerchant(merchant.id).catch(() => ({
+      available: false,
+      devices: [],
+    }));
+    const needle = data.query.toLowerCase();
+    const devices = deviceResult.devices
+      .filter(
+        (device) =>
+          (device.deviceName ?? "").toLowerCase().includes(needle) ||
+          (device.apkVersion ?? "").toLowerCase().includes(needle),
+      )
+      .slice(0, 5)
+      .map((device) => ({
+        id: device.id,
+        deviceName: device.deviceName,
+        apkVersion: device.apkVersion,
+        lastSeenAt: device.lastSeenAt,
+        revoked: Boolean(device.revokedAt),
+      }));
+
+    return {
+      transactions: (rows ?? []).map((row) => ({
+        invoiceRef: row.invoice_ref,
+        description: row.description,
+        customerName: row.customer_name,
+        amountFinal: row.amount_final,
+        status: row.status,
+        createdAt: row.created_at,
+      })),
+      devices,
+      devicesAvailable: deviceResult.available,
     };
   });
 

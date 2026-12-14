@@ -64,6 +64,7 @@ import {
 } from "@/lib/dashboard.functions";
 import { buildCsv, buildExcelXls, type DatePreset } from "@/lib/transactions-query";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
+import { guidedError } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/transactions")({
@@ -83,29 +84,30 @@ const STATUS_FILTERS = ["ALL", "PENDING", "PAID", "CANCELLED", "EXPIRED", "FAILE
 type SortBy = "created_at" | "amount_final" | "paid_at";
 
 function getStatusBadge(status: string) {
+  const label = statusLabel(status);
   if (status === "PAID") {
     return {
-      label: "Lunas",
+      label,
       className: "border-success/30 text-success  bg-success/10 font-medium",
       icon: CheckCircle2,
     };
   }
   if (status === "PENDING") {
     return {
-      label: "Menunggu",
+      label,
       className: "border-warning/30 text-warning  bg-warning/10 font-medium",
       icon: Clock,
     };
   }
-  if (status === "CANCELLED") {
+  if (status === "FAILED" || status === "CANCELLED") {
     return {
-      label: "Dibatalkan",
+      label,
       className: "border-destructive/30 text-destructive  bg-destructive/10 font-medium",
       icon: Ban,
     };
   }
   return {
-    label: "Kedaluwarsa",
+    label,
     className: "border-border  text-muted-foreground bg-muted  font-medium",
     icon: XCircle,
   };
@@ -287,16 +289,16 @@ function TransactionsPage() {
   }
 
   const EXPORT_HEADERS = [
-    "Invoice Ref",
+    "Referensi",
     "External ID",
     "Pelanggan",
     "Keterangan",
     "Nominal Pokok (IDR)",
     "Kode Unik (IDR)",
-    "Total Tagihan (IDR)",
+    "Total (IDR)",
     "Status",
     "Sumber / Kanal Pembayaran",
-    "Waktu Dibuat",
+    "Waktu",
     "Waktu Lunas",
     "Batas Kedaluwarsa",
   ];
@@ -596,9 +598,8 @@ function TransactionsPage() {
                 <div className="p-8 text-center" role="alert">
                   <p className="text-sm font-semibold">Transaksi gagal dimuat</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {invoices.error instanceof Error
-                      ? invoices.error.message
-                      : "Coba lagi sebentar lagi."}
+                    {guidedError(invoices.error, "Transaksi gagal dimuat").detail} Data
+                    transaksimu tidak hilang.
                   </p>
                   <Button
                     size="sm"
@@ -665,25 +666,19 @@ function TransactionsPage() {
                       <TableHeader className="bg-muted/75 ">
                         <TableRow className="border-b border-border ">
                           <TableHead className="text-xs font-semibold text-muted-foreground ">
-                            Invoice Ref
+                            Referensi
                           </TableHead>
                           <TableHead className="text-xs font-semibold text-muted-foreground ">
-                            Pelanggan / Keterangan
+                            Pembeli / Keterangan
                           </TableHead>
                           <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
-                            Nominal Pokok
-                          </TableHead>
-                          <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
-                            Kode Unik
-                          </TableHead>
-                          <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
-                            Total Tagihan
+                            Total
                           </TableHead>
                           <TableHead className="text-xs font-semibold text-muted-foreground ">
                             Status
                           </TableHead>
                           <TableHead className="text-xs font-semibold text-muted-foreground ">
-                            Waktu Dibuat
+                            Waktu
                           </TableHead>
                           <TableHead className="text-xs font-semibold text-muted-foreground  text-right">
                             Aksi
@@ -711,14 +706,6 @@ function TransactionsPage() {
                                     </p>
                                   )}
                                 </div>
-                              </TableCell>
-
-                              <TableCell className="text-xs text-right nums text-muted-foreground ">
-                                {formatIDR(inv.amountBase)}
-                              </TableCell>
-
-                              <TableCell className="text-xs text-right nums text-muted-foreground">
-                                +{inv.uniqueCode}
                               </TableCell>
 
                               <TableCell className="text-xs text-right nums font-bold text-foreground ">
@@ -1036,7 +1023,7 @@ function TransactionsPage() {
                   <span className="nums text-success ">+{selectedInvoice.uniqueCode}</span>
                 </div>
                 <div className="pt-2 border-t border-border  flex justify-between font-semibold text-foreground  text-sm">
-                  <span>Total Tagihan Final</span>
+                  <span>Total Final</span>
                   <span className="nums text-success ">
                     {formatIDR(selectedInvoice.amountFinal)}
                   </span>

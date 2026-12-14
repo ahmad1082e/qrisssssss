@@ -295,10 +295,10 @@ export const REPORT_KEYS = [
 
 function statusText(row: ReportRow): string {
   if (isCancelledRow(row)) return "Dibatalkan";
-  if (row.status === "PAID") return "Pembayaran berhasil";
+  if (row.status === "PAID") return "Berhasil";
   if (row.status === "EXPIRED") return "Kedaluwarsa";
   if (row.status === "PENDING") return "Menunggu pembayaran";
-  if (row.status === "FAILED") return "Pembayaran gagal";
+  if (row.status === "FAILED") return "Gagal";
   return row.status;
 }
 

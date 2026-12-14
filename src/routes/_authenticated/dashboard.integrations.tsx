@@ -75,6 +75,7 @@ import {
 import { auditActionLabel, stripSecretsFromBodyText } from "@/lib/developer-shared";
 import { getPlaygroundHistory } from "@/lib/ops.functions";
 import { formatDateTime } from "@/lib/format";
+import { guidedError } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/integrations")({
@@ -421,7 +422,8 @@ function DeveloperPortalPage() {
       <div className="max-w-6xl rounded-lg border border-destructive/30 bg-destructive/10 p-6 text-center" role="alert">
         <p className="text-sm font-semibold">Integrasi gagal dimuat</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {workspace.error instanceof Error ? workspace.error.message : "Coba lagi sebentar lagi."}
+          {guidedError(workspace.error, "Integrasi gagal dimuat").detail} API key dan webhook
+          kamu tidak berubah.
         </p>
         <Button size="sm" variant="outline" className="mt-3" onClick={() => void workspace.refetch()}>
           Coba lagi
@@ -562,7 +564,7 @@ func main() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
-              Developer & API
+              Integrasi API
             </h1>
             <Badge
               variant="outline"
@@ -572,7 +574,7 @@ func main() {
             </Badge>
           </div>
           <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
-            Kunci API, webhook, dan uji request untuk toko kamu. Buka satu bagian di bawah.
+            Pusat developer toko kamu: API key, webhook, playground sandbox, log, dan dokumentasi. Buka satu bagian di bawah.
             Bot Telegram ada di{" "}
             <Link to="/dashboard/telegram" className="font-semibold text-primary-strong underline">
               menu Bot Telegram
@@ -604,14 +606,14 @@ func main() {
 
       {/* Stripe-Grade Navigation Tabs */}
       <div className="border-b border-border ">
-        <nav className="flex gap-2 sm:gap-4 overflow-x-auto pb-px scrollbar-none">
+        <nav aria-label="Bagian integrasi API" className="flex gap-2 sm:gap-4 overflow-x-auto pb-px scrollbar-none">
           {(
             [
-              { key: "keys", label: "API Keys", icon: KeyRound },
-              { key: "playground", label: "API Playground", icon: Terminal },
-              { key: "webhooks", label: "Webhooks", icon: Webhook },
-              { key: "stats", label: "Statistik & Kuota", icon: Activity },
-              { key: "docs", label: "Dokumentasi & SDK", icon: FileCode2 },
+              { key: "keys", label: "API Key", icon: KeyRound },
+              { key: "webhooks", label: "Webhook", icon: Webhook },
+              { key: "playground", label: "Playground & Sandbox", icon: Terminal },
+              { key: "stats", label: "Log & Statistik", icon: Activity },
+              { key: "docs", label: "Dokumentasi API", icon: FileCode2 },
             ] as const
           ).map((t) => {
             const active = activeTab === t.key;
@@ -619,6 +621,7 @@ func main() {
               <button
                 key={t.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setActiveTab(t.key)}
                 className={cn(
                   "flex items-center gap-2 py-3 px-1 text-xs font-medium whitespace-nowrap transition-colors border-b-2 -mb-px",

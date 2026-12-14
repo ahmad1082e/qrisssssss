@@ -14,10 +14,12 @@ export function formatDateTime(value: string | null | undefined): string {
   }).format(new Date(value));
 }
 
+/* Label status transaksi untuk merchant: pendek dan sama di semua
+   halaman (dashboard, transaksi, laporan, halaman bayar). */
 export const STATUS_LABEL: Record<string, string> = {
   PENDING: "Menunggu pembayaran",
-  PAID: "Pembayaran berhasil",
-  FAILED: "Pembayaran gagal",
+  PAID: "Berhasil",
+  FAILED: "Gagal",
   EXPIRED: "Kedaluwarsa",
   CANCELLED: "Dibatalkan",
 };

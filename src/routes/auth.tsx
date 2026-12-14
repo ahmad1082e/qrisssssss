@@ -57,21 +57,24 @@ function AuthPage() {
     if (error instanceof Error) {
       const msg = error.message;
       if (msg.includes("provider is not enabled") || msg.includes("Unsupported provider")) {
-        return "Metode login ini belum diaktifkan di sistem.";
+        return "Metode login ini belum diaktifkan. Masuk memakai email dan password kamu.";
       }
       if (msg.includes("Failed to fetch") || msg.includes("fetch failed")) {
         return "Gagal terhubung ke server autentikasi. Periksa koneksi internet kamu, lalu coba lagi.";
       }
       if (msg.includes("Invalid login credentials")) {
-        return "Email atau password salah, atau akun belum terdaftar.";
+        return "Email atau password salah, atau akun belum terdaftar. Periksa lagi, ketik password secara manual (jangan pakai isian otomatis lama), atau pilih lupa password untuk membuat password baru.";
       }
       if (msg.includes("Email not confirmed")) {
-        return "Email belum dikonfirmasi. Cek inbox atau folder spam email kamu.";
+        return "Email belum dikonfirmasi, jadi akun belum bisa masuk. Buka link konfirmasi di inbox atau folder Spam email kamu, lalu masuk lagi.";
       }
       if (msg.includes("User already registered")) {
-        return "Email ini sudah terdaftar. Silakan masuk.";
+        return "Email ini sudah terdaftar, jadi tidak perlu daftar lagi. Silakan masuk, atau pilih lupa password bila passwordnya lupa.";
       }
-      return msg;
+      if (/rate limit|too many/i.test(msg)) {
+        return "Terlalu banyak percobaan dalam waktu singkat. Tunggu sekitar satu menit, lalu coba lagi.";
+      }
+      return "Terjadi kesalahan saat menghubungi server. Coba lagi sebentar lagi; bila berulang, periksa koneksi internet kamu.";
     }
     return "Terjadi kesalahan saat menghubungi server.";
   }

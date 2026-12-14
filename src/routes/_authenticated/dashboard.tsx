@@ -17,6 +17,7 @@ import {
   LifeBuoy,
   LogOut,
   Menu,
+  Search,
   QrCode,
   Send,
   Settings,
@@ -29,6 +30,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { FalyzxBrand } from "@/components/FalyzxLogo";
+import { GlobalSearch } from "@/components/GlobalSearch";
 import { supabase } from "@/integrations/supabase/client";
 import { getWorkspace } from "@/lib/dashboard.functions";
 import { cn } from "@/lib/utils";
@@ -37,40 +39,78 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardLayout,
 });
 
-const NAV = [
-  { to: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
-  { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
-  { to: "/dashboard/reconciliation", label: "Rekonsiliasi", icon: FileCheck2 },
-  { to: "/dashboard/qris", label: "QRIS Gateway", icon: QrCode },
-  { to: "/dashboard/devices", label: "Perangkat", icon: Smartphone },
-  { to: "/dashboard/intelligence", label: "Joy Intelligence AI", icon: Sparkles },
-  { to: "/dashboard/reports", label: "Pusat Laporan", icon: FileText },
-  { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
-  { to: "/dashboard/integrations", label: "Developer & API", icon: Code2 },
-  { to: "/dashboard/status", label: "Kelola Status", icon: Activity },
-  { to: "/dashboard/team", label: "Tim", icon: Users },
-  { to: "/dashboard/subscription", label: "Paket", icon: CreditCard },
-  { to: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
-  { to: "/dashboard/backup", label: "Backup", icon: DatabaseBackup },
-  { to: "/dashboard/updates", label: "Pembaruan", icon: Download },
-  { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },
+/*
+ * Navigasi dikelompokkan menurut kebutuhan merchant, bukan daftar datar
+ * 16 menu. Menu harian di atas; menu teknis di grup Developer; menu akun
+ * dan pengelolaan platform di grup Lanjutan. Semua rute lama tetap hidup,
+ * yang berubah hanya pengelompokan dan labelnya.
+ */
+const NAV_GROUPS = [
+  {
+    label: "Menu utama",
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
+      { to: "/dashboard/qris", label: "Pembayaran QRIS", icon: QrCode },
+      { to: "/dashboard/devices", label: "Perangkat Android", icon: Smartphone },
+      { to: "/dashboard/reports", label: "Laporan", icon: FileText },
+      { to: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
+    ],
+  },
+  {
+    label: "Developer",
+    items: [
+      { to: "/dashboard/integrations", label: "Integrasi API", icon: Code2 },
+      { to: "/dashboard/reconciliation", label: "Rekonsiliasi", icon: FileCheck2 },
+      { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
+      { to: "/dashboard/intelligence", label: "Joy Intelligence AI", icon: Sparkles },
+    ],
+  },
+  {
+    label: "Akun & lanjutan",
+    items: [
+      { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },
+      { to: "/dashboard/team", label: "Tim", icon: Users },
+      { to: "/dashboard/subscription", label: "Paket", icon: CreditCard },
+      { to: "/dashboard/status", label: "Kelola Status", icon: Activity },
+      { to: "/dashboard/backup", label: "Backup", icon: DatabaseBackup },
+      { to: "/dashboard/updates", label: "Pembaruan", icon: Download },
+    ],
+  },
 ] as const;
 
 const SECONDARY_NAV = [
-  { to: "/status" as const, label: "Status", icon: Globe },
-  { to: "/android" as const, label: "Forwarder", icon: Smartphone },
-  { to: "/docs" as const, label: "Docs API", icon: BookOpen },
+  { to: "/status" as const, label: "Status layanan", icon: Globe },
+  { to: "/android" as const, label: "Aplikasi Android", icon: Smartphone },
+  { to: "/docs" as const, label: "Dokumentasi API", icon: BookOpen },
 ];
 
-/* Menu bawah HP: maksimal 5 item. Sisanya masuk "Lainnya". */
+/* Menu bawah HP: maksimal 5 item (4 menu harian + Lainnya). */
 const MOBILE_NAV = [
-  { to: "/dashboard", label: "Ringkasan", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
   { to: "/dashboard/qris", label: "QRIS", icon: QrCode },
-  { to: "/dashboard/intelligence", label: "Laporan", icon: Sparkles },
+  { to: "/dashboard/reports", label: "Laporan", icon: FileText },
 ] as const;
 
-const MORE_NAV = NAV.filter((item) => !MOBILE_NAV.some((mobile) => mobile.to === item.to));
+const ALL_NAV = NAV_GROUPS.flatMap((group) => [...group.items]);
+const MORE_NAV = ALL_NAV.filter((item) => !MOBILE_NAV.some((mobile) => mobile.to === item.to));
+
+type ViewMode = "simple" | "advanced";
+const VIEW_MODE_KEY = "falyzx-view-mode";
+
+/* Mode sederhana: hanya menu harian merchant pemula + Pengaturan.
+   Mode lanjutan: semua grup termasuk Developer. Rute yang disembunyikan
+   tetap bisa dibuka langsung; tidak ada fitur yang dihapus. */
+const SIMPLE_ROUTES = new Set([
+  "/dashboard",
+  "/dashboard/transactions",
+  "/dashboard/qris",
+  "/dashboard/devices",
+  "/dashboard/reports",
+  "/dashboard/support",
+  "/dashboard/settings",
+]);
 
 function isActive(pathname: string, to: string) {
   return to === "/dashboard"
@@ -84,6 +124,39 @@ function DashboardLayout() {
   const fetchWorkspace = useServerFn(getWorkspace);
   const queryClient = useQueryClient();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("simple");
+
+  // Preferensi mode tersimpan per browser; akun baru mulai dari sederhana.
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_MODE_KEY);
+      if (saved === "advanced" || saved === "simple") setViewMode(saved);
+    } catch {
+      // localStorage tidak tersedia; tetap mode sederhana.
+    }
+  }, []);
+
+  const changeViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_KEY, mode);
+    } catch {
+      // Abaikan; mode tetap berlaku untuk sesi ini.
+    }
+  };
+
+  // Ctrl/Cmd+K membuka pencarian global dari mana saja di dashboard.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const [userId, setUserId] = useState<string | null>(null);
   const userIdRef = useRef<string | null>(null);
 
@@ -128,82 +201,184 @@ function DashboardLayout() {
   }
 
   const storeName = workspace.data?.merchant?.storeName ?? "Toko kamu";
+  const isGlobalAdmin = workspace.data?.isGlobalAdmin ?? false;
+  // Menu admin platform hanya untuk admin global; merchant biasa tidak
+  // perlu melihat menu yang server-nya akan menolak mereka.
+  const adminOnly = new Set(["/dashboard/status", "/dashboard/backup"]);
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    label: group.label,
+    items: group.items.filter((item) => {
+      if (adminOnly.has(item.to) && !isGlobalAdmin) return false;
+      if (viewMode === "simple" && !SIMPLE_ROUTES.has(item.to)) return false;
+      return true;
+    }),
+  })).filter((group) => group.items.length > 0);
+  const visibleMoreGroups = visibleGroups
+    .map((group) => ({
+      label: group.label,
+      items: group.items.filter((item) => !MOBILE_NAV.some((mobile) => mobile.to === item.to)),
+    }))
+    .filter((group) => group.items.length > 0);
   const moreActive = MORE_NAV.some((item) => isActive(pathname, item.to));
 
+  const modeToggle = (
+    <div
+      role="group"
+      aria-label="Mode tampilan"
+      className="flex rounded-md border border-border bg-muted p-0.5"
+    >
+      {(
+        [
+          { value: "simple", label: "Sederhana" },
+          { value: "advanced", label: "Lanjutan" },
+        ] as const
+      ).map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={viewMode === option.value}
+          onClick={() => changeViewMode(option.value)}
+          className={cn(
+            "flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors",
+            viewMode === option.value
+              ? "bg-card text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-background font-sans antialiased text-foreground">
-      <header className="sticky top-0 z-40 border-b border-border bg-background">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-3">
-          <div className="flex min-w-0 items-center gap-4">
-            <Link to="/dashboard" className="flex items-center gap-2.5">
-              <FalyzxBrand iconSize={32} />
-            </Link>
-            <div className="hidden sm:flex min-w-0 items-center gap-2 rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground border border-border">
-              <Store className="size-3.5 shrink-0" />
-              <span className="truncate max-w-[160px]">{storeName}</span>
-            </div>
+    <div className="min-h-screen bg-background font-sans antialiased text-foreground lg:flex">
+      {/* Sidebar desktop: menu terkelompok, bukan 16 tab datar */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-border bg-card lg:flex">
+        <div className="border-b border-border px-4 py-4">
+          <Link to="/dashboard" className="flex items-center gap-2.5">
+            <FalyzxBrand iconSize={32} />
+          </Link>
+          <div className="mt-3 flex min-w-0 items-center gap-2 rounded-md border border-border bg-muted px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
+            <Store className="size-3.5 shrink-0" />
+            <span className="truncate">{storeName}</span>
           </div>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={signOut}
-            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-8 px-2.5"
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Cari transaksi, perangkat, menu, atau panduan (Ctrl+K)"
+            className="mt-3 flex w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <LogOut className="size-3.5" />
-            <span>Keluar</span>
-          </Button>
+            <Search className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="flex-1 text-left">Cari…</span>
+            <kbd className="rounded border border-border bg-muted px-1 py-0.5 text-[10px] font-medium">
+              Ctrl K
+            </kbd>
+          </button>
+          <div className="mt-3">{modeToggle}</div>
+          <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+            {viewMode === "simple"
+              ? "Mode sederhana: menu harian saja. Menu teknis ada di mode Lanjutan."
+              : "Mode lanjutan: semua menu, termasuk Developer."}
+          </p>
         </div>
 
-        {/* Tab desktop */}
-        <div className="mx-auto hidden max-w-7xl px-4 sm:px-6 lg:block">
-          <div className="flex items-center justify-between overflow-x-auto scrollbar-none border-t border-border">
-            <nav className="flex gap-1" aria-label="Menu dashboard">
-              {NAV.map((item) => {
-                const active = isActive(pathname, item.to);
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-2 px-3 py-2.5 text-xs font-medium whitespace-nowrap transition-colors border-b-2 -mb-px",
-                      active
-                        ? "text-primary-strong border-primary font-semibold"
-                        : "border-transparent text-muted-foreground hover:text-foreground hover:border-border",
-                    )}
-                  >
-                    <item.icon className="size-3.5" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
+        <nav aria-label="Menu dashboard" className="flex-1 overflow-y-auto px-2 py-3">
+          {visibleGroups.map((group) => (
+            <div key={group.label} className="mb-4">
+              <p className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                {group.label}
+              </p>
+              <ul className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = isActive(pathname, item.to);
+                  return (
+                    <li key={item.to}>
+                      <Link
+                        to={item.to}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium transition-colors",
+                          active
+                            ? "bg-primary/10 text-primary-strong"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                        )}
+                      >
+                        <item.icon className="size-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
 
+        <div className="border-t border-border px-2 py-3">
+          {SECONDARY_NAV.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <item.icon className="size-3.5 shrink-0" />
+              <span>{item.label}</span>
+            </Link>
+          ))}
+          <button
+            type="button"
+            onClick={signOut}
+            className="mt-1 flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          >
+            <LogOut className="size-3.5 shrink-0" />
+            <span>Keluar</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {/* Header HP */}
+        <header className="sticky top-0 z-40 border-b border-border bg-background lg:hidden">
+          <div className="flex items-center justify-between px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link to="/dashboard" className="flex items-center gap-2.5">
+                <FalyzxBrand iconSize={32} />
+              </Link>
+              <div className="hidden min-w-0 items-center gap-2 rounded-md border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground sm:flex">
+                <Store className="size-3.5 shrink-0" />
+                <span className="max-w-[160px] truncate">{storeName}</span>
+              </div>
+            </div>
             <div className="flex items-center gap-1">
-              {SECONDARY_NAV.map((item) => (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted",
-                    pathname.startsWith(item.to) && "text-primary-strong font-semibold",
-                  )}
-                >
-                  <item.icon className="size-3.5" />
-                  <span>{item.label}</span>
-                </Link>
-              ))}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Cari transaksi, perangkat, menu, atau panduan"
+                className="h-8 w-8 p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <Search className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={signOut}
+                className="flex h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LogOut className="size-3.5" />
+                <span>Keluar</span>
+              </Button>
             </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 py-6 pb-28 lg:py-8 lg:pb-8">
-        <Outlet />
-      </main>
+        <main className="mx-auto w-full max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:py-8 lg:pb-8">
+          <Outlet />
+        </main>
+      </div>
 
-      {/* Panel "Lainnya" (HP) */}
+      {/* Panel "Lainnya" (HP): tetap terkelompok seperti sidebar */}
       {moreOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <button
@@ -212,7 +387,7 @@ function DashboardLayout() {
             className="absolute inset-0 bg-navy/50"
             onClick={() => setMoreOpen(false)}
           />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-lg border-t border-border bg-card p-4 pb-24">
+          <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-lg border-t border-border bg-card p-4 pb-24">
             <div className="mb-2 flex items-center justify-between">
               <p className="text-sm font-semibold">Menu lainnya</p>
               <Button
@@ -225,27 +400,57 @@ function DashboardLayout() {
                 <X className="size-4" />
               </Button>
             </div>
-            <nav className="grid grid-cols-2 gap-1" aria-label="Menu lainnya">
-              {[...MORE_NAV, ...SECONDARY_NAV].map((item) => {
-                const active = isActive(pathname, item.to);
-                return (
+            <div className="mb-3">
+              {modeToggle}
+              <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                {viewMode === "simple"
+                  ? "Mode sederhana: menu harian saja. Menu teknis ada di mode Lanjutan."
+                  : "Mode lanjutan: semua menu, termasuk Developer."}
+              </p>
+            </div>
+            <nav aria-label="Menu lainnya">
+              {visibleMoreGroups.map((group) => (
+                <div key={group.label} className="mb-3">
+                  <p className="px-1 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    {group.label}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1">
+                    {group.items.map((item) => {
+                      const active = isActive(pathname, item.to);
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => setMoreOpen(false)}
+                          className={cn(
+                            "flex items-center gap-2.5 rounded-md px-3 py-3 text-sm font-medium",
+                            active
+                              ? "bg-primary/10 text-primary-strong"
+                              : "text-foreground hover:bg-muted",
+                          )}
+                        >
+                          <item.icon className="size-4 shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <div className="grid grid-cols-2 gap-1 border-t border-border pt-3">
+                {SECONDARY_NAV.map((item) => (
                   <Link
                     key={item.to}
                     to={item.to}
-                    aria-current={active ? "page" : undefined}
                     onClick={() => setMoreOpen(false)}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-md px-3 py-3 text-sm font-medium",
-                      active
-                        ? "bg-primary/10 text-primary-strong"
-                        : "text-foreground hover:bg-muted",
-                    )}
+                    className="flex items-center gap-2.5 rounded-md px-3 py-3 text-sm font-medium text-muted-foreground hover:bg-muted"
                   >
                     <item.icon className="size-4 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </Link>
-                );
-              })}
+                ))}
+              </div>
             </nav>
           </div>
         </div>
@@ -289,6 +494,8 @@ function DashboardLayout() {
           </button>
         </div>
       </nav>
+
+      <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 }

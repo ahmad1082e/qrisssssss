@@ -60,6 +60,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RealtimeStatus } from "@/components/RealtimeStatus";
+import { AccountHealth } from "@/components/AccountHealth";
+import { GettingStarted } from "@/components/GettingStarted";
 import { useMerchantInvoiceRealtime } from "@/hooks/use-merchant-realtime";
 import {
   createInvoiceFromDashboard,
@@ -69,6 +71,7 @@ import {
   getTodaySummary,
 } from "@/lib/dashboard.functions";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
+import { guidedErrorText } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/")({
@@ -195,7 +198,7 @@ function DashboardOverview() {
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Gagal membuat invoice."),
+      toast.error(guidedErrorText(error, "Tagihan gagal dibuat")),
   });
 
   // CSV Report Generator
@@ -379,7 +382,7 @@ function DashboardOverview() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
-              Ringkasan
+              Dashboard
             </h1>
           </div>
           <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
@@ -414,6 +417,13 @@ function DashboardOverview() {
           </Button>
         </div>
       </div>
+
+      {/* Panduan awal: status dari data asli, bisa dibuka lagi kapan saja */}
+      <GettingStarted
+        hasQris={merchant.hasQris}
+        totalTransactions={overviewQuery.data?.totalTransactions ?? null}
+        totalPaidCount={overviewQuery.data?.totalPaidCount ?? null}
+      />
 
       {/* Paling atas: pemasukan hari ini, jumlah transaksi, status HP forwarder */}
       <section aria-label="Ringkasan hari ini" className="print:hidden">
@@ -802,6 +812,16 @@ function DashboardOverview() {
         </div>
       </section>
 
+      {/* Kesehatan akun: ringkas, dari pemeriksaan nyata */}
+      <AccountHealth
+        hasQris={merchant.hasQris}
+        webhookConfigured={Boolean(apiKey?.webhookUrl)}
+        apiKeyLastUsedAt={apiKey?.lastUsedAt ?? null}
+        systemStatus={systemQuery.data?.overallStatus ?? null}
+        systemStatusError={systemQuery.isError}
+      />
+
+      {/* Aktivitas terbaru */}
       {/* Filtered Transactions Activity Table */}
       <Card className="border-border  bg-card  shadow-xs">
         <CardHeader className="flex flex-row items-center justify-between border-b border-border  p-5">
@@ -902,6 +922,16 @@ function DashboardOverview() {
         </CardContent>
       </Card>
 
+      {/* Analisis lanjutan: grafik dan angka per periode, dilipat supaya
+          dashboard utama tetap ringkas untuk merchant pemula. */}
+      <details className="group print:hidden">
+        <summary className="cursor-pointer rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium">
+          Analisis lanjutan
+          <span className="ml-2 text-xs font-normal text-muted-foreground">
+            Grafik, angka per periode, dan distribusi transaksi
+          </span>
+        </summary>
+        <div className="space-y-6 pt-4">
       {/* Date Range Filter Bar */}
       <Card className="border-border  bg-card  shadow-xs p-3 sm:p-4 print:hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -1523,6 +1553,8 @@ function DashboardOverview() {
           </div>
         </Card>
       </div>
+        </div>
+      </details>
     </div>
   );
 }

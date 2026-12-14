@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HelpFaq } from "@/components/HelpFaq";
 import { formatDateTime } from "@/lib/format";
 import {
   createSupportTicket,
@@ -121,11 +122,11 @@ export function SupportPage() {
   if (list.isError || !list.data) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>Bantuan gagal dimuat</AlertTitle>
+        <AlertTitle>Tiket bantuan gagal dimuat</AlertTitle>
         <AlertDescription>
-          {list.error instanceof Error
-            ? list.error.message
-            : "Terjadi kesalahan. Coba muat ulang halaman."}
+          Daftar tiketmu tidak bisa ditampilkan saat ini. Panduan di halaman ini tetap bisa
+          dibaca setelah kamu memuat ulang. Coba muat ulang halaman; bila masih gagal, periksa
+          koneksi internet kamu lalu coba lagi sebentar lagi.
         </AlertDescription>
       </Alert>
     );
@@ -141,7 +142,7 @@ export function SupportPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             {data.isGlobalAdmin
               ? "Kamu admin FALYZX. Semua tiket merchant tampil di sini."
-              : "Tiket bantuan toko kamu dan balasan admin FALYZX."}
+              : "Cari panduan di bawah, atau buat tiket bila masalahmu belum terjawab."}
           </p>
         </div>
         {data.available && data.canWrite && !selectedId ? (
@@ -150,6 +151,8 @@ export function SupportPage() {
           </Button>
         ) : null}
       </div>
+
+      <HelpFaq />
 
       {!data.available ? (
         <Alert>

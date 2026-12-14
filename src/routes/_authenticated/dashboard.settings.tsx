@@ -51,6 +51,7 @@ import {
   uploadLogoAction,
 } from "@/lib/dashboard.functions";
 import { cn } from "@/lib/utils";
+import { guidedErrorText } from "@/lib/user-error";
 
 export const Route = createFileRoute("/_authenticated/dashboard/settings")({
   head: () => ({
@@ -164,7 +165,7 @@ function SettingsPage() {
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan pengaturan."),
+      toast.error(guidedErrorText(error, "Pengaturan gagal disimpan")),
   });
 
   const saveBrandingMutation = useMutation({
@@ -195,7 +196,7 @@ function SettingsPage() {
       void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Gagal menyimpan preferensi branding."),
+      toast.error(guidedErrorText(error, "Branding gagal disimpan")),
   });
 
   async function handleLogoUpload(file: File) {

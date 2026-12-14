@@ -274,7 +274,7 @@ function LandingPage() {
                       : "mt-1 font-semibold text-warning"
                   }
                 >
-                  {simulatedPaid ? "Lunas" : "Menunggu pembayaran"}
+                  {simulatedPaid ? "Berhasil" : "Menunggu pembayaran"}
                 </p>
                 {!simulatedPaid ? (
                   <Button

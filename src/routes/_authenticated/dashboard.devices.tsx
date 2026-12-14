@@ -25,6 +25,7 @@ import {
 } from "@/lib/device-shared";
 import { disconnectDevice, listDevices, restoreDevice, type DeviceListItem } from "@/lib/devices.functions";
 import { formatDateTime } from "@/lib/format";
+import { guidedError } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/devices")({
@@ -176,9 +177,8 @@ function DevicesPage() {
           <AlertTitle>Daftar perangkat gagal dimuat</AlertTitle>
           <AlertDescription className="space-y-3">
             <p>
-              {devicesQuery.error instanceof Error
-                ? devicesQuery.error.message
-                : "Terjadi kesalahan saat memuat perangkat."}
+              {guidedError(devicesQuery.error, "Daftar perangkat gagal dimuat").detail} HP
+              forwarder kamu tetap berjalan; yang gagal hanya tampilan daftarnya.
             </p>
             <Button variant="outline" size="sm" onClick={() => void devicesQuery.refetch()}>
               Coba lagi
