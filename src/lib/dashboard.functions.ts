@@ -1035,6 +1035,8 @@ const transactionFilterSchema = z.object({
   customStart: z.string().optional(),
   customEnd: z.string().optional(),
   source: z.string().max(120).optional(),
+  amountMin: z.number().int().min(0).max(500_000_000).optional(),
+  amountMax: z.number().int().min(0).max(500_000_000).optional(),
   sortBy: z.enum(["created_at", "amount_final", "paid_at"]).optional(),
   sortDir: z.enum(["asc", "desc"]).optional(),
 });
@@ -1128,6 +1130,8 @@ export const listTransactions = createServerFn({ method: "GET" })
 
     const source = data.source ? sanitizeSearchTerm(data.source) : "";
     if (source) query = query.ilike("paid_via", `%${source}%`);
+    if (data.amountMin != null) query = query.gte("amount_final", data.amountMin);
+    if (data.amountMax != null) query = query.lte("amount_final", data.amountMax);
 
     const term = data.search ? sanitizeSearchTerm(data.search) : "";
     if (term) {
@@ -1219,6 +1223,8 @@ export const exportTransactions = createServerFn({ method: "GET" })
       if (range.endIso) query = query.lt("created_at", range.endIso);
       const source = data.source ? sanitizeSearchTerm(data.source) : "";
       if (source) query = query.ilike("paid_via", `%${source}%`);
+      if (data.amountMin != null) query = query.gte("amount_final", data.amountMin);
+      if (data.amountMax != null) query = query.lte("amount_final", data.amountMax);
       const term = data.search ? sanitizeSearchTerm(data.search) : "";
       if (term) {
         const parts = [
@@ -1503,7 +1509,18 @@ export const createInvoiceFromDashboard = createServerFn({ method: "POST" })
     });
     await notifyPendingInvoice(merchant, invoice);
 
-    return { invoiceRef: invoice.invoice_ref, amountFinal: invoice.amount_final };
+    // Field tambahan hanya untuk tampilan halaman Buat Tagihan
+    // (QR, nominal unik, batas waktu). Kontrak API publik tidak berubah.
+    return {
+      invoiceId: invoice.id,
+      invoiceRef: invoice.invoice_ref,
+      amountBase: invoice.amount_base,
+      uniqueCode: invoice.unique_code,
+      amountFinal: invoice.amount_final,
+      qrPayload: invoice.qr_payload,
+      status: invoice.status,
+      expiresAt: invoice.expires_at,
+    };
   });
 
 export const markInvoicePaidManually = createServerFn({ method: "POST" })
@@ -2498,6 +2515,12 @@ export type TodaySummary = {
   paidCountToday: number;
   /** Jumlah tagihan yang dibuat hari ini (WIB), semua status. */
   transactionCountToday: number;
+  /** Dari tagihan yang dibuat hari ini: masih menunggu pembayaran. */
+  pendingCountToday: number;
+  /** Dari tagihan yang dibuat hari ini: gagal atau dibatalkan. */
+  failedCountToday: number;
+  /** Dari tagihan yang dibuat hari ini: kedaluwarsa (bukan dibatalkan). */
+  expiredCountToday: number;
 };
 
 /**
@@ -2578,7 +2601,7 @@ export const getTodaySummary = createServerFn({ method: "GET" })
       fetchAllInvoicePages((from, to) =>
         supabaseAdmin
           .from("invoices")
-          .select("id, description, external_id")
+          .select("id, description, external_id, status, paid_via")
           .eq("merchant_id", merchant.id)
           .gte("created_at", startIso)
           .lt("created_at", endIso)
@@ -2589,12 +2612,20 @@ export const getTodaySummary = createServerFn({ method: "GET" })
     ]);
 
     const paidToday = paidRows.filter(isLiveInvoice);
+    const createdToday = createdRows.filter(isLiveInvoice);
     return {
       date: todayStr,
       timezone: "Asia/Jakarta",
       revenueToday: paidToday.reduce((sum, row) => sum + row.amount_final, 0),
       paidCountToday: paidToday.length,
-      transactionCountToday: createdRows.filter(isLiveInvoice).length,
+      transactionCountToday: createdToday.length,
+      pendingCountToday: createdToday.filter((row) => row.status === "PENDING").length,
+      failedCountToday: createdToday.filter(
+        (row) => row.status === "FAILED" || row.paid_via === "CANCELLED",
+      ).length,
+      expiredCountToday: createdToday.filter(
+        (row) => row.status === "EXPIRED" && row.paid_via !== "CANCELLED",
+      ).length,
     };
   });
 
@@ -3787,3 +3818,36 @@ export const scheduleMaintenanceAction = createServerFn({ method: "POST" })
     const { scheduleMaintenance } = await import("@/lib/monitoring.server");
     return scheduleMaintenance(data);
   });
+
+/**
+ * Aktivitas keamanan akun merchant ini dari audit_logs (tindakan
+ * sensitif yang dicatat server). Ter-scope merchant pemilik sesi;
+ * metadata tidak diteruskan ke klien. Bila tabel belum ada
+ * (migration belum dijalankan), available=false, bukan daftar palsu.
+ */
+export const listSecurityActivity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(
+    async ({
+      context,
+    }): Promise<{
+      available: boolean;
+      items: Array<{ id: string; action: string; createdAt: string }>;
+    }> => {
+      const { resolveEffectiveMerchant } = await import("@/lib/team.server");
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const access = await resolveEffectiveMerchant(context.userId);
+      const { data, error } = await supabaseAdmin
+        .from("audit_logs" as never)
+        .select("id, action, created_at")
+        .eq("merchant_id", access.merchant.id)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) return { available: false, items: [] };
+      const rows = (data ?? []) as Array<{ id: string; action: string; created_at: string }>;
+      return {
+        available: true,
+        items: rows.map((row) => ({ id: row.id, action: row.action, createdAt: row.created_at })),
+      };
+    },
+  );

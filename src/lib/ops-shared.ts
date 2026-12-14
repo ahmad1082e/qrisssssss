@@ -42,6 +42,17 @@ export const RELEASE_NOTES: Array<{
   notes: string[];
 }> = [
   {
+    version: "2.3.8",
+    versionCode: 22,
+    date: "2026-12-14",
+    notes: [
+      "Navigasi APK disederhanakan jadi Beranda, Pilih Aplikasi, Aktivitas, dan Pengaturan.",
+      "Beranda menampilkan status pemantauan, koneksi server, izin notifikasi, dan tombol tes koneksi.",
+      "Pilihan aplikasi dipantau disimpan dengan tombol Simpan pilihan dan bisa dihapus semua; tetap manual, tidak ada yang terpilih otomatis.",
+      "Aktivitas menampilkan status sinkronisasi dengan bahasa yang mudah dipahami.",
+    ],
+  },
+  {
     version: "2.3.7",
     versionCode: 21,
     date: "2026-12-13",

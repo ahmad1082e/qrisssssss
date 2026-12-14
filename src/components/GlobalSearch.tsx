@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeftRight, BookOpen, Search, Settings, Smartphone } from "lucide-react";
+import { ArrowLeftRight, BookOpen, PlusCircle, Search, Settings, Smartphone } from "lucide-react";
 
 import { searchMerchant } from "@/lib/dashboard.functions";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
@@ -32,11 +32,18 @@ const PAGE_ITEMS: {
   icon: typeof Search;
 }[] = [
   {
-    label: "Dashboard",
+    label: "Beranda",
     detail: "Ringkasan pemasukan dan transaksi",
     to: "/dashboard",
-    keywords: "ringkasan beranda utama",
+    keywords: "dashboard ringkasan beranda utama",
     icon: Settings,
+  },
+  {
+    label: "Buat Tagihan",
+    detail: "Buat tagihan QRIS dan bagikan tautan bayar",
+    to: "/dashboard/create-invoice",
+    keywords: "buat tagihan invoice qr bayar nominal baru",
+    icon: PlusCircle,
   },
   {
     label: "Transaksi",
@@ -53,10 +60,10 @@ const PAGE_ITEMS: {
     icon: Settings,
   },
   {
-    label: "Perangkat Android",
+    label: "Aplikasi Android",
     detail: "HP forwarder dan aplikasi yang dipantau",
     to: "/dashboard/devices",
-    keywords: "hp forwarder apk android perangkat",
+    keywords: "hp forwarder apk android perangkat aplikasi",
     icon: Smartphone,
   },
   {
@@ -67,7 +74,7 @@ const PAGE_ITEMS: {
     icon: Settings,
   },
   {
-    label: "Integrasi API",
+    label: "Integrasi",
     detail: "API key, webhook, playground, sandbox",
     to: "/dashboard/integrations",
     keywords: "api key webhook developer sandbox playground logs",
@@ -85,6 +92,20 @@ const PAGE_ITEMS: {
     detail: "Notifikasi pembayaran ke Telegram",
     to: "/dashboard/telegram",
     keywords: "telegram bot notifikasi",
+    icon: Settings,
+  },
+  {
+    label: "Joy Intelligence AI",
+    detail: "Ringkasan dan saran dari data toko kamu",
+    to: "/dashboard/intelligence",
+    keywords: "joy ai intelligence saran ringkasan",
+    icon: Settings,
+  },
+  {
+    label: "Pembaruan",
+    detail: "Versi aplikasi dan catatan pembaruan",
+    to: "/dashboard/updates",
+    keywords: "pembaruan update versi apk",
     icon: Settings,
   },
   {

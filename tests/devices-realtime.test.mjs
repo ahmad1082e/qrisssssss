@@ -181,10 +181,18 @@ test("halaman perangkat: keadaan jujur, konfirmasi, audit, menu HP tetap 5", () 
   assert.match(fns, /action: "device_restored"/);
   const layout = read("src/routes/_authenticated/dashboard.tsx");
   assert.match(layout, /\/dashboard\/devices/);
-  // Menu bawah HP tetap 4 + Lainnya; Perangkat masuk Lainnya.
-  const mobileNav = layout.match(/const MOBILE_NAV = \[([\s\S]*?)\] as const;/)[1];
-  assert.doesNotMatch(mobileNav, /devices/);
-  assert.equal((mobileNav.match(/to:/g) ?? []).length, 4);
+  // Spesifikasi final: nav utama Mode Sederhana + menu bawah HP tepat 5
+  // (Beranda, Transaksi, Buat Tagihan, Aplikasi Android, Integrasi).
+  const primaryNav = layout.match(/const PRIMARY_NAV = \[([\s\S]*?)\] as const;/)[1];
+  assert.equal((primaryNav.match(/to:/g) ?? []).length, 5);
+  for (const route of [
+    "/dashboard/transactions",
+    "/dashboard/create-invoice",
+    "/dashboard/devices",
+    "/dashboard/integrations",
+  ]) {
+    assert.ok(primaryNav.includes(route), `nav utama harus memuat ${route}`);
+  }
 });
 
 test("realtime terfilter merchant, dedupe, backoff, indikator; tanpa langganan log", () => {
@@ -205,14 +213,14 @@ test("realtime terfilter merchant, dedupe, backoff, indikator; tanpa langganan l
   }
 });
 
-test("APK v2.3.7: heartbeat lengkap, sinkronisasi jujur, pilihan manual utuh", () => {
+test("APK v2.3.8: heartbeat lengkap, sinkronisasi jujur, pilihan manual utuh", () => {
   const gradle = read("android-app/app/build.gradle.kts");
-  assert.match(gradle, /versionCode = 21/);
-  assert.match(gradle, /versionName = "2\.3\.7"/);
+  assert.match(gradle, /versionCode = 22/);
+  assert.match(gradle, /versionName = "2\.3\.8"/);
   assert.match(gradle, /applicationId = "id\.qrisku\.forwarder"/);
   const appVersion = read("src/lib/appVersion.ts");
-  assert.match(appVersion, /APP_VERSION = "2\.3\.7"/);
-  assert.match(appVersion, /APP_VERSION_CODE = 21/);
+  assert.match(appVersion, /APP_VERSION = "2\.3\.8"/);
+  assert.match(appVersion, /APP_VERSION_CODE = 22/);
 
   const deviceManager = read(
     "android-app/app/src/main/java/id/qrisku/forwarder/DeviceManager.kt",

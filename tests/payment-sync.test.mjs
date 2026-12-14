@@ -563,10 +563,15 @@ test("17. Android UI redesign preserves dashboard telemetry, unified history for
   const { readFileSync } = await import("node:fs");
   const bottomNav = readFileSync("android-app/app/src/main/res/menu/bottom_nav_menu.xml", "utf8");
   const stringsXml = readFileSync("android-app/app/src/main/res/values/strings.xml", "utf8");
-  for (const key of ["menu_dashboard", "menu_riwayat", "menu_aplikasi", "menu_diagnostik", "menu_pengaturan"]) {
+  // Master redesign: navigasi utama 4 menu (Beranda, Pilih Aplikasi,
+  // Aktivitas, Pengaturan). Diagnostik bukan menu utama lagi; dibuka
+  // dari Pengaturan, string-nya tetap ada untuk sub-layar itu.
+  for (const key of ["menu_dashboard", "menu_aplikasi", "menu_riwayat", "menu_pengaturan"]) {
     assert.ok(bottomNav.includes(`android:title="@string/${key}"`), `Missing bottom nav label ${key}`);
     assert.ok(stringsXml.includes(`name="${key}"`), `Missing string resource ${key}`);
   }
+  assert.ok(!bottomNav.includes("@string/menu_diagnostik"), "Diagnostik tidak boleh jadi menu utama");
+  assert.ok(stringsXml.includes('name="menu_diagnostik"'), "Missing string resource menu_diagnostik");
 
   const mainXml = readFileSync("android-app/app/src/main/res/layout/activity_main.xml", "utf8");
   for (const id of [

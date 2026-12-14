@@ -21,6 +21,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as PayInvoiceRefRouteImport } from './routes/pay.$invoiceRef'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardBackupRouteImport } from './routes/_authenticated/dashboard.backup'
+import { Route as AuthenticatedDashboardCreateInvoiceRouteImport } from './routes/_authenticated/dashboard.create-invoice'
 import { Route as AuthenticatedDashboardDevicesRouteImport } from './routes/_authenticated/dashboard.devices'
 import { Route as AuthenticatedDashboardIntegrationsRouteImport } from './routes/_authenticated/dashboard.integrations'
 import { Route as AuthenticatedDashboardIntelligenceRouteImport } from './routes/_authenticated/dashboard.intelligence'
@@ -100,6 +101,12 @@ const AuthenticatedDashboardBackupRoute =
   AuthenticatedDashboardBackupRouteImport.update({
     id: '/backup',
     path: '/backup',
+    getParentRoute: () => AuthenticatedDashboardRoute,
+  } as any)
+const AuthenticatedDashboardCreateInvoiceRoute =
+  AuthenticatedDashboardCreateInvoiceRouteImport.update({
+    id: '/create-invoice',
+    path: '/create-invoice',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
 const AuthenticatedDashboardDevicesRoute =
@@ -225,6 +232,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/dashboard/backup': typeof AuthenticatedDashboardBackupRoute
+  '/dashboard/create-invoice': typeof AuthenticatedDashboardCreateInvoiceRoute
   '/dashboard/devices': typeof AuthenticatedDashboardDevicesRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
@@ -256,6 +264,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/dashboard/backup': typeof AuthenticatedDashboardBackupRoute
+  '/dashboard/create-invoice': typeof AuthenticatedDashboardCreateInvoiceRoute
   '/dashboard/devices': typeof AuthenticatedDashboardDevicesRoute
   '/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
@@ -290,6 +299,7 @@ export interface FileRoutesById {
   '/auth/callback': typeof AuthCallbackRoute
   '/pay/$invoiceRef': typeof PayInvoiceRefRoute
   '/_authenticated/dashboard/backup': typeof AuthenticatedDashboardBackupRoute
+  '/_authenticated/dashboard/create-invoice': typeof AuthenticatedDashboardCreateInvoiceRoute
   '/_authenticated/dashboard/devices': typeof AuthenticatedDashboardDevicesRoute
   '/_authenticated/dashboard/integrations': typeof AuthenticatedDashboardIntegrationsRoute
   '/_authenticated/dashboard/intelligence': typeof AuthenticatedDashboardIntelligenceRoute
@@ -324,6 +334,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/pay/$invoiceRef'
     | '/dashboard/backup'
+    | '/dashboard/create-invoice'
     | '/dashboard/devices'
     | '/dashboard/integrations'
     | '/dashboard/intelligence'
@@ -355,6 +366,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/pay/$invoiceRef'
     | '/dashboard/backup'
+    | '/dashboard/create-invoice'
     | '/dashboard/devices'
     | '/dashboard/integrations'
     | '/dashboard/intelligence'
@@ -388,6 +400,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/pay/$invoiceRef'
     | '/_authenticated/dashboard/backup'
+    | '/_authenticated/dashboard/create-invoice'
     | '/_authenticated/dashboard/devices'
     | '/_authenticated/dashboard/integrations'
     | '/_authenticated/dashboard/intelligence'
@@ -510,6 +523,13 @@ declare module '@tanstack/react-router' {
       path: '/backup'
       fullPath: '/dashboard/backup'
       preLoaderRoute: typeof AuthenticatedDashboardBackupRouteImport
+      parentRoute: typeof AuthenticatedDashboardRoute
+    }
+    '/_authenticated/dashboard/create-invoice': {
+      id: '/_authenticated/dashboard/create-invoice'
+      path: '/create-invoice'
+      fullPath: '/dashboard/create-invoice'
+      preLoaderRoute: typeof AuthenticatedDashboardCreateInvoiceRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
     '/_authenticated/dashboard/devices': {
@@ -650,6 +670,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardBackupRoute: typeof AuthenticatedDashboardBackupRoute
+  AuthenticatedDashboardCreateInvoiceRoute: typeof AuthenticatedDashboardCreateInvoiceRoute
   AuthenticatedDashboardDevicesRoute: typeof AuthenticatedDashboardDevicesRoute
   AuthenticatedDashboardIntegrationsRoute: typeof AuthenticatedDashboardIntegrationsRoute
   AuthenticatedDashboardIntelligenceRoute: typeof AuthenticatedDashboardIntelligenceRoute
@@ -670,6 +691,8 @@ interface AuthenticatedDashboardRouteChildren {
 const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
     AuthenticatedDashboardBackupRoute: AuthenticatedDashboardBackupRoute,
+    AuthenticatedDashboardCreateInvoiceRoute:
+      AuthenticatedDashboardCreateInvoiceRoute,
     AuthenticatedDashboardDevicesRoute: AuthenticatedDashboardDevicesRoute,
     AuthenticatedDashboardIntegrationsRoute:
       AuthenticatedDashboardIntegrationsRoute,

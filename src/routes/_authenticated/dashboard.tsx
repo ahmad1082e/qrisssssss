@@ -14,6 +14,7 @@ import {
   FileText,
   Globe,
   LayoutDashboard,
+  PlusCircle,
   LifeBuoy,
   LogOut,
   Menu,
@@ -40,27 +41,47 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 /*
- * Navigasi dikelompokkan menurut kebutuhan merchant, bukan daftar datar
- * 16 menu. Menu harian di atas; menu teknis di grup Developer; menu akun
- * dan pengelolaan platform di grup Lanjutan. Semua rute lama tetap hidup,
- * yang berubah hanya pengelompokan dan labelnya.
+ * Navigasi utama Mode Sederhana dibatasi 5 menu harian merchant:
+ * Beranda, Transaksi, Buat Tagihan, Aplikasi Android, Integrasi.
+ * Pengaturan/Bantuan/profil/keluar ada di grup sekunder ringkas di
+ * bawah sidebar (dan panel menu HP), bukan memenuhi nav utama.
+ * Mode Lanjutan menampilkan semua fitur lama terkelompok. Semua rute
+ * lama tetap hidup; yang berubah hanya pengelompokan dan labelnya.
  */
-const NAV_GROUPS = [
+const PRIMARY_NAV = [
+  { to: "/dashboard", label: "Beranda", mobileLabel: "Beranda", icon: LayoutDashboard },
+  {
+    to: "/dashboard/transactions",
+    label: "Transaksi",
+    mobileLabel: "Transaksi",
+    icon: ArrowLeftRight,
+  },
+  {
+    to: "/dashboard/create-invoice",
+    label: "Buat Tagihan",
+    mobileLabel: "Buat Tagihan",
+    icon: PlusCircle,
+  },
+  { to: "/dashboard/devices", label: "Aplikasi Android", mobileLabel: "Android", icon: Smartphone },
+  { to: "/dashboard/integrations", label: "Integrasi", mobileLabel: "Integrasi", icon: Code2 },
+] as const;
+
+const ADVANCED_GROUPS = [
   {
     label: "Menu utama",
     items: [
-      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { to: "/dashboard", label: "Beranda", icon: LayoutDashboard },
       { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
+      { to: "/dashboard/create-invoice", label: "Buat Tagihan", icon: PlusCircle },
       { to: "/dashboard/qris", label: "Pembayaran QRIS", icon: QrCode },
-      { to: "/dashboard/devices", label: "Perangkat Android", icon: Smartphone },
+      { to: "/dashboard/devices", label: "Aplikasi Android", icon: Smartphone },
       { to: "/dashboard/reports", label: "Laporan", icon: FileText },
-      { to: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
     ],
   },
   {
     label: "Developer",
     items: [
-      { to: "/dashboard/integrations", label: "Integrasi API", icon: Code2 },
+      { to: "/dashboard/integrations", label: "Integrasi", icon: Code2 },
       { to: "/dashboard/reconciliation", label: "Rekonsiliasi", icon: FileCheck2 },
       { to: "/dashboard/telegram", label: "Bot Telegram", icon: Send },
       { to: "/dashboard/intelligence", label: "Joy Intelligence AI", icon: Sparkles },
@@ -75,42 +96,25 @@ const NAV_GROUPS = [
       { to: "/dashboard/status", label: "Kelola Status", icon: Activity },
       { to: "/dashboard/backup", label: "Backup", icon: DatabaseBackup },
       { to: "/dashboard/updates", label: "Pembaruan", icon: Download },
+      { to: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
     ],
   },
 ] as const;
 
+/* Grup sekunder ringkas Mode Sederhana: akun, bukan menu utama. */
+const ACCOUNT_NAV = [
+  { to: "/dashboard/settings", label: "Pengaturan", icon: Settings },
+  { to: "/dashboard/support", label: "Bantuan", icon: LifeBuoy },
+] as const;
+
 const SECONDARY_NAV = [
   { to: "/status" as const, label: "Status layanan", icon: Globe },
-  { to: "/android" as const, label: "Aplikasi Android", icon: Smartphone },
+  { to: "/android" as const, label: "Unduh aplikasi Android", icon: Smartphone },
   { to: "/docs" as const, label: "Dokumentasi API", icon: BookOpen },
 ];
 
-/* Menu bawah HP: maksimal 5 item (4 menu harian + Lainnya). */
-const MOBILE_NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/dashboard/transactions", label: "Transaksi", icon: ArrowLeftRight },
-  { to: "/dashboard/qris", label: "QRIS", icon: QrCode },
-  { to: "/dashboard/reports", label: "Laporan", icon: FileText },
-] as const;
-
-const ALL_NAV = NAV_GROUPS.flatMap((group) => [...group.items]);
-const MORE_NAV = ALL_NAV.filter((item) => !MOBILE_NAV.some((mobile) => mobile.to === item.to));
-
 type ViewMode = "simple" | "advanced";
 const VIEW_MODE_KEY = "falyzx-view-mode";
-
-/* Mode sederhana: hanya menu harian merchant pemula + Pengaturan.
-   Mode lanjutan: semua grup termasuk Developer. Rute yang disembunyikan
-   tetap bisa dibuka langsung; tidak ada fitur yang dihapus. */
-const SIMPLE_ROUTES = new Set([
-  "/dashboard",
-  "/dashboard/transactions",
-  "/dashboard/qris",
-  "/dashboard/devices",
-  "/dashboard/reports",
-  "/dashboard/support",
-  "/dashboard/settings",
-]);
 
 function isActive(pathname: string, to: string) {
   return to === "/dashboard"
@@ -205,21 +209,28 @@ function DashboardLayout() {
   // Menu admin platform hanya untuk admin global; merchant biasa tidak
   // perlu melihat menu yang server-nya akan menolak mereka.
   const adminOnly = new Set(["/dashboard/status", "/dashboard/backup"]);
-  const visibleGroups = NAV_GROUPS.map((group) => ({
-    label: group.label,
-    items: group.items.filter((item) => {
-      if (adminOnly.has(item.to) && !isGlobalAdmin) return false;
-      if (viewMode === "simple" && !SIMPLE_ROUTES.has(item.to)) return false;
-      return true;
-    }),
-  })).filter((group) => group.items.length > 0);
-  const visibleMoreGroups = visibleGroups
-    .map((group) => ({
-      label: group.label,
-      items: group.items.filter((item) => !MOBILE_NAV.some((mobile) => mobile.to === item.to)),
-    }))
-    .filter((group) => group.items.length > 0);
-  const moreActive = MORE_NAV.some((item) => isActive(pathname, item.to));
+  const visibleGroups =
+    viewMode === "simple"
+      ? [{ label: "Menu utama", items: [...PRIMARY_NAV] }]
+      : ADVANCED_GROUPS.map((group) => ({
+          label: group.label,
+          items: group.items.filter((item) => !(adminOnly.has(item.to) && !isGlobalAdmin)),
+        })).filter((group) => group.items.length > 0);
+  // Panel menu HP: menu di luar 5 menu bawah. Di Mode Sederhana isinya
+  // grup akun ringkas; di Mode Lanjutan semua menu lanjutan terkelompok.
+  const visibleMoreGroups =
+    viewMode === "simple"
+      ? [{ label: "Akun", items: [...ACCOUNT_NAV] }]
+      : visibleGroups
+          .map((group) => ({
+            label: group.label,
+            items: group.items.filter(
+              (item) => !PRIMARY_NAV.some((primary) => primary.to === item.to),
+            ),
+          }))
+          .filter((group) => group.items.length > 0);
+  const moreActive =
+    pathname.startsWith("/dashboard") && !PRIMARY_NAV.some((item) => isActive(pathname, item.to));
 
   const modeToggle = (
     <div
@@ -278,7 +289,7 @@ function DashboardLayout() {
           <div className="mt-3">{modeToggle}</div>
           <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
             {viewMode === "simple"
-              ? "Mode sederhana: menu harian saja. Menu teknis ada di mode Lanjutan."
+              ? "Mode sederhana: 5 menu harian. Menu lain ada di mode Lanjutan."
               : "Mode lanjutan: semua menu, termasuk Developer."}
           </p>
         </div>
@@ -316,6 +327,27 @@ function DashboardLayout() {
         </nav>
 
         <div className="border-t border-border px-2 py-3">
+          {viewMode === "simple"
+            ? ACCOUNT_NAV.map((item) => {
+                const active = isActive(pathname, item.to);
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                      active
+                        ? "bg-primary/10 text-primary-strong"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                  >
+                    <item.icon className="size-3.5 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })
+            : null}
           {SECONDARY_NAV.map((item) => (
             <Link
               key={item.to}
@@ -354,6 +386,19 @@ function DashboardLayout() {
               <Button
                 variant="ghost"
                 size="sm"
+                onClick={() => setMoreOpen(true)}
+                aria-label="Buka menu lainnya dan pengaturan akun"
+                aria-expanded={moreOpen}
+                className={cn(
+                  "h-8 w-8 p-0 text-muted-foreground hover:bg-muted hover:text-foreground",
+                  moreActive && "text-primary-strong",
+                )}
+              >
+                <Menu className="size-4" aria-hidden="true" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Cari transaksi, perangkat, menu, atau panduan"
                 className="h-8 w-8 p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -389,7 +434,7 @@ function DashboardLayout() {
           />
           <div className="absolute inset-x-0 bottom-0 max-h-[80vh] overflow-y-auto rounded-t-lg border-t border-border bg-card p-4 pb-24">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-sm font-semibold">Menu lainnya</p>
+              <p className="text-sm font-semibold">Menu &amp; akun</p>
               <Button
                 variant="ghost"
                 size="sm"
@@ -451,19 +496,34 @@ function DashboardLayout() {
                   </Link>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  void signOut();
+                }}
+                className="mt-1 flex w-full items-center gap-2.5 rounded-md px-3 py-3 text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LogOut className="size-4 shrink-0" />
+                <span>Keluar</span>
+              </button>
             </nav>
           </div>
         </div>
       )}
 
-      {/* Menu bawah HP: 4 menu + Lainnya = 5 item */}
+      {/* Menu bawah HP selaras 5 menu utama; Buat Tagihan di tengah dan
+          menonjol karena itu aksi harian merchant. Menu lain (akun,
+          lanjutan, ganti mode) dibuka dari tombol menu di header, jadi
+          tidak ada tombol "Lainnya" yang menggeser aksi utama. */}
       <nav
         aria-label="Menu utama"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <div className="grid grid-cols-5">
-          {MOBILE_NAV.map((item) => {
+          {PRIMARY_NAV.map((item) => {
             const active = isActive(pathname, item.to);
+            const isCreate = item.to === "/dashboard/create-invoice";
             return (
               <Link
                 key={item.to}
@@ -471,27 +531,28 @@ function DashboardLayout() {
                 aria-current={active ? "page" : undefined}
                 onClick={() => setMoreOpen(false)}
                 className={cn(
-                  "flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium",
+                  "flex flex-col items-center gap-1 px-1 py-2 text-[11px] font-medium",
                   active ? "text-primary-strong" : "text-muted-foreground",
                 )}
               >
-                <item.icon className="size-5" />
-                <span>{item.label}</span>
+                {isCreate ? (
+                  <span
+                    className={cn(
+                      "-mt-4 grid size-11 place-items-center rounded-lg border-2 border-card bg-primary text-primary-foreground",
+                      active && "bg-primary-strong",
+                    )}
+                  >
+                    <item.icon className="size-5" aria-hidden="true" />
+                  </span>
+                ) : (
+                  <item.icon className="size-5" aria-hidden="true" />
+                )}
+                <span className="text-[10px] leading-tight whitespace-nowrap">
+                  {item.mobileLabel}
+                </span>
               </Link>
             );
           })}
-          <button
-            type="button"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
-            className={cn(
-              "flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-medium",
-              moreOpen || moreActive ? "text-primary-strong" : "text-muted-foreground",
-            )}
-          >
-            <Menu className="size-5" />
-            <span>Lainnya</span>
-          </button>
         </div>
       </nav>
 

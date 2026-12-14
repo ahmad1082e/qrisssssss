@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 export function RealtimeStatus({ status }: { status: RealtimeStatusValue }) {
   const label =
     status === "connected"
-      ? "Realtime terhubung"
+      ? "Sinkronisasi realtime terhubung"
       : status === "connecting"
-        ? "Realtime menyambung…"
-        : "Realtime terputus, data tetap diperbarui berkala";
+        ? "Sinkronisasi menyambung…"
+        : "Sinkronisasi realtime terputus, data tetap diperbarui berkala";
   return (
     <span
       className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"

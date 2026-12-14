@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
@@ -10,9 +10,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
-  Copy,
   Download,
-  ExternalLink,
   Layers,
   Plus,
   Printer,
@@ -47,37 +45,25 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RealtimeStatus } from "@/components/RealtimeStatus";
 import { AccountHealth } from "@/components/AccountHealth";
 import { GettingStarted } from "@/components/GettingStarted";
 import { useMerchantInvoiceRealtime } from "@/hooks/use-merchant-realtime";
 import {
-  createInvoiceFromDashboard,
   getAdvancedAnalytics,
   getOverviewSummary,
   getPublicSystemStatus,
   getTodaySummary,
 } from "@/lib/dashboard.functions";
 import { formatDateTime, formatIDR, statusLabel } from "@/lib/format";
-import { guidedErrorText } from "@/lib/user-error";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/dashboard/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — FALYZX GATEWAY" },
+      { title: "Beranda — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -97,7 +83,6 @@ function DashboardOverview() {
   const fetchTodaySummary = useServerFn(getTodaySummary);
   const fetchOverviewSummary = useServerFn(getOverviewSummary);
   const fetchSystemStatus = useServerFn(getPublicSystemStatus);
-  const createInvoice = useServerFn(createInvoiceFromDashboard);
 
   // Timeframe & Filter State
   const [timeframe, setTimeframe] = useState<TimeframeFilter>("7D");
@@ -112,13 +97,6 @@ function DashboardOverview() {
 
   // Chart view granularity state
   const [chartGranularity, setChartGranularity] = useState<ChartGranularity>("DAILY");
-
-  // Create Invoice Modal State
-  const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState("");
-  const [description, setDescription] = useState("");
-  const [customerName, setCustomerName] = useState("");
-  const [createdPayUrl, setCreatedPayUrl] = useState<string | null>(null);
 
   // Advanced Analytics Query
   const analyticsQuery = useQuery({
@@ -174,31 +152,6 @@ function DashboardOverview() {
     void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     void queryClient.invalidateQueries({ queryKey: ["invoices"] });
     void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-  });
-
-  // Invoice creation mutation
-  const mutation = useMutation({
-    mutationFn: (input: { amount: number; description: string; customerName: string }) =>
-      createInvoice({
-        data: {
-          amount: input.amount,
-          ...(input.description ? { description: input.description } : {}),
-          ...(input.customerName ? { customerName: input.customerName } : {}),
-        },
-      }),
-    onSuccess: (result) => {
-      const payUrl = `${window.location.origin}/pay/${result.invoiceRef}`;
-      setCreatedPayUrl(payUrl);
-      toast.success(`Invoice ${result.invoiceRef} dibuat (${formatIDR(result.amountFinal)})`);
-      setAmount("");
-      setDescription("");
-      setCustomerName("");
-      void queryClient.invalidateQueries({ queryKey: ["advanced-analytics"] });
-      void queryClient.invalidateQueries({ queryKey: ["today-summary"] });
-      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
-    },
-    onError: (error) =>
-      toast.error(guidedErrorText(error, "Tagihan gagal dibuat")),
   });
 
   // CSV Report Generator
@@ -382,11 +335,11 @@ function DashboardOverview() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
-              Dashboard
+              Beranda
             </h1>
           </div>
           <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground ">
-            Pemasukan, transaksi terbaru, dan status HP forwarder toko kamu.
+            Pemasukan, transaksi terbaru, dan status aplikasi Android toko kamu.
           </p>
           <div className="mt-1.5">
             <RealtimeStatus status={realtimeStatus} />
@@ -421,8 +374,8 @@ function DashboardOverview() {
       {/* Panduan awal: status dari data asli, bisa dibuka lagi kapan saja */}
       <GettingStarted
         hasQris={merchant.hasQris}
+        storeName={merchant.storeName}
         totalTransactions={overviewQuery.data?.totalTransactions ?? null}
-        totalPaidCount={overviewQuery.data?.totalPaidCount ?? null}
       />
 
       {/* Paling atas: pemasukan hari ini, jumlah transaksi, status HP forwarder */}
@@ -474,11 +427,27 @@ function DashboardOverview() {
                 <p className="mt-1 text-2xl font-bold tracking-tight nums">
                   {today.transactionCountToday}
                 </p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
+                <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                   {today.transactionCountToday > 0 ? (
                     <>
-                      <span className="nums">{stats.pendingCount}</span> menunggu pembayaran (
-                      {periodLabel})
+                      Dibuat hari ini (WIB):{" "}
+                      <span className="font-medium text-success nums">
+                        {today.paidCountToday} berhasil
+                      </span>{" "}
+                      ·{" "}
+                      <span className="font-medium text-warning nums">
+                        {today.pendingCountToday} menunggu
+                      </span>{" "}
+                      ·{" "}
+                      <span className="font-medium text-destructive nums">
+                        {today.failedCountToday} gagal
+                      </span>
+                      {today.expiredCountToday > 0 ? (
+                        <>
+                          {" "}
+                          · <span className="nums">{today.expiredCountToday} kedaluwarsa</span>
+                        </>
+                      ) : null}
                     </>
                   ) : (
                     "Belum ada transaksi dibuat hari ini (WIB)."
@@ -500,7 +469,7 @@ function DashboardOverview() {
             )}
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">HP forwarder</p>
+            <p className="text-xs font-medium text-muted-foreground">Aplikasi Android</p>
             <p className="mt-1 flex items-center gap-2 text-base font-semibold">
               <span
                 aria-hidden="true"
@@ -524,158 +493,26 @@ function DashboardOverview() {
               to="/dashboard/devices"
               className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-primary-strong hover:underline"
             >
-              Lihat perangkat
+              Lihat aplikasi Android
               <ArrowRight className="size-3" />
             </Link>
           </div>
         </div>
-        <div className="mt-3">
-          {/* Create Invoice Dialog */}
-          <Dialog
-            open={open}
-            onOpenChange={(v) => {
-              setOpen(v);
-              if (!v) setCreatedPayUrl(null);
-            }}
-          >
-            <DialogTrigger asChild>
-              <Button
-                disabled={!merchant.hasQris}
-                className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm h-11 px-5 gap-1.5"
-              >
-                <Plus className="size-4" />
-                <span>Buat tagihan</span>
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="rounded-xl border border-border  bg-card  sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle className="text-base font-semibold">
-                  Buat Invoice Pembayaran
-                </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
-                  Tagihan akan dibuat dengan nominal terkunci dan kode unik verifikasi otomatis.
-                </DialogDescription>
-              </DialogHeader>
-
-              {createdPayUrl ? (
-                <div className="space-y-4 py-3">
-                  <div className="p-3.5 rounded-lg bg-success/10  border border-success/30  space-y-2">
-                    <div className="flex items-center gap-2 text-success  font-medium text-xs">
-                      <CheckCircle2 className="size-4" />
-                      <span>Invoice berhasil dibuat</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground ">
-                      Bagikan tautan pembayaran berikut kepada pembeli:
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        readOnly
-                        value={createdPayUrl}
-                        className="h-8 text-xs font-mono bg-card "
-                      />
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          void navigator.clipboard.writeText(createdPayUrl);
-                          toast.success("Tautan disalin ke clipboard");
-                        }}
-                        className="h-8 px-2.5"
-                      >
-                        <Copy className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setCreatedPayUrl(null)}
-                      className="text-xs"
-                    >
-                      Buat Lagi
-                    </Button>
-                    <Button
-                      size="sm"
-                      asChild
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs gap-1"
-                    >
-                      <a href={createdPayUrl} target="_blank" rel="noopener noreferrer">
-                        <span>Buka Halaman Bayar</span>
-                        <ExternalLink className="size-3" />
-                      </a>
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4 py-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="amount" className="text-xs font-medium text-foreground ">
-                      Nominal Pokok (Rp)
-                    </Label>
-                    <Input
-                      id="amount"
-                      inputMode="numeric"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))}
-                      placeholder="Contoh: 50000"
-                      className="h-9 nums text-sm"
-                    />
-                    <p className="text-[11px] text-muted-foreground">
-                      Sistem akan menambahkan kode verifikasi otomatis jika fitur kode unik aktif.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="desc" className="text-xs font-medium text-foreground ">
-                      Deskripsi / Pesanan (Opsional)
-                    </Label>
-                    <Input
-                      id="desc"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Contoh: Paket Membership 1 Bulan"
-                      className="h-9 text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cust" className="text-xs font-medium text-foreground ">
-                      Nama Pembeli (Opsional)
-                    </Label>
-                    <Input
-                      id="cust"
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Contoh: Budi Santoso"
-                      className="h-9 text-sm"
-                    />
-                  </div>
-
-                  <DialogFooter className="pt-2">
-                    <Button
-                      disabled={mutation.isPending || Number(amount) < 100}
-                      onClick={() =>
-                        mutation.mutate({
-                          amount: Number(amount),
-                          description,
-                          customerName,
-                        })
-                      }
-                      className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-xs h-9"
-                    >
-                      {mutation.isPending ? "Membuat Tagihan..." : "Buat Tagihan QRIS"}
-                    </Button>
-                  </DialogFooter>
-                </div>
-              )}
-            </DialogContent>
-          </Dialog>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild className="h-11 w-full gap-2 px-5 text-sm font-semibold sm:w-auto">
+            <Link to="/dashboard/create-invoice">
+              <Plus className="size-4" aria-hidden="true" />
+              Buat Tagihan
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="h-11 px-4 text-sm font-medium">
+            <Link to="/dashboard/transactions">Lihat transaksi</Link>
+          </Button>
         </div>
         {!merchant.hasQris && (
           <p className="mt-2 text-xs text-warning">
-            QRIS toko belum kamu simpan, jadi tagihan belum bisa dibuat.{" "}
+            QRIS toko belum kamu simpan, jadi tagihan belum bisa dibuat. Simpan dulu supaya tombol
+            di atas bisa dipakai.{" "}
             <Link to="/dashboard/qris" className="font-semibold underline">
               Simpan QRIS toko
             </Link>
@@ -685,25 +522,27 @@ function DashboardOverview() {
 
       {/* Bulan ini, total keseluruhan, dan status sistem: angka asli yang
           tidak berubah saat filter periode di bawah diganti. */}
-      <section aria-label="Bulan ini dan total" className="print:hidden">
+      {/* Total keseluruhan dari data asli merchant ini; tidak ada saldo
+          karangan. Angka tidak berubah saat filter periode diganti. */}
+      <section aria-label="Total transaksi dan status layanan" className="print:hidden">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">
-              Pemasukan bulan ini{overviewQuery.data ? ` (${overviewQuery.data.monthLabel})` : ""}
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">Total nominal berhasil</p>
             {overviewQuery.data ? (
               <>
-                <p className="mt-1 text-xl font-bold tracking-tight nums">
-                  {formatIDR(overviewQuery.data.revenueThisMonth)}
+                <p className="mt-1 text-xl font-bold tracking-tight text-success nums">
+                  {formatIDR(overviewQuery.data.totalRevenue)}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
+                  Bulan ini ({overviewQuery.data.monthLabel}){" "}
+                  {formatIDR(overviewQuery.data.revenueThisMonth)} dari{" "}
                   <span className="nums">{overviewQuery.data.paidCountThisMonth}</span> tagihan
-                  lunas bulan ini (WIB)
+                  lunas (WIB).
                 </p>
               </>
             ) : overviewQuery.isError ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                Angka bulan ini gagal dimuat.{" "}
+                Total gagal dimuat.{" "}
                 <button
                   type="button"
                   onClick={() => void overviewQuery.refetch()}
@@ -717,55 +556,53 @@ function DashboardOverview() {
             )}
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Total pemasukan lunas</p>
+            <p className="text-xs font-medium text-muted-foreground">Total transaksi berhasil</p>
             {overviewQuery.data ? (
               <>
-                <p className="mt-1 text-xl font-bold tracking-tight nums">
-                  {formatIDR(overviewQuery.data.totalRevenue)}
+                <p className="mt-1 text-xl font-bold tracking-tight text-success nums">
+                  {overviewQuery.data.totalPaidCount}
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  <span className="nums">{overviewQuery.data.totalPaidCount}</span> dari{" "}
-                  <span className="nums">{overviewQuery.data.totalTransactions}</span> tagihan
-                  tercatat
+                  dari <span className="nums">{overviewQuery.data.totalTransactions}</span> tagihan
+                  tercatat · <span className="nums">{overviewQuery.data.expiredCount}</span>{" "}
+                  kedaluwarsa ·{" "}
+                  <span className="nums">
+                    {overviewQuery.data.failedCount + overviewQuery.data.cancelledCount}
+                  </span>{" "}
+                  gagal/dibatalkan
                 </p>
               </>
             ) : overviewQuery.isError ? (
               <p className="mt-1 text-xs text-muted-foreground">Total gagal dimuat.</p>
             ) : (
-              <Skeleton className="mt-1 h-7 w-28" />
+              <Skeleton className="mt-1 h-7 w-16" />
             )}
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Status tagihan tercatat</p>
+            <p className="text-xs font-medium text-muted-foreground">Menunggu pembayaran</p>
             {overviewQuery.data ? (
-              <dl className="mt-2 space-y-1 text-xs">
-                <div className="flex items-center justify-between">
-                  <dt className="text-success">Berhasil</dt>
-                  <dd className="font-semibold nums">{overviewQuery.data.totalPaidCount}</dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-warning">Menunggu pembayaran</dt>
-                  <dd className="font-semibold nums">{overviewQuery.data.pendingCount}</dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-destructive">Gagal / dibatalkan</dt>
-                  <dd className="font-semibold nums">
-                    {overviewQuery.data.failedCount + overviewQuery.data.cancelledCount}
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">Kedaluwarsa</dt>
-                  <dd className="font-semibold nums">{overviewQuery.data.expiredCount}</dd>
-                </div>
-              </dl>
+              <>
+                <p className="mt-1 text-xl font-bold tracking-tight text-warning nums">
+                  {overviewQuery.data.pendingCount}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Tagihan yang belum dibayar pembeli.{" "}
+                  <Link
+                    to="/dashboard/transactions"
+                    className="font-semibold text-primary-strong hover:underline"
+                  >
+                    Lihat transaksi
+                  </Link>
+                </p>
+              </>
             ) : overviewQuery.isError ? (
-              <p className="mt-1 text-xs text-muted-foreground">Status tagihan gagal dimuat.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Angka menunggu gagal dimuat.</p>
             ) : (
-              <Skeleton className="mt-2 h-16 w-full" />
+              <Skeleton className="mt-1 h-7 w-16" />
             )}
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Status sistem</p>
+            <p className="text-xs font-medium text-muted-foreground">Status layanan gateway</p>
             {systemQuery.data ? (
               <>
                 <p className="mt-1 flex items-center gap-2 text-base font-semibold">
@@ -796,7 +633,7 @@ function DashboardOverview() {
               </>
             ) : systemQuery.isError ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                Status sistem gagal dimuat.{" "}
+                Status layanan gagal dimuat.{" "}
                 <button
                   type="button"
                   onClick={() => void systemQuery.refetch()}

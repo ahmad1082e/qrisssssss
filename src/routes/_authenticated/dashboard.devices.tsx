@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/devices")({
   head: () => ({
     meta: [
-      { title: "Perangkat — FALYZX GATEWAY" },
+      { title: "Aplikasi Android — FALYZX GATEWAY" },
       {
         name: "description",
         content: "HP forwarder toko kamu: status online, versi APK, izin notifikasi, dan antrean.",
@@ -147,7 +147,7 @@ function DevicesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Perangkat</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">Aplikasi Android</h1>
           <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
             HP forwarder toko kamu. Online berarti heartbeat terakhir diterima server paling lama{" "}
             {DEVICE_ONLINE_THRESHOLD_MINUTES} menit lalu (APK mengirim tiap ±

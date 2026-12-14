@@ -81,7 +81,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_authenticated/dashboard/integrations")({
   head: () => ({
     meta: [
-      { title: "Developer & API — FALYZX GATEWAY" },
+      { title: "Integrasi — FALYZX GATEWAY" },
       {
         name: "description",
         content:
@@ -564,7 +564,7 @@ func main() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground ">
-              Integrasi API
+              Integrasi
             </h1>
             <Badge
               variant="outline"

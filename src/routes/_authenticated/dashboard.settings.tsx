@@ -42,6 +42,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MerchantOverviewSection } from "@/components/MerchantOverviewSection";
+import { SecurityCenter } from "@/components/SecurityCenter";
 import { supabase } from "@/integrations/supabase/client";
 import {
   getMerchantBrandingAction,
@@ -543,6 +544,9 @@ function SettingsPage() {
                 </div>
               </CardContent>
             </Card>
+          <div className="mt-4">
+            <SecurityCenter />
+          </div>
         </TabsContent>
 
         <TabsContent value="branding" className="space-y-6 mt-4">

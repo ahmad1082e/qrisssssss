@@ -7,10 +7,11 @@ import { listDevices } from "@/lib/devices.functions";
 import { cn } from "@/lib/utils";
 
 /*
- * Checklist panduan awal merchant. Status tiap langkah dari data asli:
- * QRIS tersimpan, perangkat Android terdaftar, aplikasi yang dipantau
- * dipilih manual di APK, tagihan pertama, pembayaran pertama berhasil.
- * Bila data perangkat tidak bisa dicek, langkah ditandai belum terdeteksi,
+ * Checklist panduan awal merchant, 7 langkah: daftar/masuk, info
+ * merchant, QRIS toko,
+ * hubungkan Android, pilih aplikasi manual, tes koneksi, tagihan
+ * pertama. Status tiap langkah dari data asli sejauh bisa dicek; bila
+ * data perangkat tidak bisa dicek, langkah ditandai "belum bisa dicek",
  * bukan dianggap selesai. Checklist tetap bisa dibuka lagi setelah selesai.
  */
 
@@ -26,12 +27,12 @@ type Step = {
 
 export function GettingStarted({
   hasQris,
+  storeName,
   totalTransactions,
-  totalPaidCount,
 }: {
   hasQris: boolean;
+  storeName: string;
   totalTransactions: number | null;
-  totalPaidCount: number | null;
 }) {
   const fetchDevices = useServerFn(listDevices);
   const devicesQuery = useQuery({
@@ -48,14 +49,33 @@ export function GettingStarted({
     (sum, device) => sum + (device.monitoredAppCount ?? 0),
     0,
   );
+  // Tes koneksi dianggap lolos hanya bila ada perangkat aktif yang
+  // terlihat server dalam 15 menit terakhir; lebih lama dari itu
+  // statusnya jujur belum terdeteksi, bukan dianggap terhubung.
+  const recentlySeen = activeDevices.some(
+    (device) =>
+      device.lastSeenAt !== null &&
+      Date.now() - new Date(device.lastSeenAt).getTime() <= 15 * 60_000,
+  );
 
   const steps: Step[] = [
     {
       key: "account",
-      title: "Akun dan toko dibuat",
+      title: "Daftar dan masuk",
       detail: "Kamu sudah masuk dan toko kamu tercatat.",
       done: true,
       actionLabel: "Lihat pengaturan",
+      to: "/dashboard/settings",
+    },
+    {
+      key: "merchant-info",
+      title: "Lengkapi info merchant",
+      detail:
+        storeName && storeName !== "Toko Saya"
+          ? `Nama toko kamu tercatat sebagai ${storeName}. Periksa lagi di pengaturan bila perlu diubah.`
+          : "Isi nama toko kamu di pengaturan. Nama ini yang dikenali pembeli dan tim kamu.",
+      done: Boolean(storeName) && storeName !== "Toko Saya" && storeName.trim().length >= 3,
+      actionLabel: "Isi info toko",
       to: "/dashboard/settings",
     },
     {
@@ -69,12 +89,12 @@ export function GettingStarted({
     },
     {
       key: "device",
-      title: "Hubungkan HP Android",
+      title: "Hubungkan aplikasi Android",
       detail:
         "Pasang aplikasi forwarder di HP toko, masuk dengan akun ini, dan izinkan akses notifikasi.",
       done: activeDevices.length > 0,
       unknown: devicesUnknown,
-      actionLabel: "Lihat perangkat",
+      actionLabel: "Lihat aplikasi Android",
       to: "/dashboard/devices",
     },
     {
@@ -88,23 +108,25 @@ export function GettingStarted({
       to: "/dashboard/devices",
     },
     {
-      key: "first-invoice",
-      title: "Buat tagihan percobaan",
-      detail:
-        "Buat satu tagihan nominal kecil, lalu bayar memakai QRIS-nya untuk memastikan alurnya jalan.",
-      done: (totalTransactions ?? 0) > 0,
-      unknown: totalTransactions === null,
-      actionLabel: "Lihat transaksi",
-      to: "/dashboard/transactions",
+      key: "connection",
+      title: "Tes koneksi",
+      detail: recentlySeen
+        ? "HP toko kamu terdeteksi aktif dalam 15 menit terakhir."
+        : "Buka aplikasi forwarder di HP toko dan pastikan statusnya terhubung. Langkah ini selesai bila HP terdeteksi aktif dalam 15 menit terakhir.",
+      done: recentlySeen,
+      unknown: devicesUnknown,
+      actionLabel: "Periksa koneksi",
+      to: "/dashboard/devices",
     },
     {
-      key: "first-paid",
-      title: "Periksa hasil transaksi",
-      detail: "Pembayaran yang terverifikasi akan tampil berstatus Berhasil di daftar transaksi.",
-      done: (totalPaidCount ?? 0) > 0,
-      unknown: totalPaidCount === null,
-      actionLabel: "Lihat transaksi",
-      to: "/dashboard/transactions",
+      key: "first-invoice",
+      title: "Buat tagihan pertama",
+      detail:
+        "Buat satu tagihan nominal kecil, lalu bayar memakai QRIS-nya. Pembayaran yang terverifikasi tampil berstatus Berhasil di daftar transaksi.",
+      done: (totalTransactions ?? 0) > 0,
+      unknown: totalTransactions === null,
+      actionLabel: "Buat tagihan",
+      to: "/dashboard/create-invoice",
     },
   ];
 

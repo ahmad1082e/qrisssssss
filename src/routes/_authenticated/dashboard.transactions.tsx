@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -17,6 +17,7 @@ import {
   ExternalLink,
   Eye,
   Filter,
+  PlusCircle,
   QrCode,
   Receipt,
   RotateCcw,
@@ -131,6 +132,8 @@ function TransactionsPage() {
   const [customEnd, setCustomEnd] = useState("");
   const [appliedCustom, setAppliedCustom] = useState<{ start: string; end: string } | null>(null);
   const [sourceFilter, setSourceFilter] = useState("");
+  const [amountMin, setAmountMin] = useState("");
+  const [amountMax, setAmountMax] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortBy, setSortBy] = useState<SortBy>("created_at");
@@ -173,6 +176,8 @@ function TransactionsPage() {
       ? { customStart: appliedCustom.start, customEnd: appliedCustom.end }
       : {}),
     ...(sourceFilter ? { source: sourceFilter } : {}),
+    ...(amountMin ? { amountMin: Number(amountMin) } : {}),
+    ...(amountMax ? { amountMax: Number(amountMax) } : {}),
     sortBy,
     sortDir,
   };
@@ -274,6 +279,8 @@ function TransactionsPage() {
     appliedCustom,
     statusFilter,
     sourceFilter,
+    amountMin,
+    amountMax,
     sortBy,
     sortDir,
     pageSize,
@@ -374,6 +381,12 @@ function TransactionsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" className="h-9 gap-1.5 px-3 text-xs font-semibold">
+            <Link to="/dashboard/create-invoice">
+              <PlusCircle className="size-3.5" aria-hidden="true" />
+              Buat Tagihan
+            </Link>
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -440,7 +453,8 @@ function TransactionsPage() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari Ref, Pelanggan, Keterangan, Nominal..."
+                placeholder="Cari referensi, pembeli, keterangan, atau nominal…"
+                aria-label="Cari transaksi"
                 className="pl-9 h-8.5 text-xs bg-muted/60  border-border "
               />
               {searchQuery && (
@@ -539,44 +553,110 @@ function TransactionsPage() {
                   )}
                 </div>
               )}
-              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                Sumber
-                <select
-                  value={sourceFilter}
-                  onChange={(e) => setSourceFilter(e.target.value)}
-                  className="h-8 max-w-44 rounded-md border border-border bg-transparent px-1.5 text-xs text-foreground"
+              <details className="group">
+                <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border border-border px-2.5 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+                  <Filter className="size-3" aria-hidden="true" />
+                  Filter lain
+                  {sourceFilter || amountMin || amountMax ? (
+                    <span className="text-primary-strong">· aktif</span>
+                  ) : null}
+                </summary>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    Nominal min
+                    <Input
+                      inputMode="numeric"
+                      aria-label="Nominal minimum"
+                      value={amountMin ? Number(amountMin).toLocaleString("id-ID") : ""}
+                      onChange={(e) =>
+                        setAmountMin(e.target.value.replace(/[^\d]/g, "").slice(0, 9))
+                      }
+                      placeholder="0"
+                      className="h-8 w-24 text-xs nums"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    Nominal maks
+                    <Input
+                      inputMode="numeric"
+                      aria-label="Nominal maksimum"
+                      value={amountMax ? Number(amountMax).toLocaleString("id-ID") : ""}
+                      onChange={(e) =>
+                        setAmountMax(e.target.value.replace(/[^\d]/g, "").slice(0, 9))
+                      }
+                      placeholder="Tanpa batas"
+                      className="h-8 w-24 text-xs nums"
+                    />
+                  </label>
+                  {amountMin && amountMax && Number(amountMin) > Number(amountMax) ? (
+                    <span className="text-[11px] text-destructive">
+                      Nominal minimum lebih besar dari maksimum, hasil akan kosong.
+                    </span>
+                  ) : null}
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    Sumber
+                    <select
+                      value={sourceFilter}
+                      onChange={(e) => setSourceFilter(e.target.value)}
+                      className="h-8 max-w-44 rounded-md border border-border bg-transparent px-1.5 text-xs text-foreground"
+                    >
+                      <option value="">Semua sumber</option>
+                      {sources.map((src) => (
+                        <option key={src} value={src}>
+                          {src}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    Urutkan
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as SortBy)}
+                      className="h-8 rounded-md border border-border bg-transparent px-1.5 text-xs text-foreground"
+                    >
+                      <option value="created_at">Waktu dibuat</option>
+                      <option value="amount_final">Total tagihan</option>
+                      <option value="paid_at">Waktu lunas</option>
+                    </select>
+                  </label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSortDir((d) => (d === "desc" ? "asc" : "desc"))}
+                    className="h-8 gap-1 px-2 text-[11px]"
+                    aria-label="Balik arah urutan"
+                  >
+                    <ArrowUpDown className="size-3" />
+                    {sortDir === "desc" ? "Terbaru / terbesar" : "Terlama / terkecil"}
+                  </Button>
+                </div>
+              </details>
+              {(searchQuery ||
+                statusFilter !== "ALL" ||
+                dateFilter !== "ALL" ||
+                sourceFilter ||
+                amountMin ||
+                amountMax) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2 text-[11px] font-medium text-primary-strong"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("ALL");
+                    setDateFilter("ALL");
+                    setSourceFilter("");
+                    setAmountMin("");
+                    setAmountMax("");
+                    setAppliedCustom(null);
+                  }}
                 >
-                  <option value="">Semua sumber</option>
-                  {sources.map((src) => (
-                    <option key={src} value={src}>
-                      {src}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                Urutkan
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortBy)}
-                  className="h-8 rounded-md border border-border bg-transparent px-1.5 text-xs text-foreground"
-                >
-                  <option value="created_at">Waktu dibuat</option>
-                  <option value="amount_final">Total tagihan</option>
-                  <option value="paid_at">Waktu lunas</option>
-                </select>
-              </label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSortDir((d) => (d === "desc" ? "asc" : "desc"))}
-                className="h-8 gap-1 px-2 text-[11px]"
-                aria-label="Balik arah urutan"
-              >
-                <ArrowUpDown className="size-3" />
-                {sortDir === "desc" ? "Terbaru / terbesar" : "Terlama / terkecil"}
-              </Button>
+                  Atur ulang filter
+                </Button>
+              )}
               {invoices.isFetching && !invoices.isPending && (
                 <span className="text-[11px] text-muted-foreground" role="status">
                   Memuat…
@@ -598,8 +678,8 @@ function TransactionsPage() {
                 <div className="p-8 text-center" role="alert">
                   <p className="text-sm font-semibold">Transaksi gagal dimuat</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {guidedError(invoices.error, "Transaksi gagal dimuat").detail} Data
-                    transaksimu tidak hilang.
+                    {guidedError(invoices.error, "Transaksi gagal dimuat").detail} Data transaksimu
+                    tidak hilang.
                   </p>
                   <Button
                     size="sm"
@@ -617,10 +697,28 @@ function TransactionsPage() {
                     Tidak ada transaksi ditemukan
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
-                    {searchQuery
+                    {searchQuery ||
+                    statusFilter !== "ALL" ||
+                    dateFilter !== "ALL" ||
+                    sourceFilter ||
+                    amountMin ||
+                    amountMax
                       ? "Coba ubah kata kunci atau filter yang kamu pilih."
-                      : "Belum ada transaksi pada kriteria filter ini."}
+                      : "Belum ada tagihan. Buat tagihan pertama kamu untuk mulai menerima pembayaran."}
                   </p>
+                  {!searchQuery &&
+                  statusFilter === "ALL" &&
+                  dateFilter === "ALL" &&
+                  !sourceFilter &&
+                  !amountMin &&
+                  !amountMax ? (
+                    <Button asChild size="sm" className="mt-3 gap-1.5 text-xs font-semibold">
+                      <Link to="/dashboard/create-invoice">
+                        <PlusCircle className="size-3.5" aria-hidden="true" />
+                        Buat Tagihan
+                      </Link>
+                    </Button>
+                  ) : null}
                 </div>
               ) : (
                 <>
@@ -1104,6 +1202,31 @@ function TransactionsPage() {
                   </p>
                 ) : detailQuery.data ? (
                   <>
+                    <div className="rounded-md bg-muted p-2.5">
+                      <p className="font-medium text-foreground">Status sinkronisasi</p>
+                      <ul className="mt-1 space-y-0.5 text-muted-foreground">
+                        <li>
+                          Tagihan di server: {statusLabel(detailQuery.data.invoice.status)}
+                          {detailQuery.data.invoice.paidAt
+                            ? ` · lunas ${formatDateTime(detailQuery.data.invoice.paidAt)}`
+                            : ""}
+                        </li>
+                        <li>
+                          Notifikasi terhubung: {detailQuery.data.notifications.length}
+                          {detailQuery.data.notifications.length === 0
+                            ? " (belum ada notifikasi pembayaran yang cocok)"
+                            : ""}
+                        </li>
+                        <li>
+                          Webhook:{" "}
+                          {detailQuery.data.webhookDeliveries.length === 0
+                            ? "belum ada pengiriman tercatat"
+                            : detailQuery.data.webhookDeliveries.some((d) => d.succeeded)
+                              ? "sudah terkirim ke server kamu"
+                              : "pengiriman terakhir belum berhasil, lihat riwayat di bawah"}
+                        </li>
+                      </ul>
+                    </div>
                     <div>
                       <p className="font-medium text-foreground">Riwayat status</p>
                       <ol className="mt-1.5 space-y-1.5">
