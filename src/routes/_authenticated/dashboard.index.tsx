@@ -220,7 +220,7 @@ function DashboardOverview() {
       `# Pendapatan Terverifikasi: ${stats.totalVerifiedRevenue}`,
       `# Transaksi Lunas: ${stats.paidCount}`,
       `# Total Transaksi: ${stats.totalTransactions}`,
-      `# Berhasil: ${stats.paidCount} | Pending: ${stats.pendingCount} | Kedaluwarsa: ${stats.expiredCount} | Gagal: ${stats.failedCount}`,
+      `# Berhasil: ${stats.paidCount} | Menunggu pembayaran: ${stats.pendingCount} | Kedaluwarsa: ${stats.expiredCount} | Gagal: ${stats.failedCount}`,
       `# Rata-rata Transaksi (AOV): ${stats.averageOrderValue}`,
       `# Transaksi Tertinggi: ${stats.highestTransaction}`,
       ``,
@@ -249,7 +249,7 @@ function DashboardOverview() {
       inv.amountBase,
       inv.uniqueCode,
       inv.amountFinal,
-      sanitizeCsvCell(inv.status),
+      sanitizeCsvCell(statusLabel(inv.status)),
       sanitizeCsvCell(inv.paidVia ?? ""),
       sanitizeCsvCell(inv.createdAt),
       sanitizeCsvCell(inv.paidAt ?? ""),
@@ -744,11 +744,11 @@ function DashboardOverview() {
                   <dd className="font-semibold nums">{overviewQuery.data.totalPaidCount}</dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-warning">Menunggu</dt>
+                  <dt className="text-warning">Menunggu pembayaran</dt>
                   <dd className="font-semibold nums">{overviewQuery.data.pendingCount}</dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-destructive">Gagal</dt>
+                  <dt className="text-destructive">Gagal / dibatalkan</dt>
                   <dd className="font-semibold nums">
                     {overviewQuery.data.failedCount + overviewQuery.data.cancelledCount}
                   </dd>

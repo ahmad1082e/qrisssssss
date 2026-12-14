@@ -325,7 +325,7 @@ function TransactionsPage() {
         toast.error("Tidak ada data transaksi untuk diekspor.");
         return;
       }
-      const rows = result.rows.map((inv) => ({ ...inv }));
+      const rows = result.rows.map((inv) => ({ ...inv, status: statusLabel(inv.status) }));
       const content =
         kind === "csv"
           ? buildCsv(EXPORT_HEADERS, rows, EXPORT_KEYS)

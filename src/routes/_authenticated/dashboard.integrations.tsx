@@ -1373,7 +1373,7 @@ func main() {
                     onChange={(e) => setWebhookTestEvent(e.target.value as any)}
                     className="h-9 px-3 rounded-lg border border-border  bg-card  text-xs font-mono w-full sm:w-60"
                   >
-                    <option value="invoice.paid">invoice.paid (Lunas)</option>
+                    <option value="invoice.paid">invoice.paid (Berhasil)</option>
                     <option value="invoice.pending">invoice.pending (Tagihan Baru)</option>
                     <option value="invoice.expired">invoice.expired (Kedaluwarsa)</option>
                   </select>

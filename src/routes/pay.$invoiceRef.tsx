@@ -528,6 +528,7 @@ function PayPage() {
   const isPendingStatus = data.status === "PENDING";
   const isExpired = data.status === "EXPIRED";
   const isCancelled = data.status === "CANCELLED";
+  const isFailed = data.status === "FAILED";
   const nmid = extractNmid(data.qrPayload);
 
   if (isPaid) {
@@ -591,7 +592,7 @@ function PayPage() {
                 "rounded-md border px-3 py-1 text-xs font-semibold",
                 isPaid && "border-success/40 bg-success/10 text-success",
                 isPendingStatus && "border-warning/40 bg-warning/10 text-warning",
-                (isExpired || isCancelled) && "border-destructive/40 bg-destructive/10 text-destructive",
+                (isExpired || isCancelled || isFailed) && "border-destructive/40 bg-destructive/10 text-destructive",
               )}
             >
               {statusLabel(data.status)}
@@ -606,7 +607,7 @@ function PayPage() {
             "flex flex-wrap items-center justify-between gap-2 rounded-md border px-4 py-3 text-xs transition-colors",
             isPendingStatus && "border-warning/40 bg-warning/5 text-foreground",
             isPaid && "border-success/40 bg-success/5 text-foreground",
-            (isExpired || isCancelled) && "border-destructive/40 bg-destructive/5 text-foreground",
+            (isExpired || isCancelled || isFailed) && "border-destructive/40 bg-destructive/5 text-foreground",
           )}
         >
           <div className="flex items-center gap-2 font-medium">
@@ -624,7 +625,9 @@ function PayPage() {
                   ? branding?.checkoutHeadline || "Selesaikan pembayaran sebelum batas waktu berakhir."
                   : isCancelled
                     ? "Transaksi pembayaran ini telah dibatalkan."
-                    : "Waktu pembayaran telah habis (Invoice Expired)."}
+                    : isFailed
+                      ? "Pembayaran ini dinyatakan gagal. Hubungi merchant untuk meminta tautan pembayaran baru."
+                      : "Waktu pembayaran telah habis, tagihan ini kedaluwarsa."}
             </span>
           </div>
 
@@ -950,7 +953,9 @@ function PayPage() {
             <p className="text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
               {isCancelled
                 ? "Transaksi pembayaran QRIS ini telah dibatalkan. Tagihan tidak lagi aktif dan tidak dapat dibayar."
-                : "Batas waktu pembayaran untuk invoice ini telah berakhir. Silakan hubungi merchant untuk meminta tautan pembayaran baru."}
+                : isFailed
+                  ? "Pembayaran untuk tagihan ini dinyatakan gagal. Silakan hubungi merchant untuk meminta tautan pembayaran baru."
+                  : "Batas waktu pembayaran untuk tagihan ini telah berakhir. Silakan hubungi merchant untuk meminta tautan pembayaran baru."}
             </p>
             <Button asChild className="rounded-md bg-background hover:bg-muted text-foreground border border-border font-semibold text-xs py-5">
               <Link to="/">Kembali ke Beranda</Link>

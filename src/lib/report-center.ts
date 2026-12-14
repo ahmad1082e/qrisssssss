@@ -397,7 +397,9 @@ export function buildReportPdf(input: {
           ? "Kedaluwarsa"
           : r.status === "PENDING"
             ? "Menunggu"
-            : r.status;
+            : r.status === "FAILED"
+              ? "Gagal"
+              : r.status;
   const createdText = (iso: string) => {
     const d = new Date(iso);
     const date = wibDateString(d);
