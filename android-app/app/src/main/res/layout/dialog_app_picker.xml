@@ -61,11 +61,37 @@
         android:dividerHeight="1dp"
         android:scrollbars="vertical" />
 
-    <Button
-        android:id="@+id/btnClosePicker"
-        style="@style/Falyzx.Button.Secondary"
+    <TextView
+        android:id="@+id/pickerSelectedCount"
+        style="@style/Falyzx.Text.RowSubtitle"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="14dp"
-        android:text="@string/picker_selesai" />
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="@string/picker_selected_count" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnClosePicker"
+            style="@style/Falyzx.Button.Outline"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:text="@string/picker_selesai" />
+
+        <Button
+            android:id="@+id/btnSavePicker"
+            style="@style/Falyzx.Button.Primary"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:text="@string/picker_save" />
+    </LinearLayout>
 </LinearLayout>

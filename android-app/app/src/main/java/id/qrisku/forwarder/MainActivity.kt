@@ -49,22 +49,23 @@ import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /**
- * Main Dashboard FALYZX Gateway.
- * Mengelola navigasi 5 tab (Dashboard, Riwayat, Aplikasi, Diagnostik, Pengaturan),
- * pemantauan status layanan real-time, daftar aplikasi dipantau pilihan manual, serta manajemen API Key aman.
+ * Layar utama FALYZX Gateway.
+ * Navigasi bawah 4 menu: Beranda, Pilih Aplikasi, Aktivitas, Pengaturan.
+ * Pemeriksaan & perangkat (diagnostik) adalah sub-layar dari Pengaturan,
+ * bukan menu utama. Mesin notifikasi/antrean/pengiriman tidak diubah di sini.
  */
 class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
     private lateinit var bottomNavigation: BottomNavigationView
 
-    // Container 5 Tabs
+    // Container 4 menu utama + 1 sub-layar pemeriksaan
     private lateinit var swipeRefreshHome: SwipeRefreshLayout
     private lateinit var tabActivityContainer: LinearLayout
     private lateinit var tabNotificationsContainer: ScrollView
     private lateinit var tabDiagnosticContainer: ScrollView
     private lateinit var tabSettingsContainer: ScrollView
 
-    // Tab 1: Beranda Views (satu status besar + total hari ini + transaksi terakhir)
+    // Beranda Views (satu status besar + total hari ini + transaksi terakhir)
     private lateinit var homeGreetingText: TextView
     private lateinit var homeOnlineBadge: TextView
     private lateinit var homeStatusIcon: ImageView
@@ -76,6 +77,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var btnViewAllActivity: TextView
     private lateinit var homeRecentList: LinearLayout
     private lateinit var homeEmptyActivityText: TextView
+    private lateinit var homeMonitoringValue: TextView
+    private lateinit var homeServerValue: TextView
+    private lateinit var homePermissionValue: TextView
+    private lateinit var homeAppsValue: TextView
+    private lateinit var homeLastSyncValue: TextView
+    private lateinit var btnTestConnection: Button
+    private lateinit var homeTestConnectionResult: TextView
 
     // Aksi teknis + log (tab Diagnostik, pindahan dari beranda)
     private lateinit var btnQuickFlush: Button
@@ -87,7 +95,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var homeLogView: TextView
     private lateinit var homeLogScrollView: ScrollView
 
-    // Tab 2: Riwayat Transaksi Views
+    // Aktivitas Views
     private lateinit var swipeRefreshActivity: SwipeRefreshLayout
     private lateinit var activitySearchInput: EditText
     private lateinit var activityRecyclerView: RecyclerView
@@ -96,16 +104,20 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var chipFilterSuccess: Button
     private lateinit var chipFilterPending: Button
     private lateinit var chipFilterIgnored: Button
+    private lateinit var activitySyncValue: TextView
+    private lateinit var activitySyncPendingValue: TextView
     private lateinit var historyAdapter: NotificationHistoryAdapter
     private var currentStatusFilter = "ALL"
     private var currentSearchQuery = ""
 
-    // Tab 3: Aplikasi Pembayaran Views
+    // Pilih Aplikasi Views
     private lateinit var whitelistModeSubtext: TextView
     private lateinit var btnPickInstalledApp: Button
+    private lateinit var supportedAppsText: TextView
     private lateinit var whitelistPackagesContainer: LinearLayout
+    private lateinit var btnRemoveAllApps: Button
 
-    // Tab 4: Diagnostik & Perangkat Views
+    // Pemeriksaan & Perangkat Views (sub-layar)
     private lateinit var notifPermSubtext: TextView
     private lateinit var notifListenerConnSubtext: TextView
     private lateinit var notifBatterySubtext: TextView
@@ -122,8 +134,9 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
     private lateinit var deviceBatteryDetail: TextView
     private lateinit var deviceNetworkDetail: TextView
     private lateinit var deviceSyncDetail: TextView
+    private lateinit var btnDiagBack: Button
 
-    // Tab 5: Pengaturan Views
+    // Pengaturan Views
     private lateinit var settingsStoreName: TextView
     private lateinit var settingsEmail: TextView
     private lateinit var settingsKeyStatusBadge: TextView
@@ -205,10 +218,10 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         refreshAllData()
         // Hanya tab yang terlihat yang dimuat; tab lain dimuat saat dibuka.
         when (currentTab) {
-            1 -> loadActivityHistory()
-            2 -> loadAppsTab()
-            3 -> loadDiagnosticsTab()
-            4 -> loadSettingsTab()
+            1 -> loadAppsTab()
+            2 -> loadActivityHistory()
+            3 -> loadSettingsTab()
+            4 -> loadDiagnosticsTab()
         }
         applyKeepScreenOn(Prefs.isKeepScreenOn(this))
     }
@@ -241,6 +254,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         btnViewAllActivity = findViewById(R.id.btnViewAllActivity)
         homeRecentList = findViewById(R.id.homeRecentList)
         homeEmptyActivityText = findViewById(R.id.homeEmptyActivityText)
+        homeMonitoringValue = findViewById(R.id.homeMonitoringValue)
+        homeServerValue = findViewById(R.id.homeServerValue)
+        homePermissionValue = findViewById(R.id.homePermissionValue)
+        homeAppsValue = findViewById(R.id.homeAppsValue)
+        homeLastSyncValue = findViewById(R.id.homeLastSyncValue)
+        btnTestConnection = findViewById(R.id.btnTestConnection)
+        homeTestConnectionResult = findViewById(R.id.homeTestConnectionResult)
 
         // Aksi teknis + log (tab Diagnostik)
         btnQuickFlush = findViewById(R.id.btnQuickFlush)
@@ -261,11 +281,15 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         chipFilterSuccess = findViewById(R.id.chipFilterSuccess)
         chipFilterPending = findViewById(R.id.chipFilterPending)
         chipFilterIgnored = findViewById(R.id.chipFilterIgnored)
+        activitySyncValue = findViewById(R.id.activitySyncValue)
+        activitySyncPendingValue = findViewById(R.id.activitySyncPendingValue)
 
         // Aplikasi Pembayaran
         whitelistModeSubtext = findViewById(R.id.whitelistModeSubtext)
         btnPickInstalledApp = findViewById(R.id.btnPickInstalledApp)
+        supportedAppsText = findViewById(R.id.supportedAppsText)
         whitelistPackagesContainer = findViewById(R.id.whitelistPackagesContainer)
+        btnRemoveAllApps = findViewById(R.id.btnRemoveAllApps)
 
         // Diagnostik & Perangkat
         notifPermSubtext = findViewById(R.id.notifPermSubtext)
@@ -284,6 +308,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         deviceBatteryDetail = findViewById(R.id.deviceBatteryDetail)
         deviceNetworkDetail = findViewById(R.id.deviceNetworkDetail)
         deviceSyncDetail = findViewById(R.id.deviceSyncDetail)
+        btnDiagBack = findViewById(R.id.btnDiagBack)
 
         // Pengaturan
         settingsStoreName = findViewById(R.id.settingsStoreName)
@@ -315,23 +340,18 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     refreshAllData()
                     true
                 }
-                R.id.nav_activity -> {
-                    showTab(1)
-                    loadActivityHistory()
-                    true
-                }
                 R.id.nav_notifications -> {
-                    showTab(2)
+                    showTab(1)
                     loadAppsTab()
                     true
                 }
-                R.id.nav_diagnostic -> {
-                    showTab(3)
-                    loadDiagnosticsTab()
+                R.id.nav_activity -> {
+                    showTab(2)
+                    loadActivityHistory()
                     true
                 }
                 R.id.nav_settings -> {
-                    showTab(4)
+                    showTab(3)
                     isLicenseRevealed = false
                     loadSettingsTab()
                     true
@@ -343,12 +363,14 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
     private fun showTab(index: Int) {
         currentTab = index
+        // Indeks: 0 Beranda, 1 Pilih Aplikasi, 2 Aktivitas,
+        // 3 Pengaturan, 4 Pemeriksaan & perangkat (sub-layar).
         val tabs = listOf(
             swipeRefreshHome,
-            tabActivityContainer,
             tabNotificationsContainer,
-            tabDiagnosticContainer,
-            tabSettingsContainer
+            tabActivityContainer,
+            tabSettingsContainer,
+            tabDiagnosticContainer
         )
         tabs.forEachIndexed { idx, view ->
             view.animate().cancel()
@@ -364,7 +386,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
-    // ──────────────── TAB 1: DASHBOARD CONTROLLER ────────────────
+    // ──────────────── BERANDA CONTROLLER ────────────────
 
     private fun setupHomeTab() {
         swipeRefreshHome.setOnRefreshListener {
@@ -434,6 +456,36 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             bottomNavigation.selectedItemId = R.id.nav_activity
         }
 
+        btnTestConnection.setOnClickListener {
+            btnTestConnection.isEnabled = false
+            homeTestConnectionResult.visibility = View.VISIBLE
+            homeTestConnectionResult.text = getString(R.string.test_connection_running)
+            homeTestConnectionResult.setTextColor(getColor(R.color.color_text_secondary))
+            // Tes nyata ke server yang sama dengan pengiriman
+            // pembayaran (ConnectionMonitor.pingServer), bukan
+            // sekadar memeriksa internet HP.
+            ConnectionMonitor.pingServer(this) { ms, ok ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    btnTestConnection.isEnabled = true
+                    if (ok) {
+                        homeTestConnectionResult.text =
+                            getString(R.string.test_connection_ok, ms)
+                        homeTestConnectionResult.setTextColor(
+                            getColor(R.color.color_emerald_text)
+                        )
+                    } else {
+                        homeTestConnectionResult.text =
+                            getString(R.string.test_connection_failed)
+                        homeTestConnectionResult.setTextColor(
+                            getColor(R.color.color_rose_text)
+                        )
+                    }
+                    refreshAllData()
+                }
+            }
+        }
+
         btnToggleHomeLog.setOnClickListener {
             isHomeLogExpanded = !isHomeLogExpanded
             homeLogScrollView.visibility = if (isHomeLogExpanded) View.VISIBLE else View.GONE
@@ -466,6 +518,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 renderHomeStatus(snap)
+                renderHomeStatusDetail(snap)
                 renderHomeToday(metrics.matchedAmountToday, metrics.totalToday, metrics.pendingCount)
                 renderRecentActivity(history)
             }
@@ -532,6 +585,78 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
+    /**
+     * Rincian status di Beranda, semua dari snapshot nyata:
+     * pemantauan, koneksi server, izin notifikasi, jumlah aplikasi
+     * dipantau, dan sinkronisasi terakhir.
+     */
+    private fun renderHomeStatusDetail(snap: NotificationDiagnostics.Snapshot) {
+        val okColor = getColor(R.color.color_emerald_text)
+        val warnColor = getColor(R.color.color_amber_text)
+        val errColor = getColor(R.color.color_rose_text)
+
+        when {
+            snap.permissionEnabled && snap.listenerConnected -> {
+                homeMonitoringValue.text = getString(R.string.home_monitoring_on)
+                homeMonitoringValue.setTextColor(okColor)
+            }
+            snap.permissionEnabled -> {
+                homeMonitoringValue.text = getString(R.string.home_monitoring_waiting)
+                homeMonitoringValue.setTextColor(warnColor)
+            }
+            else -> {
+                homeMonitoringValue.text = getString(R.string.home_monitoring_off)
+                homeMonitoringValue.setTextColor(errColor)
+            }
+        }
+
+        if (snap.serverConnected) {
+            homeServerValue.text = if (snap.lastPingMs >= 0L) {
+                getString(R.string.home_server_on_ms, snap.lastPingMs)
+            } else {
+                getString(R.string.home_server_on)
+            }
+            homeServerValue.setTextColor(okColor)
+        } else {
+            homeServerValue.text = getString(R.string.home_server_off)
+            homeServerValue.setTextColor(warnColor)
+        }
+
+        if (snap.permissionEnabled) {
+            homePermissionValue.text = getString(R.string.home_permission_on)
+            homePermissionValue.setTextColor(okColor)
+        } else {
+            homePermissionValue.text = getString(R.string.home_permission_off)
+            homePermissionValue.setTextColor(errColor)
+        }
+
+        if (snap.monitoredCount > 0) {
+            homeAppsValue.text = getString(R.string.home_apps_count, snap.monitoredCount)
+            homeAppsValue.setTextColor(getColor(R.color.color_text_primary))
+        } else {
+            homeAppsValue.text = getString(R.string.home_apps_none)
+            homeAppsValue.setTextColor(warnColor)
+        }
+
+        homeLastSyncValue.text = when {
+            snap.lastSyncAtMs <= 0L -> getString(R.string.home_sync_never)
+            snap.pendingQueueCount > 0 -> getString(
+                R.string.home_sync_at_pending,
+                formatSyncTime(snap.lastSyncAtMs),
+                snap.pendingQueueCount
+            )
+            else -> getString(R.string.home_sync_at, formatSyncTime(snap.lastSyncAtMs))
+        }
+        homeLastSyncValue.setTextColor(
+            if (snap.pendingQueueCount > 0) warnColor
+            else getColor(R.color.color_text_primary)
+        )
+    }
+
+    private fun formatSyncTime(ms: Long): String {
+        return SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date(ms))
+    }
+
     private fun renderHomeToday(todayAmount: Long, totalToday: Int, pendingCount: Int) {
         if (totalToday == 0 && todayAmount <= 0L) {
             homeTodayAmount.text = getString(R.string.home_today_empty)
@@ -590,7 +715,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         homeLogScrollView.post { homeLogScrollView.fullScroll(ScrollView.FOCUS_UP) }
     }
 
-    // ──────────────── TAB 2: RIWAYAT TRANSAKSI CONTROLLER ────────────────
+    // ──────────────── AKTIVITAS CONTROLLER ────────────────
 
     private fun setupActivityTab() {
         historyAdapter = NotificationHistoryAdapter { item ->
@@ -655,9 +780,11 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                 dateFilter = "ALL",
                 limit = 100
             )
+            val snap = NotificationDiagnostics.getSnapshot(applicationContext)
 
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                renderActivitySync(snap)
                 historyAdapter.submitList(results)
                 if (results.isEmpty()) {
                     activityEmptyState.visibility = View.VISIBLE
@@ -670,10 +797,59 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
-    // ──────────────── TAB 3: APLIKASI PEMBAYARAN CONTROLLER ────────────────
+    /**
+     * Status sinkronisasi di Aktivitas: kapan terakhir terkirim ke
+     * server dan berapa yang masih menunggu di antrean HP ini.
+     * Error sinkronisasi tidak menghapus data — item menunggu tetap
+     * tersimpan dan dikirim otomatis (antrean offline existing).
+     */
+    private fun renderActivitySync(snap: NotificationDiagnostics.Snapshot) {
+        activitySyncValue.text = if (snap.lastSyncAtMs > 0L) {
+            getString(R.string.activity_sync_summary, formatSyncTime(snap.lastSyncAtMs))
+        } else {
+            getString(R.string.activity_sync_never)
+        }
+        if (snap.pendingQueueCount > 0) {
+            activitySyncPendingValue.text =
+                getString(R.string.activity_sync_pending, snap.pendingQueueCount)
+            activitySyncPendingValue.setTextColor(getColor(R.color.color_amber_text))
+        } else {
+            activitySyncPendingValue.text = getString(R.string.activity_sync_clean)
+            activitySyncPendingValue.setTextColor(getColor(R.color.color_emerald_text))
+        }
+    }
+
+    // ──────────────── MENU PILIH APLIKASI CONTROLLER ────────────────
 
     private fun setupAppsTab() {
         btnPickInstalledApp.setOnClickListener { showInstalledAppsPickerDialog() }
+        // Daftar didukung hanya informasi nama; tidak ada tombol/
+        // centang di sini dan tidak pernah mengaktifkan pemantauan.
+        supportedAppsText.text =
+            SupportedPaymentApps.displayNames.joinToString("\n") { "•  $it" }
+        btnRemoveAllApps.setOnClickListener { showRemoveAllAppsConfirmation() }
+    }
+
+    private fun showRemoveAllAppsConfirmation() {
+        if (Prefs.getPackages(this).isEmpty()) {
+            toast(getString(R.string.apps_empty))
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.apps_remove_all_title)
+            .setMessage(R.string.apps_remove_all_message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.apps_remove_all_confirm) { _, _ ->
+                // Simpan daftar kosong secara permanen. Yang dihapus
+                // tidak kembali lewat default/cache/backend: tidak
+                // ada jalur yang mengisi ulang daftar ini.
+                Prefs.setPackagesList(this, emptyList())
+                renderWhitelistPackages()
+                updateWhitelistModeText()
+                reportDeviceHeartbeat()
+                toast(getString(R.string.toast_apps_cleared))
+            }
+            .show()
     }
 
     private fun loadAppsTab() {
@@ -691,6 +867,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         whitelistModeSubtext.setTextColor(
             getColor(if (count == 0) R.color.color_amber_text else R.color.color_text_secondary)
         )
+        btnRemoveAllApps.visibility = if (count == 0) View.GONE else View.VISIBLE
     }
 
     private fun renderWhitelistPackages() {
@@ -767,9 +944,12 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     marginStart = (10 * density).toInt()
                 }
                 setOnClickListener {
+                    // Penghapusan langsung menonaktifkan: listener
+                    // membaca daftar tersimpan pada setiap notifikasi.
                     Prefs.removePackage(this@MainActivity, entry.packageName)
                     renderWhitelistPackages()
                     updateWhitelistModeText()
+                    reportDeviceHeartbeat()
                     toast(getString(R.string.toast_app_removed, entry.appName))
                 }
             }
@@ -788,17 +968,37 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
+    /**
+     * Pemilih aplikasi terpasang dengan draf pilihan.
+     *
+     * Centang hanya mengubah draf di dialog. Pilihan baru berlaku
+     * dan tersimpan permanen setelah "Simpan pilihan" ditekan;
+     * "Batal"/menutup dialog membuang draf dan pilihan tersimpan
+     * sebelumnya tetap berlaku. Gagal memuat daftar aplikasi tidak
+     * mengubah pilihan apa pun (apalagi mengaktifkan semua).
+     */
     private fun showInstalledAppsPickerDialog() {
         val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_app_picker, null)
         val searchInput: EditText = dialogView.findViewById(R.id.pickerSearchInput)
         val listView: ListView = dialogView.findViewById(R.id.pickerAppsListView)
         val btnClose: Button = dialogView.findViewById(R.id.btnClosePicker)
+        val btnSave: Button = dialogView.findViewById(R.id.btnSavePicker)
+        val selectedCountText: TextView = dialogView.findViewById(R.id.pickerSelectedCount)
+
+        // Draf dimulai persis dari pilihan tersimpan (kosong bila
+        // belum pernah memilih). Tidak ada tambahan otomatis.
+        var draft: List<String> = Prefs.getPackages(this)
+        fun renderSelectedCount() {
+            selectedCountText.text = getString(R.string.picker_selected_count, draft.size)
+        }
+        renderSelectedCount()
 
         // Daftar aplikasi terpasang dimuat di thread latar; dialog
         // tampil dulu agar HP kasir kelas bawah tidak macet.
         val allApps = mutableListOf<InstalledAppEntry>()
         val filtered = mutableListOf<InstalledAppEntry>()
         searchInput.isEnabled = false
+        btnSave.isEnabled = false
         searchInput.hint = getString(R.string.picker_loading)
 
         val dialog = AlertDialog.Builder(this)
@@ -854,19 +1054,15 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     else -> item.appName
                 }
                 subTv.text = item.packageName
-                val currentSaved = Prefs.getPackages(this@MainActivity)
-                cb.isChecked = currentSaved.any { it.equals(item.packageName, ignoreCase = true) }
+                cb.isChecked = draft.any { it.equals(item.packageName, ignoreCase = true) }
 
                 container.setOnClickListener {
-                    val isCurrentlySaved = Prefs.getPackages(this@MainActivity)
-                        .any { it.equals(item.packageName, ignoreCase = true) }
-                    if (isCurrentlySaved) {
-                        Prefs.removePackage(this@MainActivity, item.packageName)
-                        cb.isChecked = false
-                    } else {
-                        Prefs.addPackage(this@MainActivity, item.packageName)
-                        cb.isChecked = true
+                    // Hanya draf yang berubah; belum tersimpan.
+                    draft = WhitelistMatcher.togglePackage(draft, item.packageName)
+                    cb.isChecked = draft.any {
+                        it.equals(item.packageName, ignoreCase = true)
                     }
+                    renderSelectedCount()
                 }
                 return container
             }
@@ -895,21 +1091,41 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
 
         btnClose.setOnClickListener {
             dialog.dismiss()
-            renderWhitelistPackages()
-            updateWhitelistModeText()
+            toast(getString(R.string.toast_picker_cancelled))
         }
 
-        dialog.setOnDismissListener {
+        btnSave.setOnClickListener {
+            // Simpan permanen (commit sinkron di Prefs). Aplikasi
+            // yang dicentang hilang dari draf benar-benar berhenti
+            // dipantau; yang tidak dicentang tidak pernah ditambah.
+            val saved = WhitelistMatcher.normalizeSelection(draft)
+            Prefs.setPackagesList(this, saved)
+            dialog.dismiss()
             renderWhitelistPackages()
             updateWhitelistModeText()
+            reportDeviceHeartbeat()
+            toast(
+                if (saved.isEmpty()) getString(R.string.toast_apps_saved_empty)
+                else getString(R.string.toast_apps_saved, saved.size)
+            )
         }
 
         dialog.show()
         if (!dbExecutor.isShutdown) {
             dbExecutor.execute {
-                val loaded = WhitelistManager.getInstalledAppsForPicker(applicationContext)
+                val loaded = try {
+                    WhitelistManager.getInstalledAppsForPicker(applicationContext)
+                } catch (_: Exception) {
+                    null
+                }
                 runOnUiThread {
                     if (isFinishing || isDestroyed || !dialog.isShowing) {
+                        return@runOnUiThread
+                    }
+                    if (loaded == null) {
+                        // Gagal muat: pilihan tersimpan tidak berubah.
+                        searchInput.hint = getString(R.string.picker_load_failed)
+                        toast(getString(R.string.picker_load_failed))
                         return@runOnUiThread
                     }
                     allApps.clear()
@@ -917,6 +1133,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
                     filtered.clear()
                     filtered.addAll(loaded)
                     searchInput.isEnabled = true
+                    btnSave.isEnabled = true
                     searchInput.hint = getString(R.string.picker_cari_nama_atau_package)
                     adapter.notifyDataSetChanged()
                 }
@@ -924,9 +1141,13 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
     }
 
-    // ──────────────── TAB 4: DIAGNOSTIK & PERANGKAT CONTROLLER ────────────────
+    // ──────────────── SUB-LAYAR PEMERIKSAAN & PERANGKAT ────────────────
 
     private fun setupDiagnosticsTab() {
+        btnDiagBack.setOnClickListener {
+            bottomNavigation.selectedItemId = R.id.nav_settings
+        }
+
         btnOpenNotifPerm.setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
@@ -1057,7 +1278,7 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
             .show()
     }
 
-    // ──────────────── TAB 5: PENGATURAN CONTROLLER ────────────────
+    // ──────────────── PENGATURAN CONTROLLER ────────────────
 
     private fun setupSettingsTab() {
         btnToggleRevealLicenseKey.setOnClickListener {
@@ -1114,7 +1335,10 @@ class MainActivity : AppCompatActivity(), ConnectionMonitor.ConnectionListener {
         }
 
         rowSettingDiagnostics.setOnClickListener {
-            startActivity(Intent(this, DiagnosticActivity::class.java))
+            // Sub-layar pemeriksaan & perangkat; pusat diagnostik
+            // mendalam tetap bisa dibuka dari dalam sub-layar ini.
+            showTab(4)
+            loadDiagnosticsTab()
         }
 
         btnCheckAppUpdate.setOnClickListener {

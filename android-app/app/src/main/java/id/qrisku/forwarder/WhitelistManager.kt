@@ -38,6 +38,65 @@ object WhitelistMatcher {
         val clean = packageToRemove.trim()
         return current.filterNot { it.equals(clean, ignoreCase = true) }
     }
+
+    /**
+     * Toggle satu package pada draf pilihan di pemilih aplikasi.
+     * Draf belum tersimpan sampai pengguna menekan "Simpan pilihan";
+     * membatalkan dialog tidak mengubah pilihan yang tersimpan.
+     */
+    fun togglePackage(current: List<String>, packageName: String): List<String> {
+        val clean = packageName.trim()
+        if (clean.isEmpty()) return current
+        return if (current.any { it.equals(clean, ignoreCase = true) }) {
+            removePackagePreservingOthers(current, clean)
+        } else {
+            addPackagePreservingExisting(current, clean)
+        }
+    }
+
+    /**
+     * Normalisasi pilihan sebelum disimpan permanen: trim, buang
+     * kosong, dedupe tidak peka huruf besar/kecil. Daftar kosong
+     * tetap kosong — normalisasi tidak pernah menambah aplikasi
+     * apa pun, termasuk aplikasi pembayaran yang dikenal.
+     */
+    fun normalizeSelection(packages: Collection<String>): List<String> {
+        return packages
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+    }
+}
+
+/**
+ * Nama aplikasi pembayaran yang dikenal/didukung pembaca notifikasi
+ * FALYZX, untuk ditampilkan sebagai informasi di layar Pilih Aplikasi.
+ *
+ * Daftar ini HANYA informasi. Keberadaan nama di sini tidak pernah
+ * mengaktifkan pemantauan: aplikasi hanya dipantau bila pengguna
+ * memilihnya sendiri dari daftar aplikasi terpasang dan menekan
+ * "Simpan pilihan". Sengaja hanya nama tampilan, tanpa package name,
+ * agar tidak ada jalur pintas untuk memilih otomatis.
+ */
+object SupportedPaymentApps {
+    val displayNames: List<String> = listOf(
+        "DANA / DANA Bisnis",
+        "GoPay / GoBiz (GoPay Merchant)",
+        "OVO / OVO Merchant",
+        "ShopeePay / Mitra Shopee",
+        "myBCA / BCA Mobile / BCA Merchant",
+        "Livin' by Mandiri / Livin' Merchant",
+        "BRImo / BRI Merchant",
+        "wondr by BNI / BNI Mobile",
+        "Bank Jago",
+        "SeaBank",
+        "BYOND / BSI Mobile",
+        "LinkAja",
+        "CIMB Niaga / OCTO Mobile",
+        "PermataMobile X",
+        "Maybank / M2U ID",
+        "Danamon / D-Bank PRO"
+    )
 }
 
 data class InstalledAppEntry(

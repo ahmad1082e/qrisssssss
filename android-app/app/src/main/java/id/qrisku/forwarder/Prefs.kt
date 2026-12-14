@@ -241,10 +241,11 @@ object Prefs {
 
     @SuppressLint("ApplySharedPref")
     fun setPackages(c: Context, v: String) {
-        val normalized = v.split(",")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinctBy { it.lowercase() }
+        // commit() sinkron: pilihan harus sudah tertulis sebelum
+        // aplikasi ditutup/HP restart. Daftar kosong disimpan apa
+        // adanya (kunci tetap ada dengan nilai kosong), tidak pernah
+        // diisi ulang dari default/cache/backend mana pun.
+        val normalized = WhitelistMatcher.normalizeSelection(v.split(","))
             .joinToString(",")
         sp(c).edit().putString(KEY_PACKAGES, normalized).commit()
     }

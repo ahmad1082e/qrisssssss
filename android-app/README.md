@@ -23,8 +23,13 @@ Pengganti MacroDroid / automasi manual — cukup pasang, hubungkan akun dengan 1
    - Login dengan **email & password**.
 3. Server URL default: `https://falyzxgateway.foxcloud.my.id`.
 4. Tap **Izinkan Akses Notifikasi** → aktifkan FALYZX Gateway di daftar sistem.
-5. Tap **Kirim Tes ke Server** → respon `TEST 200` akan muncul.
-6. Matikan optimasi baterai (pilih Unrestricted / Tidak Dibatasi) agar notifikasi terbaca seketika meski layar mati.
+5. Buka menu **Pilih Aplikasi** → **Pilih Aplikasi Terpasang** → centang aplikasi
+   pembayaran yang kamu pakai → tap **Simpan pilihan**. Tidak ada aplikasi yang
+   terpilih otomatis; tanpa langkah ini pembayaran tidak terdeteksi. Pilihan
+   tersimpan permanen di HP dan bisa dihapus kapan pun dari menu yang sama.
+6. Di **Beranda**, tap **Tes koneksi ke server** untuk memastikan HP bisa
+   menghubungi server.
+7. Matikan optimasi baterai (pilih Unrestricted / Tidak Dibatasi) agar notifikasi terbaca seketika meski layar mati.
 
 ## Release Signing
 

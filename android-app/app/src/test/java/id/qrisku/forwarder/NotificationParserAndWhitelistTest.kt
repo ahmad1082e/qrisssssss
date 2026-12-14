@@ -172,4 +172,61 @@ class NotificationParserAndWhitelistTest {
         assertEquals("INV998822", parsed.transactionRef)
         assertEquals("AuralysParser", parsed.parserName)
     }
+
+    @Test
+    fun `9_picker_draft_toggle_only_changes_draft_until_saved`() {
+        // Draf dimulai dari pilihan tersimpan; centang mengubah draf saja.
+        var draft = listOf("id.dana")
+        draft = WhitelistMatcher.togglePackage(draft, "com.bca")
+        assertEquals(listOf("id.dana", "com.bca"), draft)
+        // Centang ulang = hapus dari draf (berhenti dipantau setelah disimpan)
+        draft = WhitelistMatcher.togglePackage(draft, "ID.DANA")
+        assertEquals(listOf("com.bca"), draft)
+        assertFalse(
+            WhitelistMatcher.isPackageAllowed("id.dana", "id.qrisku.forwarder", draft)
+        )
+        // Toggle package kosong tidak mengubah apa pun
+        assertEquals(draft, WhitelistMatcher.togglePackage(draft, "  "))
+    }
+
+    @Test
+    fun `10_normalize_selection_never_adds_apps_and_empty_stays_empty`() {
+        assertEquals(emptyList<String>(), WhitelistMatcher.normalizeSelection(emptyList()))
+        assertEquals(
+            emptyList<String>(),
+            WhitelistMatcher.normalizeSelection(listOf("", "  "))
+        )
+        assertEquals(
+            listOf("id.dana", "com.bca"),
+            WhitelistMatcher.normalizeSelection(
+                listOf(" id.dana ", "ID.DANA", "", "com.bca")
+            )
+        )
+        // Yang dihapus tidak kembali lewat normalisasi/simpan ulang
+        val afterRemoveAll = WhitelistMatcher.normalizeSelection(emptyList())
+        assertFalse(
+            WhitelistMatcher.isPackageAllowed(
+                "id.dana", "id.qrisku.forwarder", afterRemoveAll
+            )
+        )
+    }
+
+    @Test
+    fun `11_supported_list_is_information_only_and_known_apps_not_auto_selected`() {
+        // Daftar didukung ada untuk ditampilkan, tapi tidak
+        // mengaktifkan pemantauan apa pun dengan sendirinya.
+        assertTrue(SupportedPaymentApps.displayNames.isNotEmpty())
+        val knownPackages = listOf(
+            "com.whatsapp", "com.bca", "com.bca.mybca.omni.android",
+            "id.dana", "com.gojek.app", "com.gojek.gopaymerchant",
+            "com.shopee.id", "com.shopeepay.merchant.id", "ovo.id",
+            "id.co.bri.brimo", "id.co.bankmandiri.livinmerchant"
+        )
+        for (pkg in knownPackages) {
+            assertFalse(
+                "$pkg tidak boleh terpilih otomatis",
+                WhitelistMatcher.isPackageAllowed(pkg, "id.qrisku.forwarder", emptyList())
+            )
+        }
+    }
 }

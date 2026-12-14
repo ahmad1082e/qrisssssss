@@ -11,8 +11,8 @@ android {
         applicationId = "id.qrisku.forwarder"
         minSdk = 24
         targetSdk = 34
-        versionCode = 21
-        versionName = "2.3.7"
+        versionCode = 22
+        versionName = "2.3.8"
     }
 
     val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")?.trim().orEmpty()

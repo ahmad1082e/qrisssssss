@@ -125,6 +125,146 @@
                             android:visibility="gone" />
                     </LinearLayout>
 
+
+                    <!-- Rincian status: pemantauan, server, izin, aplikasi, sinkronisasi -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card_surface"
+                        android:orientation="vertical"
+                        android:padding="18dp">
+
+                        <TextView
+                            style="@style/Falyzx.Text.SectionLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_status_detail_title" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Falyzx.Text.RowSubtitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_row_monitoring" />
+
+                            <TextView
+                                android:id="@+id/homeMonitoringValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="@color/color_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Falyzx.Text.RowSubtitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_row_server" />
+
+                            <TextView
+                                android:id="@+id/homeServerValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="@color/color_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Falyzx.Text.RowSubtitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_row_permission" />
+
+                            <TextView
+                                android:id="@+id/homePermissionValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="@color/color_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Falyzx.Text.RowSubtitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_row_apps" />
+
+                            <TextView
+                                android:id="@+id/homeAppsValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="@color/color_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                style="@style/Falyzx.Text.RowSubtitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_row_last_sync" />
+
+                            <TextView
+                                android:id="@+id/homeLastSyncValue"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="@color/color_text_primary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/btnTestConnection"
+                            style="@style/Falyzx.Button.Primary"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="16dp"
+                            android:minHeight="48dp"
+                            android:text="@string/btn_test_connection" />
+
+                        <TextView
+                            android:id="@+id/homeTestConnectionResult"
+                            style="@style/Falyzx.Text.RowSubtitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
                     <!-- Total hari ini dari riwayat lokal -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -234,6 +374,46 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="@string/main_pembayaran_yang_terdeteksi_di_hp_ini_beserta_status" />
+
+
+            <!-- Status sinkronisasi + penjelasan status -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_card_surface"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/Falyzx.Text.SectionLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/activity_sync_title" />
+
+                <TextView
+                    android:id="@+id/activitySyncValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="@color/color_text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/activitySyncPendingValue"
+                    style="@style/Falyzx.Text.RowSubtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" />
+
+                <TextView
+                    style="@style/Falyzx.Text.RowSubtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/activity_status_help" />
+            </LinearLayout>
 
             <!-- Search Bar -->
             <LinearLayout
@@ -448,6 +628,39 @@
                         android:text="@string/main_pilih_aplikasi_terpasang" />
                 </LinearLayout>
 
+
+                <!-- Aplikasi yang didukung (informasi saja, tidak otomatis dipantau) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card_surface"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        style="@style/Falyzx.Text.RowTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/apps_supported_title" />
+
+                    <TextView
+                        style="@style/Falyzx.Text.RowSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/apps_supported_desc" />
+
+                    <TextView
+                        android:id="@+id/supportedAppsText"
+                        style="@style/Falyzx.Text.RowSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:lineSpacingExtra="4dp"
+                        android:textColor="@color/color_text_primary" />
+                </LinearLayout>
+
                 <!-- Whitelisted Apps List -->
                 <TextView
                     style="@style/Falyzx.Text.SectionLabel"
@@ -467,10 +680,26 @@
                     android:paddingEnd="14dp"
                     android:paddingTop="6dp"
                     android:paddingBottom="6dp" />
+
+                <Button
+                    android:id="@+id/btnRemoveAllApps"
+                    style="@style/Falyzx.Button.DangerOutline"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="16dp"
+                    android:minHeight="48dp"
+                    android:text="@string/apps_remove_all" />
+
+                <TextView
+                    style="@style/Falyzx.Text.RowSubtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/apps_saved_note" />
             </LinearLayout>
         </ScrollView>
 
-        <!-- TAB 4: DIAGNOSTIK & PERANGKAT -->
+        <!-- SUB-LAYAR: PEMERIKSAAN & PERANGKAT (dari Pengaturan) -->
         <ScrollView
             android:id="@+id/tabDiagnosticContainer"
             android:layout_width="match_parent"
@@ -486,6 +715,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/btnDiagBack"
+                    style="@style/Falyzx.Button.Outline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginBottom="12dp"
+                    android:minHeight="48dp"
+                    android:text="@string/diag_back_to_settings" />
 
                 <TextView
                     style="@style/Falyzx.Text.ScreenTitle"

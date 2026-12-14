@@ -90,7 +90,7 @@ object DeliveryResponseParser {
         if (isHtml) {
             return when {
                 httpCode == 404 -> "Endpoint server tidak ditemukan (HTTP 404). Periksa URL Server Gateway."
-                httpCode in 500..599 -> "Server mengalami gangguan internal (HTTP $httpCode). Periksa konfigurasi SUPABASE_SERVICE_ROLE_KEY & deployment server."
+                httpCode in 500..599 -> "Server sedang bermasalah (HTTP $httpCode). Pembayaran tetap tersimpan di HP ini dan akan dikirim lagi otomatis. Coba lagi nanti, atau hubungi pengelola server bila terus terjadi."
                 else -> "Server mengembalikan respons HTML tidak terduga (HTTP $httpCode)."
             }
         }

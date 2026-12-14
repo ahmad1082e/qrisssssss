@@ -1,21 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Navigasi utama 4 menu. Pemeriksaan & perangkat (diagnostik)
+     bukan menu utama: dibuka dari Pengaturan. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/nav_home"
         android:icon="@drawable/ic_nav_home"
         android:title="@string/menu_dashboard" />
     <item
-        android:id="@+id/nav_activity"
-        android:icon="@drawable/ic_nav_activity"
-        android:title="@string/menu_riwayat" />
-    <item
         android:id="@+id/nav_notifications"
         android:icon="@drawable/ic_apps"
         android:title="@string/menu_aplikasi" />
     <item
-        android:id="@+id/nav_diagnostic"
-        android:icon="@drawable/ic_diagnostic"
-        android:title="@string/menu_diagnostik" />
+        android:id="@+id/nav_activity"
+        android:icon="@drawable/ic_nav_activity"
+        android:title="@string/menu_riwayat" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@drawable/ic_nav_settings"
