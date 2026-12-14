@@ -38,12 +38,28 @@ function ResetPasswordPage() {
   useEffect(() => {
     // Hanya sesi recovery dari link email yang boleh ganti password;
     // sesi login biasa tidak cukup.
+    // Klien Supabase membersihkan hash URL saat memproses link recovery,
+    // jadi tandai dulu di sessionStorage sebelum sesi dibaca; tanpa ini
+    // halaman bisa salah membaca link yang sah sebagai tidak terbaca.
     const hash = window.location.hash;
     const search = window.location.search;
-    const isRecoveryLink =
-      hash.includes("type=recovery") || search.includes("type=recovery");
+    if (hash.includes("type=recovery") || search.includes("type=recovery")) {
+      try {
+        window.sessionStorage.setItem("falyzx-password-recovery", "1");
+      } catch {
+        // sessionStorage tidak tersedia; event PASSWORD_RECOVERY tetap jalan.
+      }
+    }
+    const isRecoveryLink = (() => {
+      try {
+        return window.sessionStorage.getItem("falyzx-password-recovery") === "1";
+      } catch {
+        return hash.includes("type=recovery") || search.includes("type=recovery");
+      }
+    })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       if (session && (event === "PASSWORD_RECOVERY" || isRecoveryLink)) setReady(true);
+      if (event === "PASSWORD_RECOVERY") setChecking(false);
     });
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session && isRecoveryLink) setReady(true);
@@ -67,6 +83,11 @@ function ResetPasswordPage() {
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
+      try {
+        window.sessionStorage.removeItem("falyzx-password-recovery");
+      } catch {
+        // Abaikan; flag hanya untuk halaman ini.
+      }
       toast.success("Password berhasil diganti.");
       void navigate({ to: "/dashboard" });
     } catch (error) {
