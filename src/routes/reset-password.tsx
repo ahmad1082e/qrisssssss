@@ -50,22 +50,41 @@ function ResetPasswordPage() {
         // sessionStorage tidak tersedia; event PASSWORD_RECOVERY tetap jalan.
       }
     }
-    const isRecoveryLink = (() => {
+    const hasRecoveryFlag = () => {
       try {
         return window.sessionStorage.getItem("falyzx-password-recovery") === "1";
       } catch {
         return hash.includes("type=recovery") || search.includes("type=recovery");
       }
-    })();
+    };
+    if (hash.includes("error=") || search.includes("error=")) {
+      setError("Link reset sudah kedaluwarsa atau sudah pernah dipakai. Minta link baru dari halaman login, lalu buka email yang paling baru.");
+    }
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === "PASSWORD_RECOVERY" || isRecoveryLink)) setReady(true);
-      if (event === "PASSWORD_RECOVERY") setChecking(false);
+      if (session && (event === "PASSWORD_RECOVERY" || hasRecoveryFlag())) {
+        setReady(true);
+        setChecking(false);
+      }
     });
-    void supabase.auth.getSession().then(({ data }) => {
-      if (data.session && isRecoveryLink) setReady(true);
-      setChecking(false);
-    });
-    return () => sub.subscription.unsubscribe();
+    // Sesi dari hash URL diproses async oleh klien; beri waktu sebentar
+    // sebelum menyimpulkan link tidak terbaca.
+    let cancelled = false;
+    void (async () => {
+      for (let attempt = 0; attempt < 10 && !cancelled; attempt++) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session && hasRecoveryFlag()) {
+          setReady(true);
+          break;
+        }
+        if (!hasRecoveryFlag()) break;
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+      if (!cancelled) setChecking(false);
+    })();
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   async function handleSubmit(event: React.FormEvent) {

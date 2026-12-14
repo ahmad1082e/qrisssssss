@@ -26,6 +26,22 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 }
 
 
+// Tangkap tanda link recovery SEBELUM klien Supabase dibuat: klien
+// membersihkan hash URL saat memproses link, jadi halaman reset yang
+// membaca hash belakangan bisa salah menganggap link sah tidak terbaca.
+if (typeof window !== 'undefined') {
+  try {
+    if (
+      window.location.hash.includes('type=recovery') ||
+      window.location.search.includes('type=recovery')
+    ) {
+      window.sessionStorage.setItem('falyzx-password-recovery', '1');
+    }
+  } catch {
+    // sessionStorage tidak tersedia; event PASSWORD_RECOVERY tetap jalan.
+  }
+}
+
 function createSupabaseClient() {
   const SUPABASE_URL = (
     import.meta.env['VITE_SUPABASE_URL'] ||
@@ -50,7 +66,7 @@ function createSupabaseClient() {
     throw new Error('CRITICAL CONFIGURATION ERROR: VITE_SUPABASE_PUBLISHABLE_KEY or SUPABASE_PUBLISHABLE_KEY is missing from environment variables.');
   }
 
-  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const client = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     global: {
       fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY),
     },
@@ -61,6 +77,22 @@ function createSupabaseClient() {
       autoRefreshToken: true,
     }
   });
+
+  // Event recovery bisa terbit sebelum halaman reset sempat berlangganan;
+  // tandai di sini supaya halaman tetap tahu sesi ini sesi recovery.
+  if (typeof window !== 'undefined') {
+    client.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        try {
+          window.sessionStorage.setItem('falyzx-password-recovery', '1');
+        } catch {
+          // Abaikan; halaman reset juga mendengar event yang sama.
+        }
+      }
+    });
+  }
+
+  return client;
 }
 
 let _supabase: ReturnType<typeof createSupabaseClient> | undefined;
