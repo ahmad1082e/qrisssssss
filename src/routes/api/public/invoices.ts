@@ -249,6 +249,66 @@ export const Route = createFileRoute("/api/public/invoices")({
           );
         }
 
+        // Idempotency check untuk pembuatan invoice (POST)
+        const idempHeaderRaw =
+          request.headers.get("Idempotency-Key") || request.headers.get("x-idempotency-key");
+        let scopeKey: string | null = null;
+        let bodyFingerprint: string | null = null;
+
+        if (idempHeaderRaw) {
+          const {
+            validateInvoiceIdempotencyKey,
+            buildInvoiceScopeKey,
+            computeInvoiceBodyFingerprint,
+            getCachedInvoiceResponse,
+          } = await import("@/lib/invoice-idempotency");
+
+          const validatedKey = validateInvoiceIdempotencyKey(idempHeaderRaw);
+          if (!validatedKey) {
+            return Response.json(
+              {
+                error:
+                  "Idempotency-Key tidak valid. Panjang harus 8-128 karakter dan hanya boleh berisi huruf, angka, titik, underscore, titik dua, atau dash.",
+              },
+              { status: 400, headers: buildHeaders(rateLimit, owner.isSandbox) },
+            );
+          }
+
+          scopeKey = buildInvoiceScopeKey(
+            owner.merchantId,
+            owner.access.environment,
+            validatedKey,
+          );
+          bodyFingerprint = computeInvoiceBodyFingerprint({
+            amount: body.amount,
+            description: body.description ?? null,
+            customer_name: body.customer_name ?? null,
+            external_id: body.external_id ?? null,
+          });
+
+          const cached = getCachedInvoiceResponse(scopeKey);
+          if (cached) {
+            if (cached.fingerprint !== bodyFingerprint) {
+              return Response.json(
+                {
+                  error:
+                    "Idempotency-Key tersebut sudah digunakan sebelumnya untuk permintaan dengan payload (amount/deskripsi/external_id) yang berbeda.",
+                },
+                { status: 409, headers: buildHeaders(rateLimit, owner.isSandbox) },
+              );
+            }
+            // Replay sukses dari cache in-memory (tanpa potong kuota, tanpa buat tagihan baru)
+            const replayPayload = {
+              ...cached.responsePayload,
+              idempotent_replay: true,
+            };
+            return Response.json(replayPayload, {
+              status: 200,
+              headers: buildHeaders(rateLimit, owner.isSandbox),
+            });
+          }
+        }
+
         // Kuota paket: hanya pembuatan tagihan live, dan hanya untuk
         // paket yang sudah ditetapkan (lihat subscription-shared).
         // Pembatalan dan pembacaan tidak pernah diblokir kuota.
@@ -286,23 +346,27 @@ export const Route = createFileRoute("/api/public/invoices")({
           await notifyPendingInvoice(merchant, invoice);
 
           const origin = new URL(request.url).origin;
-          return Response.json(
-            {
-              invoice_ref: invoice.invoice_ref,
-              amount: invoice.amount_final,
-              amount_base: invoice.amount_base,
-              unique_code: invoice.unique_code,
-              qr_payload: invoice.qr_payload,
-              status: invoice.status,
-              environment: owner.isSandbox ? "sandbox" : "live",
-              expires_at: invoice.expires_at,
-              pay_url: `${origin}/pay/${invoice.invoice_ref}`,
-            },
-            {
-              status: 201,
-              headers: buildHeaders(rateLimit, owner.isSandbox),
-            },
-          );
+          const responsePayload = {
+            invoice_ref: invoice.invoice_ref,
+            amount: invoice.amount_final,
+            amount_base: invoice.amount_base,
+            unique_code: invoice.unique_code,
+            qr_payload: invoice.qr_payload,
+            status: invoice.status,
+            environment: owner.isSandbox ? "sandbox" : "live",
+            expires_at: invoice.expires_at,
+            pay_url: `${origin}/pay/${invoice.invoice_ref}`,
+          };
+
+          if (scopeKey && bodyFingerprint) {
+            const { storeInvoiceResponse } = await import("@/lib/invoice-idempotency");
+            storeInvoiceResponse(scopeKey, bodyFingerprint, responsePayload);
+          }
+
+          return Response.json(responsePayload, {
+            status: 201,
+            headers: buildHeaders(rateLimit, owner.isSandbox),
+          });
         } catch (error) {
           return Response.json(
             {

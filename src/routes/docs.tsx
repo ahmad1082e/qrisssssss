@@ -902,8 +902,14 @@ if data.get("success"):
             Pengiriman dicoba sampai 3 kali langsung, lalu masuk antrean kirim ulang
             berkala bila masih gagal (bila antrean webhook aktif di server).
             Balas dengan status HTTP 2xx agar tercatat berhasil. Pembuatan
-            tagihan belum memakai idempotency key: retry dari sistem kamu bisa
-            membuat tagihan baru, jadi simpan invoice_ref dari respons pertama.
+            tagihan mendukung <code className="font-mono text-xs">Idempotency-Key</code> (atau <code className="font-mono text-xs">x-idempotency-key</code>)
+            dengan panjang 8–128 karakter (huruf, angka, titik, underscore, titik dua, dash). Permintaan ulang
+            dengan key dan payload yang sama dalam waktu 24 jam akan mengembalikan respons tagihan yang sama
+            dengan tambahan field <code className="font-mono text-xs">idempotent_replay: true</code> tanpa membuat tagihan baru,
+            tanpa mengirim ulang notifikasi pending, dan tanpa mengurangi kuota paket. Jika key sama dikirim dengan payload
+            yang berbeda, API menolak dengan status HTTP 409. Keterbatasan: cache bersifat in-memory per proses server
+            (bila server restart, replay bisa membuat tagihan baru), bukan database persisten. Tanpa header ini,
+            retry akan membuat tagihan baru seperti biasa.
           </p>
 
           <div className="rounded-md border border-border bg-muted/30 p-4 space-y-2 text-xs">

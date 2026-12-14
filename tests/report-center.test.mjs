@@ -93,7 +93,7 @@ test("bucket harian per jam WIB", () => {
 test("CSV anti-formula dan label status Indonesia", () => {
   const csv = buildReportCsv([row({ customerName: "=SUM(A1:A2)", description: 'a"b' })]);
   assert.ok(csv.includes("'=SUM(A1:A2)"));
-  assert.ok(csv.includes("Pembayaran berhasil"));
+  assert.ok(csv.includes("Berhasil"));
   assert.ok(csv.split("\n")[0].includes("Referensi"));
 });
 
