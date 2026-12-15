@@ -532,11 +532,12 @@ test("14. Balance vs Incoming Amount priority chooses incoming transfer amount",
   assert.equal(amount, 25412);
 });
 
-test("15. Webhook delivery safely guards missing secret & applies fetch timeout", async () => {
+test("15. Webhook delivery safely guards missing secret & applies pinned delivery timeout", async () => {
   const { readFileSync } = await import("node:fs");
   const webhookSrc = readFileSync("src/lib/webhooks.server.ts", "utf8");
   assert.ok(webhookSrc.includes("key.webhook_secret || \"\""));
-  assert.ok(webhookSrc.includes("AbortSignal.timeout"));
+  assert.ok(webhookSrc.includes("pinnedHttpsPost"));
+  assert.ok(webhookSrc.includes("timeoutMs: 10000"));
 });
 
 test("16. DiagnosticActivity includes all 10 telemetry fields and filter reason breakdown", async () => {

@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { request as httpsRequest } from "node:https";
+import { isIP, type LookupFunction } from "node:net";
+
+export type PinnedAddress = { address: string; family: number };
 
 function ipv4ToInt(ip: string): number {
   const parts = ip.split(".").map((p) => Number.parseInt(p, 10));
@@ -85,7 +88,7 @@ const BLOCKED_HOSTNAMES = new Set([
 export async function validateWebhookUrl(
   rawUrl: string,
   options?: { skipDnsLookup?: boolean },
-): Promise<{ safe: boolean; reason?: string; normalizedUrl?: string }> {
+): Promise<{ safe: boolean; reason?: string; normalizedUrl?: string; addresses?: PinnedAddress[] }> {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     return { safe: true, normalizedUrl: "" };
@@ -122,29 +125,201 @@ export async function validateWebhookUrl(
     if (isPrivateOrReservedIp(hostname)) {
       return { safe: false, reason: "Alamat IP tujuan webhook termasuk rentang privat/lokal yang dilarang." };
     }
-    return { safe: true, normalizedUrl: parsed.toString() };
+    return {
+      safe: true,
+      normalizedUrl: parsed.toString(),
+      addresses: [{ address: hostname, family: isIP(hostname) }],
+    };
   }
 
   if (!options?.skipDnsLookup) {
     try {
-      const addresses = await lookup(hostname, { all: true, verbatim: true });
-      if (!addresses.length) {
+      const resolved = await lookup(hostname, { all: true, verbatim: true });
+      if (!resolved.length) {
         return { safe: false, reason: "Domain webhook tidak dapat di-resolve melalui DNS." };
       }
-      for (const entry of addresses) {
+      const addresses: PinnedAddress[] = [];
+      for (const entry of resolved) {
         if (isPrivateOrReservedIp(entry.address)) {
           return {
             safe: false,
             reason: "Domain webhook mengarah ke alamat IP internal/privat yang dilarang.",
           };
         }
+        addresses.push({ address: entry.address, family: entry.family });
       }
+      return { safe: true, normalizedUrl: parsed.toString(), addresses };
     } catch {
       return { safe: false, reason: "Gagal memverifikasi DNS domain webhook tujuan." };
     }
   }
 
   return { safe: true, normalizedUrl: parsed.toString() };
+}
+
+/**
+ * Fungsi lookup kustom untuk node https.request yang mengabaikan nama host
+ * dan mengembalikan alamat IP terpaku (pinned) yang sudah divalidasi.
+ */
+export function createPinnedLookup(addresses: PinnedAddress[]): LookupFunction {
+  return (_hostname, options, callback) => {
+    const cb = typeof options === "function" ? options : callback;
+    const opts = typeof options === "object" && options !== null ? options : {};
+
+    if (!addresses || addresses.length === 0) {
+      cb(new Error("Alamat IP terpaku kosong."), "", 0);
+      return;
+    }
+
+    if (opts.all) {
+      cb(null, addresses);
+    } else {
+      cb(null, addresses[0]!.address, addresses[0]!.family);
+    }
+  };
+}
+
+/**
+ * Melakukan pengiriman HTTP POST via HTTPS dengan IP terpaku (pinned IP) untuk
+ * mencegah serangan DNS-rebinding (TOCTOU).
+ */
+export async function pinnedHttpsPost(
+  rawUrl: string,
+  addresses: PinnedAddress[] | undefined,
+  options: { headers: Record<string, string>; body: string; timeoutMs?: number },
+): Promise<{ status: number; bodyText: string }> {
+  if (!addresses || addresses.length === 0) {
+    throw new Error("Daftar alamat IP terpaku tidak boleh kosong.");
+  }
+  for (const entry of addresses) {
+    if (isPrivateOrReservedIp(entry.address)) {
+      throw new Error("Alamat IP terpaku termasuk rentang privat/lokal yang dilarang.");
+    }
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("URL webhook tidak valid.");
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new Error("URL webhook wajib menggunakan protokol https://.");
+  }
+
+  const cleanHostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const isIpLiteral = isIP(cleanHostname) !== 0;
+
+  let hostHeader = cleanHostname;
+  if (isIP(cleanHostname) === 6) {
+    hostHeader = `[${cleanHostname}]`;
+  }
+  if (parsed.port && parsed.port !== "443") {
+    hostHeader += `:${parsed.port}`;
+  }
+
+  const reqHeaders: Record<string, string> = {};
+  for (const [k, v] of Object.entries(options.headers)) {
+    const lk = k.toLowerCase();
+    if (lk !== "host" && lk !== "content-length") {
+      reqHeaders[k] = v;
+    }
+  }
+  reqHeaders["host"] = hostHeader;
+  reqHeaders["content-length"] = String(Buffer.byteLength(options.body));
+
+  const port = parsed.port ? Number.parseInt(parsed.port, 10) : 443;
+  const pathStr = (parsed.pathname || "/") + parsed.search;
+
+  const reqOptions = {
+    hostname: parsed.hostname,
+    port,
+    path: pathStr,
+    method: "POST",
+    headers: reqHeaders,
+    lookup: createPinnedLookup(addresses),
+    servername: isIpLiteral ? undefined : cleanHostname,
+  };
+
+  const timeoutMs = options.timeoutMs ?? 10000;
+
+  return new Promise<{ status: number; bodyText: string }>((resolve, reject) => {
+    let settled = false;
+    let timer: NodeJS.Timeout | null = null;
+
+    const cleanup = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const req = httpsRequest(reqOptions, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        cleanup();
+        res.resume();
+        settled = true;
+        reject(new Error(`Redirect webhook tidak diikuti (HTTP ${status}).`));
+        return;
+      }
+
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+
+      res.on("data", (chunk: Buffer) => {
+        if (settled) return;
+        if (totalBytes < 8192) {
+          const needed = 8192 - totalBytes;
+          const toTake = chunk.subarray(0, needed);
+          chunks.push(toTake);
+          totalBytes += toTake.length;
+          if (totalBytes >= 8192) {
+            res.destroy();
+          }
+        }
+      });
+
+      res.on("end", () => {
+        if (settled) return;
+        cleanup();
+        settled = true;
+        const bodyText = Buffer.concat(chunks).toString("utf8");
+        resolve({ status, bodyText });
+      });
+
+      res.on("close", () => {
+        if (settled) return;
+        cleanup();
+        settled = true;
+        const bodyText = Buffer.concat(chunks).toString("utf8");
+        resolve({ status, bodyText });
+      });
+
+      res.on("error", (err) => {
+        if (settled) return;
+        cleanup();
+        settled = true;
+        reject(err);
+      });
+    });
+
+    req.on("error", (err) => {
+      if (settled) return;
+      cleanup();
+      settled = true;
+      reject(err);
+    });
+
+    timer = setTimeout(() => {
+      if (settled) return;
+      req.destroy(new Error("Timeout pengiriman webhook."));
+    }, timeoutMs);
+
+    req.write(options.body);
+    req.end();
+  });
 }
 
 function getActionTokenSecret(): string {

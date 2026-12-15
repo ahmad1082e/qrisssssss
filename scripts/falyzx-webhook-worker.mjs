@@ -10,6 +10,7 @@
 // not exist yet (migration 20261213000000 not run), this exits quietly.
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
+import https from "node:https";
 import net from "node:net";
 import { loadEnvFile, supabaseRest, isMainModule } from "./_falyzx-env.mjs";
 
@@ -23,31 +24,67 @@ export function nextAttemptDelayMinutes(attemptsAfterFailure) {
   return BACKOFF_MINUTES[Math.min(attemptsAfterFailure - 1, BACKOFF_MINUTES.length - 1)];
 }
 
-export function isPrivateOrReservedIp(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split(".").map(Number);
+function ipv4ToInt(ip) {
+  const parts = ip.split(".").map((p) => Number.parseInt(p, 10));
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+    return -1;
+  }
+  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+}
+
+export function isPrivateOrReservedIp(rawIp) {
+  const ip = (rawIp || "").trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] || "";
+  const version = net.isIP(ip);
+  if (version === 0) return true;
+
+  if (version === 4) {
+    const val = ipv4ToInt(ip);
+    if (val < 0) return true;
+    const inCidr = (base, maskBits) => {
+      const baseInt = ipv4ToInt(base);
+      const mask = maskBits === 0 ? 0 : (0xffffffff << (32 - maskBits)) >>> 0;
+      return (val & mask) === (baseInt & mask);
+    };
     return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a >= 224
+      inCidr("0.0.0.0", 8) ||
+      inCidr("10.0.0.0", 8) ||
+      inCidr("100.64.0.0", 10) ||
+      inCidr("127.0.0.0", 8) ||
+      inCidr("169.254.0.0", 16) ||
+      inCidr("172.16.0.0", 12) ||
+      inCidr("192.0.0.0", 24) ||
+      inCidr("192.0.2.0", 24) ||
+      inCidr("192.168.0.0", 16) ||
+      inCidr("198.18.0.0", 15) ||
+      inCidr("198.51.100.0", 24) ||
+      inCidr("203.0.113.0", 24) ||
+      inCidr("224.0.0.0", 4) ||
+      inCidr("240.0.0.0", 4)
     );
   }
-  const lower = ip.toLowerCase();
-  return (
-    lower === "::1" ||
-    lower === "::" ||
-    lower.startsWith("fe80:") ||
-    lower.startsWith("fc") ||
-    lower.startsWith("fd") ||
-    lower.startsWith("::ffff:127.") ||
-    lower.startsWith("::ffff:10.") ||
-    lower.startsWith("::ffff:192.168.")
-  );
+
+  if (ip === "::" || ip === "::1") return true;
+  if (ip.startsWith("::ffff:")) {
+    const tail = ip.slice(7);
+    if (net.isIP(tail) === 4) {
+      return isPrivateOrReservedIp(tail);
+    }
+    const hexParts = tail.split(":");
+    if (hexParts.length === 2) {
+      const hi = Number.parseInt(hexParts[0] || "0", 16);
+      const lo = Number.parseInt(hexParts[1] || "0", 16);
+      if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+        const mappedV4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+        return isPrivateOrReservedIp(mappedV4);
+      }
+    }
+    return true;
+  }
+  if (/^f[cd][0-9a-f]{2}:/.test(ip)) return true;
+  if (/^fe[89ab][0-9a-f]:/.test(ip)) return true;
+  if (/^ff[0-9a-f]{2}:/.test(ip)) return true;
+
+  return false;
 }
 
 /** SSRF re-check at retry time (DNS may have changed since enqueue). */
@@ -74,20 +111,196 @@ export async function validateTargetUrl(rawUrl) {
     return { safe: false, reason: "Host internal/lokal dilarang." };
   }
   if (net.isIP(hostname)) {
-    return isPrivateOrReservedIp(hostname)
-      ? { safe: false, reason: "IP privat/lokal dilarang." }
-      : { safe: true };
+    if (isPrivateOrReservedIp(hostname)) {
+      return { safe: false, reason: "IP privat/lokal dilarang." };
+    }
+    return {
+      safe: true,
+      addresses: [{ address: hostname, family: net.isIP(hostname) }],
+    };
   }
   try {
-    const addresses = await dns.lookup(hostname, { all: true, verbatim: true });
-    if (!addresses.length) return { safe: false, reason: "DNS tidak ter-resolve." };
-    if (addresses.some((entry) => isPrivateOrReservedIp(entry.address))) {
-      return { safe: false, reason: "Domain mengarah ke IP internal/privat." };
+    const resolved = await dns.lookup(hostname, { all: true, verbatim: true });
+    if (!resolved.length) return { safe: false, reason: "DNS tidak ter-resolve." };
+    const addresses = [];
+    for (const entry of resolved) {
+      if (isPrivateOrReservedIp(entry.address)) {
+        return { safe: false, reason: "Domain mengarah ke IP internal/privat." };
+      }
+      addresses.push({ address: entry.address, family: entry.family });
     }
+    return { safe: true, addresses };
   } catch {
     return { safe: false, reason: "Gagal verifikasi DNS." };
   }
-  return { safe: true };
+}
+
+/**
+ * Fungsi lookup kustom untuk node https.request yang mengabaikan nama host
+ * dan mengembalikan alamat IP terpaku (pinned) yang sudah divalidasi.
+ */
+export function createPinnedLookup(addresses) {
+  return (
+    _hostname,
+    options,
+    callback,
+  ) => {
+    const cb = typeof options === "function" ? options : callback;
+    const opts = typeof options === "object" && options !== null ? options : {};
+
+    if (!addresses || addresses.length === 0) {
+      cb(new Error("Alamat IP terpaku kosong."));
+      return;
+    }
+
+    if (opts.all) {
+      cb(null, addresses);
+    } else {
+      cb(null, addresses[0].address, addresses[0].family);
+    }
+  };
+}
+
+/**
+ * Melakukan pengiriman HTTP POST via HTTPS dengan IP terpaku (pinned IP).
+ */
+export async function pinnedHttpsPost(
+  rawUrl,
+  addresses,
+  options,
+) {
+  if (!addresses || addresses.length === 0) {
+    throw new Error("Daftar alamat IP terpaku tidak boleh kosong.");
+  }
+  for (const entry of addresses) {
+    if (isPrivateOrReservedIp(entry.address)) {
+      throw new Error("Alamat IP terpaku termasuk rentang privat/lokal yang dilarang.");
+    }
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("URL webhook tidak valid.");
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new Error("URL webhook wajib menggunakan protokol https://.");
+  }
+
+  const cleanHostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const isIpLiteral = net.isIP(cleanHostname) !== 0;
+
+  let hostHeader = cleanHostname;
+  if (net.isIP(cleanHostname) === 6) {
+    hostHeader = `[${cleanHostname}]`;
+  }
+  if (parsed.port && parsed.port !== "443") {
+    hostHeader += `:${parsed.port}`;
+  }
+
+  const reqHeaders = {};
+  for (const [k, v] of Object.entries(options.headers)) {
+    const lk = k.toLowerCase();
+    if (lk !== "host" && lk !== "content-length") {
+      reqHeaders[k] = v;
+    }
+  }
+  reqHeaders["host"] = hostHeader;
+  reqHeaders["content-length"] = String(Buffer.byteLength(options.body));
+
+  const port = parsed.port ? Number.parseInt(parsed.port, 10) : 443;
+  const pathStr = (parsed.pathname || "/") + parsed.search;
+
+  const reqOptions = {
+    hostname: parsed.hostname,
+    port,
+    path: pathStr,
+    method: "POST",
+    headers: reqHeaders,
+    lookup: createPinnedLookup(addresses),
+    servername: isIpLiteral ? undefined : cleanHostname,
+  };
+
+  const timeoutMs = options.timeoutMs ?? 10000;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let timer = null;
+
+    const cleanup = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const req = https.request(reqOptions, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        cleanup();
+        res.resume();
+        settled = true;
+        reject(new Error(`Redirect webhook tidak diikuti (HTTP ${status}).`));
+        return;
+      }
+
+      const chunks = [];
+      let totalBytes = 0;
+
+      res.on("data", (chunk) => {
+        if (settled) return;
+        if (totalBytes < 8192) {
+          const needed = 8192 - totalBytes;
+          const toTake = chunk.subarray(0, needed);
+          chunks.push(toTake);
+          totalBytes += toTake.length;
+          if (totalBytes >= 8192) {
+            res.destroy();
+          }
+        }
+      });
+
+      res.on("end", () => {
+        if (settled) return;
+        cleanup();
+        settled = true;
+        const bodyText = Buffer.concat(chunks).toString("utf8");
+        resolve({ status, bodyText });
+      });
+
+      res.on("close", () => {
+        if (settled) return;
+        cleanup();
+        settled = true;
+        const bodyText = Buffer.concat(chunks).toString("utf8");
+        resolve({ status, bodyText });
+      });
+
+      res.on("error", (err) => {
+        if (settled) return;
+        cleanup();
+        settled = true;
+        reject(err);
+      });
+    });
+
+    req.on("error", (err) => {
+      if (settled) return;
+      cleanup();
+      settled = true;
+      reject(err);
+    });
+
+    timer = setTimeout(() => {
+      if (settled) return;
+      req.destroy(new Error("Timeout pengiriman webhook."));
+    }, timeoutMs);
+
+    req.write(options.body);
+    req.end();
+  });
 }
 
 async function patchOutbox(id, filter, values) {
@@ -172,8 +385,8 @@ export async function processOutboxOnce() {
     let responseBody = "";
 
     const urlCheck = await validateTargetUrl(row.target_url);
-    if (!urlCheck.safe) {
-      responseBody = `Diblokir pemeriksaan keamanan: ${urlCheck.reason}`;
+    if (!urlCheck.safe || !urlCheck.addresses || urlCheck.addresses.length === 0) {
+      responseBody = `Diblokir pemeriksaan keamanan: ${urlCheck.reason || "URL atau alamat IP tidak diizinkan"}`;
     } else {
       const secret = await fetchWebhookSecret(row.merchant_id, row.target_url);
       if (!secret) {
@@ -193,9 +406,7 @@ export async function processOutboxOnce() {
         .update(`${row.signature_timestamp}.${row.payload}`)
         .digest("hex");
       try {
-        const response = await fetch(row.target_url, {
-          method: "POST",
-          redirect: "error",
+        const result = await pinnedHttpsPost(row.target_url, urlCheck.addresses, {
           headers: {
             "content-type": "application/json",
             "user-agent": "QRIS-Gateway-Webhook/2.0",
@@ -211,20 +422,10 @@ export async function processOutboxOnce() {
             "x-falyzx-signature-v2": `sha256=${signatureV2}`,
           },
           body: row.payload,
-          signal: AbortSignal.timeout(10_000),
+          timeoutMs: 10000,
         });
-        status = response.status;
-        const reader = response.body?.getReader();
-        if (reader) {
-          const chunks = [];
-          let total = 0;
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value) { chunks.push(value); total += value.length; if (total >= 8192) { await reader.cancel().catch(() => {}); break; } }
-          }
-          responseBody = Buffer.concat(chunks).toString("utf8").slice(0, 500);
-        }
+        status = result.status;
+        responseBody = result.bodyText.slice(0, 500);
       } catch (error) {
         responseBody = error instanceof Error ? error.message : "network error";
       }

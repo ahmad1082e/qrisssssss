@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { signPayload } from "@/lib/keys.server";
-import { validateWebhookUrl } from "@/lib/security.server";
+import { pinnedHttpsPost, validateWebhookUrl } from "@/lib/security.server";
 
 export type WebhookInvoice = {
   id: string;
@@ -127,31 +127,6 @@ async function enqueueWebhookOutbox(input: {
   }
 }
 
-/** Baca body respons maksimal 8 KB supaya endpoint jahat tidak menguras memori. */
-async function readBoundedBody(response: Response): Promise<string> {
-  try {
-    const reader = response.body?.getReader();
-    if (!reader) return (await response.text()).slice(0, 500);
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        total += value.length;
-        if (total >= 8192) {
-          await reader.cancel().catch(() => undefined);
-          break;
-        }
-      }
-    }
-    return Buffer.concat(chunks).toString("utf8").slice(0, 500);
-  } catch {
-    return "";
-  }
-}
-
 export async function deliverInvoiceWebhook(
   merchantId: string,
   invoice: WebhookInvoice,
@@ -176,14 +151,14 @@ export async function deliverInvoiceWebhook(
   const safeInvoiceId = isUuid ? invoice.id : null;
 
   const urlCheck = await validateWebhookUrl(key.webhook_url);
-  if (!urlCheck.safe) {
+  if (!urlCheck.safe || !urlCheck.addresses || urlCheck.addresses.length === 0) {
     await supabaseAdmin.from("webhook_deliveries").insert({
       merchant_id: merchantId,
       invoice_id: safeInvoiceId,
       target_url: key.webhook_url,
       attempt: 1,
       response_status: null,
-      response_body: `Diblokir pemeriksaan keamanan: ${urlCheck.reason || "URL tidak diizinkan"}`,
+      response_body: `Diblokir pemeriksaan keamanan: ${urlCheck.reason || "URL atau alamat IP tidak diizinkan"}`,
       succeeded: false,
     });
     return;
@@ -231,9 +206,8 @@ export async function deliverInvoiceWebhook(
     let status: number | null = null;
     let responseBody = "";
     try {
-      const response = await fetch(key.webhook_url, {
-        method: "POST",
-        redirect: "error",
+      const result = await pinnedHttpsPost(key.webhook_url, urlCheck.addresses, {
+        // pinnedHttpsPost menolak redirect (perilaku lama redirect: "error")
         headers: {
           "content-type": "application/json",
           "user-agent": "QRIS-Gateway-Webhook/2.0",
@@ -249,10 +223,10 @@ export async function deliverInvoiceWebhook(
           "x-falyzx-signature-v2": `sha256=${signatureV2}`,
         },
         body,
-        signal: AbortSignal.timeout(10_000),
+        timeoutMs: 10000,
       });
-      status = response.status;
-      responseBody = await readBoundedBody(response);
+      status = result.status;
+      responseBody = result.bodyText.slice(0, 500);
     } catch (error) {
       responseBody = error instanceof Error ? error.message : "network error";
     }
