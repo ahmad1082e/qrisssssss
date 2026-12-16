@@ -66,6 +66,11 @@ pernah mencetak nilai secret:
 - `scripts/falyzx-status-probe.mjs` — probe status tiap 5 menit, dicatat ke
   `/var/lib/falyzx/status-history.jsonl` dan ditampilkan sebagai riwayat asli
   di halaman `/status`.
+- `scripts/falyzx-notification-retention.mjs` — retensi teks mentah
+  notifikasi: `raw_text` di `notification_events` yang lebih tua dari 90
+  hari diganti placeholder (baris dan metadata tetap, baris audit `AUDIT_*`
+  tidak disentuh). Cek tanpa menghapus:
+  `node scripts/falyzx-notification-retention.mjs --dry-run`.
 - `scripts/falyzx-webhook-worker.mjs` — mengirim ulang webhook merchant yang
   gagal dari antrean `public.webhook_outbox` dengan backoff (1 menit sampai
   24 jam, maksimal 8 percobaan worker). Butuh migration
@@ -78,6 +83,7 @@ Contoh cron di server produksi (path aplikasi menyesuaikan):
 17 2 * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-backup.mjs >> /var/log/falyzx-backup.log 2>&1
 */5 * * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-status-probe.mjs >> /var/log/falyzx-status-probe.log 2>&1
 * * * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-webhook-worker.mjs >> /var/log/falyzx-webhook-worker.log 2>&1
+47 2 * * * cd /var/www/falyzxgateway && /usr/bin/node scripts/falyzx-notification-retention.mjs >> /var/log/falyzx-notification-retention.log 2>&1
 ```
 
 ## Database & migration

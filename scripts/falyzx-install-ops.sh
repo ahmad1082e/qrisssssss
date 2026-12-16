@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Instalasi operasional keamanan FALYZX di server produksi (jalankan sebagai
 # root dari folder aplikasi): webhook secret Telegram, cron backup harian,
-# cron probe status 5 menit, cron worker antrean webhook, lalu jalankan
-# ketiganya sekali untuk verifikasi. Idempoten: aman dijalankan ulang.
+# cron probe status 5 menit, cron worker antrean webhook, cron retensi
+# teks notifikasi harian, lalu jalankan sekali untuk verifikasi (retensi
+# hanya --dry-run). Idempoten: aman dijalankan ulang.
 # Tidak pernah mencetak nilai token/secret.
 set -uo pipefail
 
@@ -26,11 +27,11 @@ set +a
 echo "== Folder data =="
 install -d -m 700 /var/backups/falyzx
 install -d -m 755 /var/lib/falyzx
-touch /var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log
-chmod 600 /var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log
+touch /var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log /var/log/falyzx-notification-retention.log
+chmod 600 /var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log /var/log/falyzx-notification-retention.log
 if [ -d /etc/logrotate.d ]; then
   cat > /etc/logrotate.d/falyzx <<'LOGROTATE'
-/var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log {
+/var/log/falyzx-backup.log /var/log/falyzx-status-probe.log /var/log/falyzx-webhook-worker.log /var/log/falyzx-notification-retention.log {
     weekly
     rotate 4
     compress
@@ -45,15 +46,16 @@ echo "ok: /var/backups/falyzx (700), /var/lib/falyzx (755), logrotate mingguan"
 
 echo "== Cron =="
 CRON_TMP="$(mktemp)"
-crontab -l 2>/dev/null | grep -vE 'falyzx-(backup|status-probe|webhook-worker)\.mjs' > "$CRON_TMP" || true
+crontab -l 2>/dev/null | grep -vE 'falyzx-(backup|status-probe|webhook-worker|notification-retention)\.mjs' > "$CRON_TMP" || true
 {
   echo "17 2 * * * cd $APP_DIR && flock -n /tmp/falyzx-backup.lock $NODE_BIN scripts/falyzx-backup.mjs >> /var/log/falyzx-backup.log 2>&1"
   echo "*/5 * * * * cd $APP_DIR && flock -n /tmp/falyzx-status-probe.lock $NODE_BIN scripts/falyzx-status-probe.mjs >> /var/log/falyzx-status-probe.log 2>&1"
   echo "* * * * * cd $APP_DIR && flock -n /tmp/falyzx-webhook-worker.lock $NODE_BIN scripts/falyzx-webhook-worker.mjs >> /var/log/falyzx-webhook-worker.log 2>&1"
+  echo "47 2 * * * cd $APP_DIR && flock -n /tmp/falyzx-notification-retention.lock $NODE_BIN scripts/falyzx-notification-retention.mjs >> /var/log/falyzx-notification-retention.log 2>&1"
 } >> "$CRON_TMP"
 crontab "$CRON_TMP"
 rm -f "$CRON_TMP"
-echo "ok: backup harian 02:17, probe status tiap 5 menit, worker webhook tiap menit"
+echo "ok: backup harian 02:17, probe status tiap 5 menit, worker webhook tiap menit, retensi notifikasi harian 02:47"
 
 echo "== Webhook secret Telegram =="
 if [ -z "${TELEGRAM_BOT_TOKEN:-}" ]; then
@@ -128,6 +130,9 @@ echo "== Probe status pertama =="
 
 echo "== Worker antrean webhook (sekali) =="
 "$NODE_BIN" scripts/falyzx-webhook-worker.mjs || echo "PERINGATAN: worker webhook gagal."
+
+echo "== Retensi teks notifikasi (dry-run) =="
+"$NODE_BIN" scripts/falyzx-notification-retention.mjs --dry-run || echo "PERINGATAN: dry-run retensi notifikasi gagal."
 
 echo "== Ringkasan =="
 echo "Telegram webhook secret: $TELEGRAM_STATUS"
