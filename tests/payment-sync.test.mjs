@@ -535,7 +535,11 @@ test("14. Balance vs Incoming Amount priority chooses incoming transfer amount",
 test("15. Webhook delivery safely guards missing secret & applies pinned delivery timeout", async () => {
   const { readFileSync } = await import("node:fs");
   const webhookSrc = readFileSync("src/lib/webhooks.server.ts", "utf8");
-  assert.ok(webhookSrc.includes("key.webhook_secret || \"\""));
+  // Secret didekripsi dulu (legacy plaintext tetap terbaca); kosong dan
+  // terenkripsi-tidak-bisa-dibuka sama-sama tidak dikirim.
+  assert.ok(webhookSrc.includes("decryptWebhookSecret(key.webhook_secret)"));
+  assert.ok(webhookSrc.includes("secret === null"));
+  assert.ok(webhookSrc.includes("if (!secret)"));
   assert.ok(webhookSrc.includes("pinnedHttpsPost"));
   assert.ok(webhookSrc.includes("timeoutMs: 10000"));
 });

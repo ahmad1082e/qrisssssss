@@ -145,7 +145,19 @@ export const getWorkspace = createServerFn({ method: "GET" })
 
     const { can } = await import("@/lib/team-shared");
     const { isAdminUser } = await import("@/lib/security.server");
+    const { decryptWebhookSecret } = await import("@/lib/webhook-secret.server");
     const canSeeIntegrations = can(access.role, "integrations.manage");
+    // Masking dari plaintext hasil dekripsi; jangan tampilkan potongan
+    // ciphertext. Terenkripsi tapi kunci hilang -> bullet penuh.
+    const plainWebhookSecret = key?.webhook_secret
+      ? decryptWebhookSecret(key.webhook_secret)
+      : null;
+    const webhookSecretMasked =
+      canSeeIntegrations && key?.webhook_secret
+        ? plainWebhookSecret
+          ? maskSecretValue(plainWebhookSecret, 6)
+          : "••••••••••••"
+        : null;
     return {
       myRole: access.role,
       isGlobalAdmin: await isAdminUser(context.userId),
@@ -167,8 +179,7 @@ export const getWorkspace = createServerFn({ method: "GET" })
               lastUsedAt: latestLastUsedAt ?? key.last_used_at,
             }
           : null,
-      webhookSecretMasked:
-        canSeeIntegrations && key?.webhook_secret ? maskSecretValue(key.webhook_secret, 6) : null,
+      webhookSecretMasked,
       hasWebhookSecret: canSeeIntegrations && Boolean(key?.webhook_secret),
       stats,
     };
@@ -884,6 +895,7 @@ export const rotateWebhookSecret = createServerFn({ method: "POST" })
     const { resolveEffectiveMerchant, requirePermission } = await import("@/lib/team.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { maskSecretValue } = await import("@/lib/security.server");
+    const { encryptWebhookSecretForStorage } = await import("@/lib/webhook-secret.server");
 
     const access = await resolveEffectiveMerchant(context.userId);
     const merchant = access.merchant;
@@ -891,7 +903,7 @@ export const rotateWebhookSecret = createServerFn({ method: "POST" })
     const newSecret = randomBytes(24).toString("hex");
     const { data: updatedRows, error } = await supabaseAdmin
       .from("api_keys")
-      .update({ webhook_secret: newSecret })
+      .update({ webhook_secret: encryptWebhookSecretForStorage(newSecret) })
       .eq("merchant_id", merchant.id)
       .eq("is_active", true)
       .like("key_prefix", "csk_live%")

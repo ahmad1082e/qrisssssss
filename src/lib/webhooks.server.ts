@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { signPayload } from "@/lib/keys.server";
 import { pinnedHttpsPost, validateWebhookUrl } from "@/lib/security.server";
+import { decryptWebhookSecret } from "@/lib/webhook-secret.server";
 
 export type WebhookInvoice = {
   id: string;
@@ -181,7 +182,22 @@ export async function deliverInvoiceWebhook(
     timestamp,
   });
 
-  const secret = key.webhook_secret || "";
+  const secret = decryptWebhookSecret(key.webhook_secret);
+  if (secret === null) {
+    // Terenkripsi tapi kunci server hilang/berubah: jangan tanda tangani
+    // dengan ciphertext, penerima pasti menolak dan penyebabnya kabur.
+    await supabaseAdmin.from("webhook_deliveries").insert({
+      merchant_id: merchantId,
+      invoice_id: safeInvoiceId,
+      target_url: key.webhook_url,
+      attempt: 1,
+      response_status: null,
+      response_body:
+        "Webhook tidak dikirim: secret webhook terenkripsi tidak bisa dibuka. Periksa kunci enkripsi server (WEBHOOK_SECRET_ENCRYPTION_KEY/SESSION_SECRET) atau putar secret webhook di dashboard.",
+      succeeded: false,
+    });
+    return;
+  }
   if (!secret) {
     await supabaseAdmin.from("webhook_deliveries").insert({
       merchant_id: merchantId,

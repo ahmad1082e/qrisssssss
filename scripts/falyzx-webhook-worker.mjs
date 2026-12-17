@@ -13,6 +13,7 @@ import dns from "node:dns/promises";
 import https from "node:https";
 import net from "node:net";
 import { loadEnvFile, supabaseRest, isMainModule } from "./_falyzx-env.mjs";
+import { decryptWebhookSecret } from "./_webhook-secret.mjs";
 
 export const BACKOFF_MINUTES = [1, 5, 15, 60, 240, 720, 1440];
 export const MAX_ATTEMPTS = BACKOFF_MINUTES.length + 1;
@@ -338,7 +339,8 @@ async function fetchWebhookSecret(merchantId, targetUrl) {
   if (!res.ok) return "";
   const keys = await res.json();
   const matching = keys.find((key) => key.webhook_url === targetUrl);
-  return (matching || keys[0])?.webhook_secret || "";
+  // "" = kosong, null = terenkripsi tapi kunci server hilang/berubah.
+  return decryptWebhookSecret((matching || keys[0])?.webhook_secret || "");
 }
 
 async function recordDelivery(row, attempt, status, responseBody, succeeded) {
@@ -390,7 +392,10 @@ export async function processOutboxOnce() {
     } else {
       const secret = await fetchWebhookSecret(row.merchant_id, row.target_url);
       if (!secret) {
-        responseBody = "Webhook tidak dikirim: secret webhook kosong.";
+        responseBody =
+          secret === null
+            ? "Webhook tidak dikirim: secret webhook terenkripsi tidak bisa dibuka. Periksa kunci enkripsi server atau putar secret webhook di dashboard."
+            : "Webhook tidak dikirim: secret webhook kosong.";
         await recordDelivery(row, 3 + attempts, null, responseBody, false);
         await patchOutbox(row.id, "status=eq.PROCESSING", {
           status: "DEAD",
