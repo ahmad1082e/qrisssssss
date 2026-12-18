@@ -2,7 +2,7 @@ import { createMiddleware } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
-
+import { readSessionAccessTokenFromCookieHeader } from '../../lib/session-cookie.server'
 
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -59,17 +59,21 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     }
 
     const authHeader = request.headers.get('authorization');
+    let token: string | null = null;
 
-    if (!authHeader) {
-      throw new Error('Unauthorized: No authorization header provided');
+    if (authHeader) {
+      if (!authHeader.startsWith('Bearer ')) {
+        throw new Error('Unauthorized: Only Bearer tokens are supported');
+      }
+      token = authHeader.replace('Bearer ', '');
+    } else {
+      token = readSessionAccessTokenFromCookieHeader(request.headers.get('cookie'));
     }
 
-    if (!authHeader.startsWith('Bearer ')) {
-      throw new Error('Unauthorized: Only Bearer tokens are supported');
-    }
-
-    const token = authHeader.replace('Bearer ', '');
     if (!token) {
+      if (!authHeader) {
+        throw new Error('Unauthorized: No authorization header provided');
+      }
       throw new Error('Unauthorized: No token provided');
     }
 
