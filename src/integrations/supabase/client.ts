@@ -81,13 +81,39 @@ function createSupabaseClient() {
   // Event recovery bisa terbit sebelum halaman reset sempat berlangganan;
   // tandai di sini supaya halaman tetap tahu sesi ini sesi recovery.
   if (typeof window !== 'undefined') {
-    client.auth.onAuthStateChange((event) => {
+    client.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         try {
           window.sessionStorage.setItem('falyzx-password-recovery', '1');
         } catch {
           // Abaikan; halaman reset juga mendengar event yang sama.
         }
+        return;
+      }
+
+      // Sinkronisasi cookie HttpOnly (Tahap 2)
+      if (
+        (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') &&
+        session?.access_token
+      ) {
+        if (session.access_token !== _lastSyncedToken) {
+          _lastSyncedToken = session.access_token;
+          import('@/lib/session.functions').then(({ syncSessionCookie }) => {
+            syncSessionCookie({
+              data: {
+                accessToken: session.access_token,
+                refreshToken: session.refresh_token,
+              },
+            }).catch(() => {
+              // Kegagalan sync tidak boleh mengganggu flow utama
+            });
+          });
+        }
+      } else if (event === 'SIGNED_OUT') {
+        _lastSyncedToken = null;
+        import('@/lib/session.functions').then(({ clearSessionCookies }) => {
+          clearSessionCookies().catch(() => {});
+        });
       }
     });
   }
@@ -96,6 +122,7 @@ function createSupabaseClient() {
 }
 
 let _supabase: ReturnType<typeof createSupabaseClient> | undefined;
+let _lastSyncedToken: string | null = null;
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";

@@ -36,18 +36,63 @@ export function parseCookieHeader(header: string | null | undefined): Record<str
 export function readSessionAccessTokenFromCookieHeader(header: string | null | undefined): string | null {
   const cookies = parseCookieHeader(header);
   const token = cookies[SESSION_ACCESS_COOKIE];
-  if (!token) return null;
   
-  if (token.length > 8192) return null;
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  
-  const base64UrlRegex = /^[A-Za-z0-9_-]+$/;
-  if (!parts.every(part => part.length > 0 && base64UrlRegex.test(part))) {
-    return null;
+  if (isValidJwtShape(token)) {
+    return token;
   }
   
-  return token;
+  return null;
+}
+
+/**
+ * Validasi bentuk JWT dasar (maks 8192, 3 bagian base64url non-kosong).
+ */
+export function isValidJwtShape(token: string | null | undefined): token is string {
+  if (!token || token.length > 8192) return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  
+  const base64UrlRegex = /^[A-Za-z0-9_-]+$/;
+  return parts.every(part => part.length > 0 && base64UrlRegex.test(part));
+}
+
+/**
+ * Buat array header Set-Cookie untuk sesi.
+ */
+export function buildSessionCookieHeaders(options: { 
+  accessToken: string; 
+  refreshToken?: string | null | undefined; 
+  secure?: boolean | undefined;
+}): string[] {
+  const { accessToken, refreshToken, secure } = options;
+  const headers: string[] = [];
+
+  // Access token cookie
+  const maxAge = accessTokenMaxAgeSeconds(accessToken);
+  headers.push(serializeSessionCookie(SESSION_ACCESS_COOKIE, accessToken, { 
+    maxAgeSeconds: maxAge !== null ? maxAge : undefined, 
+    secure 
+  }));
+
+  // Refresh token cookie (hanya bila sah)
+  if (refreshToken && refreshToken.length <= 8192) {
+    headers.push(serializeSessionCookie(SESSION_REFRESH_COOKIE, refreshToken, { 
+      maxAgeSeconds: 2592000, // 30 hari
+      secure 
+    }));
+  }
+
+  return headers;
+}
+
+/**
+ * Buat array header Set-Cookie untuk menghapus sesi.
+ */
+export function buildClearSessionCookieHeaders(options: { secure?: boolean | undefined }): string[] {
+  return [
+    clearSessionCookie(SESSION_ACCESS_COOKIE, options),
+    clearSessionCookie(SESSION_REFRESH_COOKIE, options),
+  ];
 }
 
 /**
@@ -56,7 +101,7 @@ export function readSessionAccessTokenFromCookieHeader(header: string | null | u
 export function serializeSessionCookie(
   name: string, 
   value: string, 
-  options?: { maxAgeSeconds?: number; secure?: boolean }
+  options?: { maxAgeSeconds?: number | undefined; secure?: boolean | undefined }
 ): string {
   let cookie = `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax`;
   if (options?.maxAgeSeconds !== undefined && options.maxAgeSeconds >= 0) {
@@ -71,7 +116,7 @@ export function serializeSessionCookie(
 /**
  * Buat string Set-Cookie untuk menghapus cookie.
  */
-export function clearSessionCookie(name: string, options?: { secure?: boolean }): string {
+export function clearSessionCookie(name: string, options?: { secure?: boolean | undefined }): string {
   let cookie = `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
   if (options?.secure) {
     cookie += "; Secure";

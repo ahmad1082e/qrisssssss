@@ -111,3 +111,55 @@ test("accessTokenMaxAgeSeconds: hitung sisa umur dari payload JWT", () => {
 
   assert.equal(lib.accessTokenMaxAgeSeconds("invalid.token", now), null);
 });
+
+test("isValidJwtShape: validasi format JWT", () => {
+  assert.equal(lib.isValidJwtShape("a.b.c"), true);
+  assert.equal(lib.isValidJwtShape("eyJhbGci.eyJleHAiOjEyM30.signature"), true);
+  
+  assert.equal(lib.isValidJwtShape(""), false);
+  assert.equal(lib.isValidJwtShape(null), false);
+  assert.equal(lib.isValidJwtShape("not-a-jwt"), false);
+  assert.equal(lib.isValidJwtShape("a.b"), false);
+  assert.equal(lib.isValidJwtShape("a.b.c.d"), false);
+  assert.equal(lib.isValidJwtShape(".."), false);
+  assert.equal(lib.isValidJwtShape("a. .c"), false);
+  
+  const longToken = "a.".repeat(4100) + "b";
+  assert.equal(lib.isValidJwtShape(longToken), false);
+});
+
+test("buildSessionCookieHeaders: buat array header cookie", () => {
+  const now = Math.floor(Date.now() / 1000);
+  const payloadObj = { exp: now + 3600 };
+  const payloadBase64 = Buffer.from(JSON.stringify(payloadObj)).toString("base64url");
+  const token = `header.${payloadBase64}.signature`;
+
+  // Access saja
+  const h1 = lib.buildSessionCookieHeaders({ accessToken: token });
+  assert.equal(h1.length, 1);
+  assert.ok(h1[0].includes("falyzx_sb_access="));
+  assert.ok(h1[0].includes("Max-Age=3600"));
+
+  // Access + Refresh + Secure
+  const h2 = lib.buildSessionCookieHeaders({ 
+    accessToken: token, 
+    refreshToken: "refresh123", 
+    secure: true 
+  });
+  assert.equal(h2.length, 2);
+  assert.ok(h2[0].includes("falyzx_sb_access="));
+  assert.ok(h2[0].includes("Secure"));
+  assert.ok(h2[1].includes("falyzx_sb_refresh=refresh123"));
+  assert.ok(h2[1].includes("Max-Age=2592000"));
+  assert.ok(h2[1].includes("Secure"));
+});
+
+test("buildClearSessionCookieHeaders: buat array header hapus cookie", () => {
+  const h = lib.buildClearSessionCookieHeaders({ secure: true });
+  assert.equal(h.length, 2);
+  assert.ok(h[0].includes("falyzx_sb_access="));
+  assert.ok(h[0].includes("Max-Age=0"));
+  assert.ok(h[0].includes("Secure"));
+  assert.ok(h[1].includes("falyzx_sb_refresh="));
+  assert.ok(h[1].includes("Max-Age=0"));
+});
